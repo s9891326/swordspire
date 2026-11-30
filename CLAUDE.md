@@ -68,7 +68,7 @@
 
 ### 程式
 
-- 標準函式庫優先；已核准：`github.com/coder/websocket`。其他第三方套件先問我。
+- 標準函式庫優先；已核准：`github.com/coder/websocket`、`go.yaml.in/yaml/v3`。其他第三方套件先問我。
 - `log/slog` 記錄日誌；錯誤用 `fmt.Errorf("...: %w", err)` 包裝，不用 `panic` 處理可預期錯誤。
 - `context.Context` 放第一個參數；介面定義在使用端。
 - 表格驅動測試；`internal/combat` 覆蓋率 80% 以上，時間窗口要測邊界 tick。

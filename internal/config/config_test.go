@@ -15,17 +15,17 @@ func TestLoad(t *testing.T) {
 	}{
 		{
 			name: "預設值",
-			want: Config{Addr: "127.0.0.1:8080", LogLevel: slog.LevelInfo},
+			want: Config{Addr: "127.0.0.1:8080", LogLevel: slog.LevelInfo, ContentDir: "content"},
 		},
 		{
 			name: "自訂值",
-			env:  map[string]string{EnvAddr: ":9000", EnvLogLevel: "debug"},
-			want: Config{Addr: ":9000", LogLevel: slog.LevelDebug},
+			env:  map[string]string{EnvAddr: ":9000", EnvLogLevel: "debug", EnvContentDir: "/srv/content"},
+			want: Config{Addr: ":9000", LogLevel: slog.LevelDebug, ContentDir: "/srv/content"},
 		},
 		{
 			name: "log 等級不分大小寫",
 			env:  map[string]string{EnvLogLevel: "WARN"},
-			want: Config{Addr: "127.0.0.1:8080", LogLevel: slog.LevelWarn},
+			want: Config{Addr: "127.0.0.1:8080", LogLevel: slog.LevelWarn, ContentDir: "content"},
 		},
 		{name: "缺少 port", env: map[string]string{EnvAddr: "localhost"}, wantErr: EnvAddr},
 		{name: "port 非數字", env: map[string]string{EnvAddr: ":http"}, wantErr: EnvAddr},

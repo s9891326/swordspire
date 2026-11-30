@@ -9,7 +9,7 @@
 | 帳號等 API | `net/http` | 需求簡單，先不引入框架 |
 | 資料庫 | PostgreSQL | 製作與交易需要可靠的 transaction |
 | 前端 | TypeScript + Vite | 文字介面不需要遊戲引擎 |
-| 遊戲內容 | YAML | 可讀、可版控、啟動時驗證 |
+| 遊戲內容 | YAML（`go.yaml.in/yaml/v3`） | 可讀、可版控、啟動時驗證 |
 
 ## 元件
 
