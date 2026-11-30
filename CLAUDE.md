@@ -8,14 +8,33 @@
 
 | 我說 | 你做 | 做到哪裡停 |
 |---|---|---|
-| `下一個` | 依開發順序找下一項，開 issue、加看板、回填 roadmap | issue 開好，不寫程式 |
-| `開 T0X` | 同上，指定項目 | 同上 |
-| `做` | 實作目前的 issue 並跑檢查 | 不 commit，回報結果 |
-| `開 PR` | commit、push、開 PR（`Closes #N`），roadmap 該列標 ✅ | 不合併 |
-| `收尾` | 確認 PR 已合併，看板設 Done，切回 `main` 並 pull | 回報下一項是什麼，不開 |
+| `T0X`、`做 T0X`、`#N` | 該項目的完整流程 | PR 開好並交給 CI 自動合併 |
+| `下一個` | 依開發順序找下一項，跑完整流程 | 同上 |
+| `開 T0X` | 只開 issue、加看板、回填 roadmap | issue 開好，不寫程式 |
 | `改需求：…` | 只更新需求文件與 roadmap | 不寫程式、不 commit |
 
-只有 `開 PR` 代表同意 commit 與 push。合併 PR 由我自己做。
+我只負責指定做哪個 issue。完整流程的指令即代表同意 commit、push、開 PR，以及 CI 通過後合併，中途不用問我，也不用叫我看 PR。
+
+## 完整流程
+
+1. **同步**：確認前一項 PR 已合併（沒合併先處理它），切到 `main` 並 pull。
+2. **issue**：沒有就開，看板設 In Progress，開分支。
+3. **實作**：完成到符合下方「完成定義」。
+4. **PR**：roadmap 該列標 ✅，commit、push、開 PR（內文含 `Closes #N`）。
+5. **合併**：由 `.github/workflows/ci.yml` 在所有檢查通過後自動 squash 合併並刪分支。在 App 綁定 PR 並開啟 Auto-fix，CI 失敗時修正後再 push。不要輪詢 CI。
+6. **回報**後停止，不自動開始下一項。合併後看板由 GitHub 自動設為 Done。
+
+### 停下來問我
+
+遇到以下情況，不要讓 PR 被合併（尚未開 PR 就不開，已開則轉 draft），說明原因：
+
+- 驗收條件做不到或無法驗證
+- 需要未核准的第三方套件
+- 需求矛盾，或有需要我決定的設計
+- CI 修了 3 次仍失敗
+- `ci.yml` 不存在（建立它的 T02 除外）
+
+不可用刪測試、跳過檢查、放寬 CI 的方式讓它通過；不可繞過 CI 手動合併。
 
 ## 開發順序
 
@@ -78,3 +97,9 @@ gh project item-edit --id <item id> --project-id PVT_kwHOAqejU84Bt2QJ \
 ```
 
 狀態：Todo `f75ad846`、In Progress `47fc9ee4`、Done `98236657`。開 issue 設 Todo，開始實作設 In Progress。
+
+### 自動合併（T02 建立）
+
+- repo 是免費方案的私有 repo，沒有 GitHub auto-merge 與分支保護，所以用 workflow job 合併。
+- 合併 job 以 `needs` 依賴所有檢查 job，只處理本 repo 分支、作者為 `s9891326`、非 draft、目標 `main` 的 PR；用 `GITHUB_TOKEN` 執行 `gh pr merge --squash --delete-branch`，權限只給合併所需。
+- workflow 的 `pull_request` 事件需包含 `ready_for_review`。

@@ -52,5 +52,5 @@ Go 後端（伺服器權威）＋ WebSocket ＋ TypeScript 網頁前端。詳見
 
 1. 從[開發路線](docs/roadmap.md)挑下一個項目，用 Feature issue 範本開 issue 並加入 GitHub Project。
 2. 從 `main` 開分支：`feat/<issue編號>-<簡述>`。
-3. 開 PR，內文寫 `Closes #<編號>`，通過驗收條件後合併。
+3. 開 PR，內文寫 `Closes #<編號>`；CI 通過後自動合併（T02 起），規則見 [CLAUDE.md](CLAUDE.md)。
 4. 需求有變動時，同一個 PR 內更新對應的需求文件。
