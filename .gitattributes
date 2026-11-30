@@ -1,0 +1,2 @@
+# gofmt 要求 LF；避免 Windows 的 autocrlf 把原始碼轉成 CRLF。
+* text=auto eol=lf

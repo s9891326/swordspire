@@ -85,8 +85,8 @@ func TestRunShutdown(t *testing.T) {
 			go func() {
 				resp, err := http.Get("http://" + ln.Addr().String())
 				if err == nil {
-					_, err = io.ReadAll(resp.Body)
-					resp.Body.Close()
+					_, readErr := io.ReadAll(resp.Body)
+					err = errors.Join(readErr, resp.Body.Close())
 				}
 				reqErr <- err
 			}()
@@ -112,7 +112,9 @@ func TestRunServeError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	ln.Close()
+	if err := ln.Close(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
 
 	if err := Run(context.Background(), ln, NewHandler(), time.Second); err == nil {
 		t.Fatal("listener 已關閉時應回傳錯誤")
