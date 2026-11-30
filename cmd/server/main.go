@@ -1,0 +1,50 @@
+// Command server 啟動劍塔紀元遊戲伺服器。
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/s9891326/swordspire/internal/config"
+	"github.com/s9891326/swordspire/internal/server"
+)
+
+const shutdownTimeout = 10 * time.Second
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	// 收到第一個訊號後恢復預設行為，再按一次即可強制結束。
+	context.AfterFunc(ctx, stop)
+
+	if err := run(ctx); err != nil {
+		slog.Error("伺服器異常結束", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context) error {
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		return fmt.Errorf("讀取設定: %w", err)
+	}
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel})))
+
+	ln, err := net.Listen("tcp", cfg.Addr)
+	if err != nil {
+		return fmt.Errorf("監聽 %s: %w", cfg.Addr, err)
+	}
+	slog.Info("伺服器啟動", "addr", ln.Addr().String())
+
+	if err := server.Run(ctx, ln, server.NewHandler(), shutdownTimeout); err != nil {
+		return err
+	}
+	slog.Info("伺服器已關閉")
+	return nil
+}
