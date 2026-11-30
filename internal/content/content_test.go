@@ -1,0 +1,194 @@
+package content
+
+import (
+	"os"
+	"reflect"
+	"strings"
+	"testing"
+	"testing/fstest"
+)
+
+const (
+	testSkills = `- id: bite
+  name: 撲咬
+  attack_type: pierce
+`
+	testItems = `- id: fang
+  name: 狼牙
+`
+	testMonster = `- id: wolf
+  name: 灰狼
+  stats:
+    hp: 120
+    attack: 14
+    defense: 0
+  weaknesses: [slash]
+  moves:
+    - skill: bite
+      telegraph: 灰狼壓低身體
+  drops:
+    - item: fang
+      chance: 0.5
+`
+)
+
+func testFS(overrides map[string]string) fstest.MapFS {
+	files := map[string]string{
+		"skills/basic.yaml":   testSkills,
+		"items/material.yaml": testItems,
+		"monsters/wolf.yaml":  testMonster,
+	}
+	for name, data := range overrides {
+		files[name] = data
+	}
+	fsys := fstest.MapFS{}
+	for name, data := range files {
+		fsys[name] = &fstest.MapFile{Data: []byte(data)}
+	}
+	return fsys
+}
+
+func TestLoad(t *testing.T) {
+	c, err := Load(testFS(nil))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	want := &Content{
+		Skills: map[string]Skill{"bite": {ID: "bite", Name: "撲咬", AttackType: Pierce}},
+		Items:  map[string]Item{"fang": {ID: "fang", Name: "狼牙"}},
+		Monsters: map[string]Monster{"wolf": {
+			ID:         "wolf",
+			Name:       "灰狼",
+			Stats:      Stats{HP: 120, Attack: 14, Defense: 0},
+			Weaknesses: []AttackType{Slash},
+			Moves:      []Move{{SkillID: "bite", Telegraph: "灰狼壓低身體"}},
+			Drops:      []Drop{{ItemID: "fang", Chance: 0.5}},
+		}},
+	}
+	if !reflect.DeepEqual(c, want) {
+		t.Errorf("Load =\n%+v\nwant\n%+v", c, want)
+	}
+}
+
+func TestLoadNewMonsterFile(t *testing.T) {
+	second := strings.Replace(testMonster, "id: wolf", "id: alpha_wolf", 1)
+	c, err := Load(testFS(map[string]string{"monsters/forest/alpha.yml": second}))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(c.Monsters) != 2 {
+		t.Errorf("怪物數 = %d，want 2", len(c.Monsters))
+	}
+}
+
+func TestLoadEmptyListsAndHiddenFiles(t *testing.T) {
+	m := strings.Replace(testMonster, "weaknesses: [slash]", "weaknesses: []", 1)
+	m = m[:strings.Index(m, "  drops:")] + "  drops: []\n"
+	_, err := Load(testFS(map[string]string{"monsters/wolf.yaml": m, "monsters/.gitkeep": "", ".DS_Store": ""}))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+}
+
+func TestLoadErrors(t *testing.T) {
+	const monsterFile = "monsters/wolf.yaml"
+	replace := func(old, new string) map[string]string {
+		if !strings.Contains(testMonster, old) {
+			t.Fatalf("測試資料沒有 %q", old)
+		}
+		return map[string]string{monsterFile: strings.Replace(testMonster, old, new, 1)}
+	}
+
+	tests := []struct {
+		name  string
+		files map[string]string
+		want  []string
+	}{
+		{"缺名稱", replace("  name: 灰狼\n", ""), []string{"monsters/wolf.yaml:1: [0].name: 缺少必填欄位"}},
+		{"缺數值", replace("    defense: 0\n", ""), []string{"monsters/wolf.yaml:4: [0].stats.defense: 缺少必填欄位"}},
+		{"缺弱點", replace("  weaknesses: [slash]\n", ""), []string{"[0].weaknesses: 缺少必填欄位"}},
+		{"缺預兆", replace("      telegraph: 灰狼壓低身體\n", ""), []string{"monsters/wolf.yaml:9: [0].moves[0].telegraph: 缺少必填欄位"}},
+		{"缺掉落表", replace("  drops:\n    - item: fang\n      chance: 0.5\n", ""), []string{"[0].drops: 缺少必填欄位"}},
+		{"招式不存在", replace("skill: bite", "skill: claw"), []string{`monsters/wolf.yaml:9: [0].moves[0].skill: 找不到招式 "claw"`}},
+		{"道具不存在", replace("item: fang", "item: pelt"), []string{`monsters/wolf.yaml:12: [0].drops[0].item: 找不到道具 "pelt"`}},
+		{"沒有招式", replace("  moves:\n    - skill: bite\n      telegraph: 灰狼壓低身體\n", "  moves: []\n"), []string{"[0].moves: 至少需要一個招式"}},
+		{"未知欄位", replace("  name: 灰狼\n", "  name: 灰狼\n  nmae: 灰狼\n"), []string{"monsters/wolf.yaml:3: [0].nmae: 未知的欄位"}},
+		{"重複欄位", replace("  name: 灰狼\n", "  name: 灰狼\n  name: 白狼\n"), []string{"monsters/wolf.yaml:3: [0].name: 欄位重複"}},
+		{"空字串", replace("name: 灰狼", `name: ""`), []string{"[0].name: 必須是非空字串"}},
+		{"空值", replace("name: 灰狼", "name:"), []string{"[0].name: 必須是非空字串"}},
+		{"生命為零", replace("hp: 120", "hp: 0"), []string{"[0].stats.hp: 必須是不小於 1 的整數"}},
+		{"數值為負", replace("attack: 14", "attack: -1"), []string{"[0].stats.attack: 必須是不小於 0 的整數"}},
+		{"數值非整數", replace("hp: 120", "hp: 1.5"), []string{"[0].stats.hp: 必須是不小於 1 的整數"}},
+		{"機率為零", replace("chance: 0.5", "chance: 0"), []string{"[0].drops[0].chance: 必須是大於 0、不超過 1 的數字"}},
+		{"機率超過一", replace("chance: 0.5", "chance: 1.01"), []string{"[0].drops[0].chance"}},
+		{"機率非數字", replace("chance: 0.5", "chance: .nan"), []string{"[0].drops[0].chance"}},
+		{"未知屬性", replace("[slash]", "[fire]"), []string{`[0].weaknesses[0]: 未知的攻擊屬性 "fire"`}},
+		{"重複屬性", replace("[slash]", "[slash, slash]"), []string{`[0].weaknesses[1]: 重複的屬性 "slash"`}},
+		{"清單型別錯誤", replace("weaknesses: [slash]", "weaknesses: slash"), []string{"[0].weaknesses: 必須是清單"}},
+		{"ID 格式", replace("id: wolf", "id: Wolf-1"), []string{"[0].id: ID"}},
+		{
+			"跨檔重複 ID",
+			map[string]string{"monsters/z.yaml": testMonster},
+			[]string{`monsters/z.yaml:1: [0].id: ID "wolf" 重複，已定義於 monsters/wolf.yaml:1`},
+		},
+		{
+			"招式缺屬性",
+			map[string]string{"skills/basic.yaml": "- id: bite\n  name: 撲咬\n"},
+			[]string{"skills/basic.yaml:1: [0].attack_type: 缺少必填欄位"},
+		},
+		{
+			"道具缺名稱",
+			map[string]string{"items/material.yaml": "- id: fang\n"},
+			[]string{"items/material.yaml:1: [0].name: 缺少必填欄位"},
+		},
+		{
+			"一次回報所有錯誤",
+			replace("  name: 灰狼\n", "  extra: 1\n"),
+			[]string{"[0].name: 缺少必填欄位", "[0].extra: 未知的欄位"},
+		},
+		{"語法錯誤", map[string]string{monsterFile: "- id: [\n"}, []string{"monsters/wolf.yaml: YAML 語法錯誤"}},
+		{"空檔案", map[string]string{monsterFile: ""}, []string{"monsters/wolf.yaml: 檔案沒有內容"}},
+		{"空清單", map[string]string{monsterFile: "[]\n"}, []string{"清單是空的"}},
+		{"最外層非清單", map[string]string{monsterFile: "id: wolf\n"}, []string{"monsters/wolf.yaml:1: 必須是清單"}},
+		{"元素非物件", map[string]string{monsterFile: "- wolf\n"}, []string{"[0]: 必須是欄位對應"}},
+		{"多份文件", map[string]string{monsterFile: testMonster + "---\n[]\n"}, []string{"只能有一份 YAML 文件"}},
+		{"副檔名錯誤", map[string]string{"monsters/wolf.txt": "x"}, []string{"monsters/wolf.txt: 副檔名"}},
+		{"未知目錄", map[string]string{"monster/wolf.yaml": testMonster}, []string{"monster: 未知的項目"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, err := Load(testFS(tt.files))
+			if err == nil {
+				t.Fatal("Load 應回傳錯誤")
+			}
+			if c != nil {
+				t.Error("失敗時 Content 應為 nil")
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("錯誤 =\n%v\n應包含 %q", err, want)
+				}
+			}
+		})
+	}
+}
+
+func TestLoadMissingDirectory(t *testing.T) {
+	fsys := testFS(nil)
+	delete(fsys, "items/material.yaml")
+	_, err := Load(fsys)
+	if err == nil || !strings.Contains(err.Error(), "讀取目錄 items") {
+		t.Errorf("err = %v，應指出缺少 items 目錄", err)
+	}
+}
+
+// 專案附帶的內容必須能通過驗證。
+func TestLoadProjectContent(t *testing.T) {
+	c, err := Load(os.DirFS("../../content"))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(c.Monsters) == 0 {
+		t.Error("content/ 沒有任何怪物")
+	}
+}

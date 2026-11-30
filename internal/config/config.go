@@ -9,21 +9,28 @@ import (
 )
 
 const (
-	EnvAddr     = "SWORDSPIRE_ADDR"
-	EnvLogLevel = "SWORDSPIRE_LOG_LEVEL"
+	EnvAddr       = "SWORDSPIRE_ADDR"
+	EnvLogLevel   = "SWORDSPIRE_LOG_LEVEL"
+	EnvContentDir = "SWORDSPIRE_CONTENT_DIR"
 
-	defaultAddr = "127.0.0.1:8080"
+	defaultAddr       = "127.0.0.1:8080"
+	defaultContentDir = "content"
 )
 
 // Config 是伺服器啟動設定。
 type Config struct {
-	Addr     string
-	LogLevel slog.Level
+	Addr       string
+	LogLevel   slog.Level
+	ContentDir string // 遊戲內容目錄
 }
 
 // Load 透過 getenv 讀取設定；未設定或空字串時使用預設值。
 func Load(getenv func(string) string) (Config, error) {
-	cfg := Config{Addr: defaultAddr, LogLevel: slog.LevelInfo}
+	cfg := Config{Addr: defaultAddr, LogLevel: slog.LevelInfo, ContentDir: defaultContentDir}
+
+	if v := getenv(EnvContentDir); v != "" {
+		cfg.ContentDir = v
+	}
 
 	if v := getenv(EnvAddr); v != "" {
 		if err := validateAddr(v); err != nil {

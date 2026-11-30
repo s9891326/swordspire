@@ -23,7 +23,7 @@
 |---|---|---|---|---|
 | T01 | 建立 Go 專案骨架、目錄、設定讀取、健康檢查端點 | NFR-01 | — | [#1](https://github.com/s9891326/swordspire/issues/1) ✅ |
 | T02 | CI：build、vet、lint、race 測試，通過後自動合併 | NFR-04 | T01 | [#3](https://github.com/s9891326/swordspire/issues/3) ✅ |
-| T03 | 遊戲內容 YAML 格式、載入與驗證 | NFR-05、MON-01 | T01 | |
+| T03 | 遊戲內容 YAML 格式、載入與驗證 | NFR-05、MON-01 | T01 | [#5](https://github.com/s9891326/swordspire/issues/5) ✅ |
 
 ### M1 單人戰鬥
 

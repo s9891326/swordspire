@@ -23,6 +23,8 @@
 go run ./cmd/server
 ```
 
+遊戲內容放在 [content/](content/)，啟動時驗證，有誤就啟動失敗；格式見[怪物與 BOSS](docs/requirements/04-monster-boss.md)。請在專案根目錄啟動。
+
 啟動後開啟 <http://127.0.0.1:8080/healthz>，應回傳 `{"status":"ok"}`。按 Ctrl+C 結束。設定用的環境變數見 [.env.example](.env.example)。
 
 ```powershell

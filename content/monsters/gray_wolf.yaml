@@ -1,0 +1,18 @@
+# 怪物清單。欄位全部必填；沒有弱點或掉落時寫 []。
+- id: gray_wolf
+  name: 灰脊狼
+  stats:
+    hp: 180
+    attack: 18
+    defense: 4
+  weaknesses: [slash]
+  moves:
+    - skill: pounce_bite
+      telegraph: 灰脊狼後腿蓄力，緊盯著獵物
+    - skill: sweeping_claw
+      telegraph: 灰脊狼抬起前爪，身體向側邊扭轉
+  drops:
+    - item: wolf_pelt
+      chance: 0.6
+    - item: wolf_fang
+      chance: 0.25

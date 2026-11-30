@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/s9891326/swordspire/internal/config"
+	"github.com/s9891326/swordspire/internal/content"
 	"github.com/s9891326/swordspire/internal/server"
 )
 
@@ -35,6 +36,14 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("讀取設定: %w", err)
 	}
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel})))
+
+	// 內容有誤時在接受連線前就啟動失敗。
+	gameContent, err := content.Load(os.DirFS(cfg.ContentDir))
+	if err != nil {
+		return fmt.Errorf("載入遊戲內容 %s:\n%w", cfg.ContentDir, err)
+	}
+	slog.Info("遊戲內容載入完成",
+		"skills", len(gameContent.Skills), "items", len(gameContent.Items), "monsters", len(gameContent.Monsters))
 
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {

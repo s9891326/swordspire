@@ -1,0 +1,8 @@
+# 招式清單。attack_type：slash（斬）、pierce（突）、blunt（打）。
+- id: pounce_bite
+  name: 撲咬
+  attack_type: pierce
+
+- id: sweeping_claw
+  name: 橫掃爪
+  attack_type: slash
