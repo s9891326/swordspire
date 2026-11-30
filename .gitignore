@@ -1,0 +1,18 @@
+# Go
+/bin/
+*.exe
+*.test
+*.out
+
+# 前端
+node_modules/
+web/dist/
+
+# 本機設定與密鑰
+.env
+.env.*
+!.env.example
+
+# 編輯器
+.idea/
+.vscode/
