@@ -13,7 +13,21 @@
 
 ## 狀態
 
-規劃階段，尚未開始實作。
+開發中（M0 基礎建設）。目前只有伺服器骨架，還不能遊玩。
+
+## 啟動與測試
+
+需要 Go 1.27 以上。
+
+```powershell
+go run ./cmd/server
+```
+
+啟動後開啟 <http://127.0.0.1:8080/healthz>，應回傳 `{"status":"ok"}`。按 Ctrl+C 結束。設定用的環境變數見 [.env.example](.env.example)。
+
+```powershell
+go test ./...
+```
 
 ## 文件
 

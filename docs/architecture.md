@@ -27,6 +27,8 @@
 
 ```
 cmd/server/          進入點
+internal/config/     環境變數設定
+internal/server/     HTTP 路由、健康檢查、啟動與安全關閉
 internal/combat/     戰鬥引擎（不依賴網路與資料庫）
 internal/battle/     戰鬥房間、tick 迴圈、廣播
 internal/party/      組隊
