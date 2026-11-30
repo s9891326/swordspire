@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: |
+          files=$(gofmt -l .)
+          if [ -n "$files" ]; then
+            echo "未格式化的檔案："
+            echo "$files"
+            exit 1
+          fi
+      - run: go build ./...
+      - run: go vet ./...
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # 由原始碼安裝，確保 linter 使用與專案相同的 Go 版本編譯。
+      - run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+      - run: golangci-lint run
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go test -race ./...
+      - name: 戰鬥引擎覆蓋率 80% 以上
+        run: |
+          if [ ! -d internal/combat ]; then
+            echo "internal/combat 尚未建立，略過"
+            exit 0
+          fi
+          go test -coverprofile=combat.out ./internal/combat/...
+          total=$(go tool cover -func=combat.out | awk '/^total:/ { sub("%", "", $3); print $3 }')
+          echo "覆蓋率：${total}%"
+          awk -v t="$total" 'BEGIN { exit !(t >= 80) }'
+
+  merge:
+    needs: [build, lint, test]
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 's9891326' &&
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # 合併與刪除分支
+      pull-requests: write # 合併 PR
+      issues: write # 讓 PR 內文的 Closes #N 關閉 issue
+    steps:
+      # --match-head-commit：檢查期間若有新 commit，不合併未檢查過的版本。
+      - run: >-
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
+          --squash --delete-branch --match-head-commit "$HEAD_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
