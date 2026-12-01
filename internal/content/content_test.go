@@ -32,6 +32,7 @@ const (
 	testWeapons = `- id: fang_blade
   name: 牙刃
   skills: [bite]
+  unlock_at: [0]
   basic_attack: {attack_type: slash, windup: 4, recovery: 3, multiplier: 1.0, interruptible: true, motion: 揮刃橫斬}
   defense_chance: {parry: 0.35, dodge: 0.25, block: 0}
 `
@@ -47,7 +48,12 @@ const (
   block: {windup: 1, recovery: 3, damage_multiplier: 0.3, sp_drain: 6, sp_per_hit: 10, break_recovery: 20}
   auto: {sp_reserve: 15, agility_chance: 0.005, reaction_cap: 0.75, defend_parry_bonus: 0.15, defend_dodge_bonus: 0.15, defend_block_bonus: 0.2, defender_target_chance: 0.8}
   damage: {critical_chance: 0.1, critical_multiplier: 1.5, weakness_multiplier: 1.25, variance_min: 0.95, variance_max: 1.05}
-  starter: {name: 新手, hp: 100, sp: 50, attack: 10, strength: 5, agility: 5, defense: 2, monster: wolf}
+  attributes: {agility_baseline: 10, speed_per_agility: 0.005, speed_cap: 0.3, critical_per_agility: 0.003, critical_cap: 0.3, strength_baseline: 4, break_per_strength: 0.5, break_cap: 20}
+  opponent: wolf
+- id: character
+  base: {hp: 100, sp: 50, attack: 10, defense: 2, strength: 5, agility: 6}
+  per_level: {hp: 10, sp: 1, attribute_points: 3}
+  level: {max: 20, exp_base: 60, exp_step: 40}
 `
 	testMonster = `- id: wolf
   name: 灰狼
@@ -115,14 +121,18 @@ func TestLoad(t *testing.T) {
 			Multiplier: 1, Recovery: 4, Interruptible: true,
 			Parryable: true, Blockable: true, Target: Single, Motion: "張口咬下",
 		}},
-		Weapons: map[string]Weapon{"fang_blade": {ID: "fang_blade", Name: "牙刃", SkillIDs: []string{"bite"},
+		Weapons: map[string]Weapon{"fang_blade": {ID: "fang_blade", Name: "牙刃", SkillIDs: []string{"bite"}, UnlockAt: []int{0},
 			BasicAttack:   BasicAttack{AttackType: Slash, Windup: 4, Recovery: 3, Multiplier: 1, Interruptible: true, Motion: "揮刃橫斬"},
 			DefenseChance: DefenseChance{Parry: 0.35, Dodge: 0.25},
 		}},
 		Rules: CombatRules{
 			ReviveRatio: 0.3,
 			Damage:      DamageRules{CriticalChance: 0.1, CriticalMultiplier: 1.5, WeaknessMultiplier: 1.25, VarianceMin: 0.95, VarianceMax: 1.05},
-			Starter:     Starter{Name: "新手", HP: 100, SP: 50, Attack: 10, Strength: 5, Agility: 5, Defense: 2, MonsterID: "wolf"},
+			Attributes: AttributeRules{
+				AgilityBaseline: 10, SpeedPerAgility: 0.005, SpeedCap: 0.3, CriticalPerAgility: 0.003, CriticalCap: 0.3,
+				StrengthBaseline: 4, BreakPerStrength: 0.5, BreakCap: 20,
+			},
+			OpponentID:  "wolf",
 			SPRegenIdle: 8, SPRegenBusy: 3, BreakDuration: 30, AIStaleTicks: 100, ParryThreat: 50,
 			Dodge: Reaction{Windup: 1, Window: 6, Recovery: 4, SPCost: 15},
 			Parry: Reaction{Windup: 1, Window: 4, Recovery: 6, SPCost: 8},
@@ -131,6 +141,11 @@ func TestLoad(t *testing.T) {
 				SPReserve: 15, AgilityChance: 0.005, ReactionCap: 0.75,
 				DefendParryBonus: 0.15, DefendDodgeBonus: 0.15, DefendBlockBonus: 0.2, DefenderTargetChance: 0.8,
 			},
+		},
+		Character: CharacterRules{
+			Base:     BaseStats{HP: 100, SP: 50, Attack: 10, Defense: 2, Strength: 5, Agility: 6},
+			PerLevel: LevelGain{HP: 10, SP: 1, AttributePoints: 3},
+			Level:    LevelCurve{Max: 20, ExpBase: 60, ExpStep: 40},
 		},
 		Items: map[string]Item{"fang": {ID: "fang", Name: "狼牙"}},
 		Monsters: map[string]Monster{"wolf": {
@@ -234,9 +249,16 @@ func TestLoadErrors(t *testing.T) {
 		{"暴擊倍率小於一", rules("critical_multiplier: 1.5", "critical_multiplier: 0.5"), []string{"[0].damage.critical_multiplier: 必須至少為 1"}},
 		{"弱點倍率小於一", rules("weakness_multiplier: 1.25", "weakness_multiplier: 0.5"), []string{"[0].damage.weakness_multiplier: 必須至少為 1"}},
 		{"浮動上下限顛倒", rules("variance_min: 0.95", "variance_min: 1.2"), []string{"[0].damage.variance_min: 不可大於 variance_max"}},
-		{"缺起始角色", rules("  starter: {", "  beginner: {"), []string{"[0].starter: 缺少必填欄位"}},
-		{"起始角色 HP 為零", rules("hp: 100", "hp: 0"), []string{"[0].starter.hp"}},
-		{"遭遇怪物不存在", rules("monster: wolf", "monster: bear"), []string{`[0].starter.monster: 找不到怪物 "bear"`}},
+		{"缺屬性效果", rules("  attributes: {", "  stats: {"), []string{"[0].attributes: 缺少必填欄位"}},
+		{"縮短上限為一", rules("speed_cap: 0.3", "speed_cap: 1"), []string{"[0].attributes.speed_cap: 必須小於 1"}},
+		{"破綻加成為負", rules("break_per_strength: 0.5", "break_per_strength: -1"), []string{"[0].attributes.break_per_strength"}},
+		{"遭遇怪物不存在", rules("opponent: wolf", "opponent: bear"), []string{`[0].opponent: 找不到怪物 "bear"`}},
+		{"缺角色數值", rules("- id: character", "- id: other"), []string{`rules: 缺少 ID 為 "character"`}},
+		{"角色 HP 為零", rules("hp: 100", "hp: 0"), []string{"[1].base.hp"}},
+		{"升級經驗為零", rules("exp_base: 60", "exp_base: 0"), []string{"[1].level.exp_base"}},
+		{"缺解鎖門檻", weapon("  unlock_at: [0]\n", ""), []string{"[0].unlock_at: 缺少必填欄位"}},
+		{"解鎖門檻數量不符", weapon("unlock_at: [0]", "unlock_at: [0, 5]"), []string{"[0].unlock_at: 數量必須與 skills 相同"}},
+		{"第一招需解鎖", weapon("unlock_at: [0]", "unlock_at: [3]"), []string{"[0].unlock_at[0]: 第一招必須是 0"}},
 		{"招架窗口不較窄", rules("window: 4", "window: 6"), []string{"[0].parry: window 必須小於 dodge 的 window"}},
 		{"迴避窗口為零", rules("window: 6", "window: 0"), []string{"[0].dodge.window"}},
 		{"缺招架", rules("  parry: {windup: 1, window: 4, recovery: 6, sp_cost: 8}\n", ""), []string{"[0].parry: 缺少必填欄位"}},

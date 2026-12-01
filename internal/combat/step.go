@@ -338,7 +338,7 @@ func (b *Battle) hit(actor, target *fighter, e *Event) {
 		Critical:     1,
 		Defense:      target.Defense,
 	}
-	if b.rng.Float64() < b.rules.CriticalChance {
+	if b.rng.Float64() < b.rules.CriticalChance+actor.CriticalBonus {
 		e.Critical = true
 		in.Critical = b.rules.CriticalMultiplier
 	}

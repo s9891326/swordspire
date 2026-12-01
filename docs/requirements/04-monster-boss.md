@@ -17,7 +17,7 @@
 | `skills/` | `id`、`name`、`attack_type`（`slash` 斬、`pierce` 突、`blunt` 打）、`windup` ≥ 1、`hits` ≥ 1、`hit_interval` ≥ 1、`multiplier` > 0、`sp_cost` ≥ 0、`recovery` ≥ 0、`cooldown` ≥ 0、`interruptible`、`parryable`、`blockable`（`true`／`false`）、`target`（`single` 單體、`area` 範圍）、`motion`（戰報用的動作描述）；時間單位為 tick |
 | `items/` | `id`、`name` |
 | `monsters/` | `id`、`name`、`stats`（`hp` ≥ 1、`attack` ≥ 0、`defense` ≥ 0）、`weaknesses`（攻擊屬性清單）、`moves`（至少一項且招式不重複：`skill` 招式 ID、`weight` ≥ 1 的選招權重、`telegraph` 預兆文字）、`rewards`（`exp` ≥ 0 經驗、`coins` ≥ 0 晶幣）、`drops`（`item` 道具 ID、`chance` 大於 0 且不超過 1） |
-| `weapons/` | `id`、`name`、`skills`（至少一項招式 ID，不可重複）、`basic_attack`（含 `motion` 動作描述）、`defense_chance`（見 02-combat.md） |
+| `weapons/` | `id`、`name`、`skills`（至少一項招式 ID，不可重複）、`unlock_at`（各劍技解鎖的熟練度，數量同 `skills`，第一項為 0 且不遞減）、`basic_attack`（含 `motion` 動作描述）、`defense_chance`（見 02-combat.md） |
 | `rules/` | 固定一筆 `id: combat`：`sp_regen_idle` ≥ 1、`sp_regen_busy` ≥ 0 且小於 `sp_regen_idle`（每秒回復點數）、`ai_stale_ticks` ≥ 1、`parry_threat` ≥ 0、`revive_hp_ratio` 大於 0 且不超過 1，以及破綻、防禦與自動戰鬥數值（見 02-combat.md） |
 | `narration/` | `id`、`name`、`templates`（戰報句型清單，格式見 02-combat.md）；必須有 `mixed` 與 `brief` |
 

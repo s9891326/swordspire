@@ -38,7 +38,7 @@
 | T09 | WebSocket gateway、戰鬥房間、輸入驗證與限流 | NFR-01、03 | T08 | [#20](https://github.com/s9891326/swordspire/issues/20) ✅ |
 | T10 | 網頁戰鬥觀看畫面與風格切換 | UI-01、03、06 | T09 | [#22](https://github.com/s9891326/swordspire/issues/22) ✅ |
 | T11 | 資料庫、migration、註冊登入 | ACC-01～03、NFR-09 | T01 | [#24](https://github.com/s9891326/swordspire/issues/24) ✅ |
-| T12 | 角色建立、屬性、升級、熟練度、結算存檔 | CHR-01～04 | T08、T11 | |
+| T12 | 角色建立、屬性、升級、熟練度、結算存檔 | CHR-01～04 | T08、T11 | [#26](https://github.com/s9891326/swordspire/issues/26) ✅ |
 
 ### M2 多人組隊
 

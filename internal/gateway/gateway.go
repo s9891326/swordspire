@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -37,6 +39,12 @@ var (
 // Authenticator 驗證 session token；無效時回傳 account.ErrUnauthorized。
 type Authenticator interface {
 	Authenticate(ctx context.Context, token string) (account.Identity, error)
+}
+
+// Characters 讀取與結算角色。
+type Characters interface {
+	Get(ctx context.Context, accountID int64) (account.Sheet, error)
+	Settle(ctx context.Context, accountID int64, g account.Gain) (account.Progress, error)
 }
 
 // Options 是閘道的連線限制，零值欄位使用預設值。
@@ -82,9 +90,10 @@ func (o Options) withDefaults() Options {
 
 // Gateway 是 WebSocket 端點。
 type Gateway struct {
-	content *content.Content
-	auth    Authenticator
-	opts    Options
+	content    *content.Content
+	auth       Authenticator
+	characters Characters
+	opts       Options
 
 	ctx    context.Context // Close 時取消
 	cancel context.CancelFunc
@@ -102,10 +111,10 @@ type connection struct {
 }
 
 // New 建立閘道。
-func New(c *content.Content, auth Authenticator, opts Options) *Gateway {
+func New(c *content.Content, auth Authenticator, characters Characters, opts Options) *Gateway {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Gateway{
-		content: c, auth: auth, opts: opts.withDefaults(), ctx: ctx, cancel: cancel,
+		content: c, auth: auth, characters: characters, opts: opts.withDefaults(), ctx: ctx, cancel: cancel,
 		online: make(map[int64]*connection),
 	}
 }
@@ -182,7 +191,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ws.SetReadLimit(g.opts.ReadLimit)
 
 	ctx, cancel := context.WithCancel(r.Context())
-	s := &session{gateway: g, ws: ws}
+	s := &session{gateway: g, ws: ws, accountID: identity.Account.ID}
 	// 關閉閘道、被新連線取代或登出時，送出關閉原因並讓讀取返回。
 	kicked, kick := context.WithCancelCause(g.ctx)
 	closed := make(chan struct{})
@@ -227,9 +236,10 @@ func closeReason(cause error) (websocket.StatusCode, string) {
 
 // session 是一條連線。room 與 sub 只由讀取 goroutine 使用。
 type session struct {
-	gateway *Gateway
-	ws      *websocket.Conn
-	wg      sync.WaitGroup // 這條連線啟動的 goroutine
+	gateway   *Gateway
+	ws        *websocket.Conn
+	accountID int64
+	wg        sync.WaitGroup // 這條連線啟動的 goroutine
 
 	room *battle.Room
 	sub  *battle.Subscriber
@@ -298,7 +308,7 @@ func (s *session) handle(ctx context.Context, req request) error {
 func (s *session) startBattle(ctx context.Context, req request) error {
 	var data battleStart
 	if err := decodeStrict(req.Data, &data); err != nil {
-		return s.fail(ctx, req.Seq, codeInvalidData, "battle.start 只接受 weapon 與 style")
+		return s.fail(ctx, req.Seq, codeInvalidData, "battle.start 只接受 style")
 	}
 	if data.Style == "" {
 		data.Style = content.StyleMixed
@@ -314,11 +324,23 @@ func (s *session) startBattle(ctx context.Context, req request) error {
 		}
 	}
 
-	seed1, seed2 := rand.Uint64(), rand.Uint64()
-	room, err := battle.New(s.gateway.content, data.Weapon, rand.New(rand.NewPCG(seed1, seed2)))
-	if errors.Is(err, battle.ErrUnknownWeapon) {
-		return s.fail(ctx, req.Seq, codeInvalidData, "未知的武器")
+	sheet, err := s.gateway.characters.Get(ctx, s.accountID)
+	if errors.Is(err, account.ErrNoCharacter) {
+		return s.fail(ctx, req.Seq, codeNoCharacter, account.ErrNoCharacter.Error())
 	}
+	if err != nil {
+		slog.Error("讀取角色失敗", "account", s.accountID, "error", err)
+		return s.fail(ctx, req.Seq, codeInternal, "無法開始戰鬥")
+	}
+
+	seed1, seed2 := rand.Uint64(), rand.Uint64()
+	hero := battle.Hero{
+		Name: sheet.Name, WeaponID: sheet.WeaponID, SkillIDs: sheet.SkillIDs,
+		HP: sheet.Stats.HP, SP: sheet.Stats.SP, Attack: sheet.Stats.Attack, Defense: sheet.Stats.Defense,
+		Strength: sheet.Stats.Strength, Agility: sheet.Stats.Agility,
+	}
+	rng := rand.New(rand.NewPCG(seed1, seed2))
+	room, err := battle.New(s.gateway.content, hero, rng, s.gateway.settle(s.accountID, sheet.WeaponID))
 	if err != nil {
 		slog.Error("建立戰鬥失敗", "error", err)
 		return s.fail(ctx, req.Seq, codeInternal, "無法開始戰鬥")
@@ -338,7 +360,7 @@ func (s *session) startBattle(ctx context.Context, req request) error {
 		return fmt.Errorf("加入戰鬥房間: %w", err)
 	}
 	// 記下種子以便重現戰鬥。
-	slog.Info("開始戰鬥", "weapon", data.Weapon, "seed1", seed1, "seed2", seed2)
+	slog.Info("開始戰鬥", "account", s.accountID, "hero", hero, "seed1", seed1, "seed2", seed2)
 
 	s.room, s.sub, s.stop = room, sub, stop
 	s.forwarded, s.leaving = make(chan struct{}), make(chan struct{})
@@ -348,6 +370,32 @@ func (s *session) startBattle(ctx context.Context, req request) error {
 		s.forward(ctx, sub, leaving)
 	})
 	return nil
+}
+
+// settle 把戰鬥結果存進帳號的角色。
+func (g *Gateway) settle(accountID int64, weaponID string) battle.Settle {
+	return func(ctx context.Context, r battle.Result) (battle.Settlement, error) {
+		gain := account.Gain{
+			WeaponID: weaponID, Proficiency: r.Hits,
+			Exp: r.Reward.Exp, Coins: r.Reward.Coins, Items: r.Reward.Items,
+		}
+		p, err := g.characters.Settle(ctx, accountID, gain)
+		if err != nil {
+			return battle.Settlement{}, err
+		}
+		out := battle.Settlement{
+			Exp: gain.Exp, Coins: gain.Coins, Proficiency: gain.Proficiency,
+			Level: p.Level, LevelsGained: p.LevelsGained, PointsGained: p.PointsGained,
+			Items: []battle.ItemGain{}, Unlocked: []string{},
+		}
+		for _, id := range slices.Sorted(maps.Keys(gain.Items)) {
+			out.Items = append(out.Items, battle.ItemGain{Name: g.content.Items[id].Name, Quantity: gain.Items[id]})
+		}
+		for _, id := range p.Unlocked {
+			out.Unlocked = append(out.Unlocked, g.content.Skills[id].Name)
+		}
+		return out, nil
+	}
 }
 
 func (s *session) setStyle(ctx context.Context, req request) error {

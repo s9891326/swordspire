@@ -80,13 +80,56 @@ main,
   gap: 0.75rem;
 }
 
-#start-form,
+#create-form,
 #auth-form {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
   gap: 1rem;
   padding: 3rem 0;
+}
+
+#lobby {
+  overflow-y: auto;
+}
+
+#sheet {
+  width: 100%;
+  max-width: 28rem;
+  margin: 0 auto;
+}
+
+#sheet h2 {
+  color: var(--ally);
+  font-size: 1.15rem;
+}
+
+#sheet p {
+  margin: 0.35rem 0;
+}
+
+.attribute {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0.25rem 0;
+}
+
+.skill.locked {
+  color: var(--muted);
+}
+
+#start-form {
+  display: flex;
+  justify-content: center;
+  padding: 1rem 0;
+}
+
+#settlement {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.95rem;
 }
 
 .teams {
@@ -243,6 +286,7 @@ main,
 
 #result {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: 1rem;

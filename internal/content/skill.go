@@ -34,6 +34,8 @@ type Weapon struct {
 	ID       string
 	Name     string
 	SkillIDs []string
+	// UnlockAt 是 SkillIDs 各劍技解鎖需要的熟練度；第一招為 0，之後不遞減。
+	UnlockAt []int
 	// BasicAttack 是普通攻擊：單段、單體、可招架可格擋。
 	BasicAttack   BasicAttack
 	DefenseChance DefenseChance
@@ -85,7 +87,9 @@ type CombatRules struct {
 	// ReviveRatio 是過關後倒地角色起身時的 HP 比例。
 	ReviveRatio float64
 	Damage      DamageRules
-	Starter     Starter
+	Attributes  AttributeRules
+	// OpponentID 是爬塔循環實作前，單人戰鬥遭遇的怪物。
+	OpponentID string
 }
 
 // DamageRules 是傷害公式的共用數值。
@@ -97,16 +101,47 @@ type DamageRules struct {
 	VarianceMax        float64 // 傷害浮動上限
 }
 
-// Starter 是起始角色與他單人出戰時遇到的怪物。
-type Starter struct {
-	Name      string
-	HP        int
-	SP        int
-	Attack    int // 武器攻擊力
-	Strength  int
-	Agility   int
-	Defense   int
-	MonsterID string
+// AttributeRules 是力量與敏捷的效果，超過基準值的部分才有加成。
+type AttributeRules struct {
+	AgilityBaseline    int
+	SpeedPerAgility    float64 // 每點敏捷縮短攻擊前搖與硬直的比例
+	SpeedCap           float64 // 小於 1
+	CriticalPerAgility float64 // 每點敏捷增加的暴擊率
+	CriticalCap        float64
+	StrengthBaseline   int
+	BreakPerStrength   float64 // 每點力量延長招架破綻的 tick
+	BreakCap           int
+}
+
+// CharacterRules 是角色的成長數值。
+type CharacterRules struct {
+	Base     BaseStats
+	PerLevel LevelGain
+	Level    LevelCurve
+}
+
+// BaseStats 是 1 級角色的能力值。
+type BaseStats struct {
+	HP       int
+	SP       int
+	Attack   int // 武器攻擊力
+	Defense  int
+	Strength int
+	Agility  int
+}
+
+// LevelGain 是每升一級的收穫。
+type LevelGain struct {
+	HP              int
+	SP              int
+	AttributePoints int
+}
+
+// LevelCurve 是升級需要的經驗：等級 L 升到 L+1 需要 ExpBase + ExpStep×(L−1)。
+type LevelCurve struct {
+	Max     int
+	ExpBase int
+	ExpStep int
 }
 
 // Reaction 是迴避或招架的數值。時間單位是 tick。
@@ -127,8 +162,11 @@ type Block struct {
 	BreakRecovery    int     // 破防後的硬直
 }
 
-// combatRulesID 是 rules 目錄中戰鬥數值的固定 ID。
-const combatRulesID = "combat"
+// rules 目錄中固定的 ID。
+const (
+	combatRulesID    = "combat"
+	characterRulesID = "character"
+)
 
 func parseSkill(o *object, id string) Skill {
 	return Skill{
@@ -168,6 +206,7 @@ func parseWeapon(o *object, id string, c *Content) Weapon {
 		}
 		w.SkillIDs = append(w.SkillIDs, s)
 	}
+	w.UnlockAt = parseUnlockAt(o, "unlock_at", len(skills))
 	if b := o.object("basic_attack"); b != nil {
 		w.BasicAttack = BasicAttack{
 			AttackType:    b.attackType("attack_type"),
@@ -186,6 +225,34 @@ func parseWeapon(o *object, id string, c *Content) Weapon {
 	return w
 }
 
+// parseUnlockAt 讀取各劍技解鎖的熟練度，需與劍技一一對應。
+func parseUnlockAt(o *object, key string, skills int) []int {
+	elements := o.list(key)
+	if elements == nil {
+		return nil
+	}
+	if len(elements) != skills {
+		o.failField(key, "數量必須與 skills 相同（%d 項）", skills)
+	}
+	var out []int
+	previous := 0
+	for i, e := range elements {
+		v, ok := e.integer(0)
+		if !ok {
+			continue
+		}
+		switch {
+		case i == 0 && v != 0:
+			e.fail("第一招必須是 0")
+		case v < previous:
+			e.fail("不可小於前一項")
+		}
+		previous = v
+		out = append(out, v)
+	}
+	return out
+}
+
 func parseCombatRules(o *object, c *Content) CombatRules {
 	r := CombatRules{SPRegenIdle: o.integer("sp_regen_idle", 1), SPRegenBusy: o.integer("sp_regen_busy", 0)}
 	r.BreakDuration = o.integer("break_duration", 1)
@@ -197,7 +264,11 @@ func parseCombatRules(o *object, c *Content) CombatRules {
 	r.Block = parseBlock(o, "block")
 	r.Auto = parseAutoRules(o, "auto")
 	r.Damage = parseDamageRules(o, "damage")
-	r.Starter = parseStarter(o, "starter", c)
+	r.Attributes = parseAttributeRules(o, "attributes")
+	r.OpponentID = o.str("opponent")
+	if _, ok := c.Monsters[r.OpponentID]; r.OpponentID != "" && !ok {
+		o.failField("opponent", "找不到怪物 %q", r.OpponentID)
+	}
 	// 需求：招架窗口比迴避窄。
 	if r.Dodge.Window > 0 && r.Parry.Window >= r.Dodge.Window {
 		o.failField("parry", "window 必須小於 dodge 的 window")
@@ -235,26 +306,52 @@ func parseDamageRules(parent *object, key string) DamageRules {
 	return d
 }
 
-func parseStarter(parent *object, key string, c *Content) Starter {
+func parseAttributeRules(parent *object, key string) AttributeRules {
 	o := parent.object(key)
 	if o == nil {
-		return Starter{}
+		return AttributeRules{}
 	}
 	defer o.done()
-	s := Starter{
-		Name:      o.str("name"),
-		HP:        o.integer("hp", 1),
-		SP:        o.integer("sp", 0),
-		Attack:    o.integer("attack", 0),
-		Strength:  o.integer("strength", 0),
-		Agility:   o.integer("agility", 0),
-		Defense:   o.integer("defense", 0),
-		MonsterID: o.str("monster"),
+	a := AttributeRules{
+		AgilityBaseline:    o.integer("agility_baseline", 0),
+		SpeedPerAgility:    o.ratio("speed_per_agility"),
+		SpeedCap:           o.ratio("speed_cap"),
+		CriticalPerAgility: o.ratio("critical_per_agility"),
+		CriticalCap:        o.ratio("critical_cap"),
+		StrengthBaseline:   o.integer("strength_baseline", 0),
+		BreakPerStrength:   o.number("break_per_strength"),
+		BreakCap:           o.integer("break_cap", 0),
 	}
-	if _, ok := c.Monsters[s.MonsterID]; s.MonsterID != "" && !ok {
-		o.failField("monster", "找不到怪物 %q", s.MonsterID)
+	if a.SpeedCap >= 1 {
+		o.failField("speed_cap", "必須小於 1")
 	}
-	return s
+	return a
+}
+
+func parseCharacterRules(o *object) CharacterRules {
+	var r CharacterRules
+	if b := o.object("base"); b != nil {
+		r.Base = BaseStats{
+			HP: b.integer("hp", 1), SP: b.integer("sp", 0),
+			Attack: b.integer("attack", 0), Defense: b.integer("defense", 0),
+			Strength: b.integer("strength", 0), Agility: b.integer("agility", 0),
+		}
+		b.done()
+	}
+	if g := o.object("per_level"); g != nil {
+		r.PerLevel = LevelGain{
+			HP: g.integer("hp", 0), SP: g.integer("sp", 0),
+			AttributePoints: g.integer("attribute_points", 0),
+		}
+		g.done()
+	}
+	if l := o.object("level"); l != nil {
+		r.Level = LevelCurve{
+			Max: l.integer("max", 1), ExpBase: l.integer("exp_base", 1), ExpStep: l.integer("exp_step", 0),
+		}
+		l.done()
+	}
+	return r
 }
 
 func parseAutoRules(parent *object, key string) AutoRules {

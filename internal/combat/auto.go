@@ -3,6 +3,7 @@ package combat
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/s9891326/swordspire/internal/content"
@@ -65,6 +66,7 @@ func CharacterFromContent(base Fighter, w content.Weapon, skills map[string]cont
 		f.Skills = append(f.Skills, SkillFromContent(def))
 	}
 	f.Defenses = DefensesFromContent(r)
+	applyAttributes(&f, r.Attributes, agility)
 	f.Auto = &Auto{
 		Mode:        mode,
 		Agility:     agility,
@@ -73,6 +75,26 @@ func CharacterFromContent(base Fighter, w content.Weapon, skills map[string]cont
 		BlockChance: w.DefenseChance.Block,
 	}
 	return f, nil
+}
+
+// applyAttributes 套用力量與敏捷超過基準值的效果：敏捷縮短攻擊的前搖與硬直並提高暴擊率，
+// 力量延長招架成功時的破綻。
+func applyAttributes(f *Fighter, r content.AttributeRules, agility int) {
+	quickness := float64(max(0, agility-r.AgilityBaseline))
+	f.CriticalBonus = min(r.CriticalCap, quickness*r.CriticalPerAgility)
+	might := float64(max(0, f.Strength-r.StrengthBaseline))
+	f.BreakBonus = Tick(min(float64(r.BreakCap), math.Floor(might*r.BreakPerStrength)))
+
+	speed := min(r.SpeedCap, quickness*r.SpeedPerAgility)
+	shorten := func(t, minimum Tick) Tick {
+		return max(minimum, Tick(math.Round(float64(t)*(1-speed))))
+	}
+	f.BasicAttack.Windup = shorten(f.BasicAttack.Windup, 1)
+	f.BasicAttack.Recovery = shorten(f.BasicAttack.Recovery, 0)
+	for i := range f.Skills {
+		f.Skills[i].Attack.Windup = shorten(f.Skills[i].Attack.Windup, 1)
+		f.Skills[i].Attack.Recovery = shorten(f.Skills[i].Attack.Recovery, 0)
+	}
 }
 
 func (r AutoRules) validate() error {

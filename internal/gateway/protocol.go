@@ -24,6 +24,7 @@ const (
 	codeRateLimited      = "rate_limited"
 	codeBattleInProgress = "battle_in_progress"
 	codeNoBattle         = "no_battle"
+	codeNoCharacter      = "no_character"
 	codeInternal         = "internal"
 )
 
@@ -46,10 +47,9 @@ type errorData struct {
 	Message string `json:"message"`
 }
 
-// battleStart 只帶玩家的意圖；怪物、數值與亂數由伺服器決定。
+// battleStart 只帶玩家的意圖；角色、怪物、數值與亂數由伺服器決定。
 type battleStart struct {
-	Weapon string `json:"weapon"`
-	Style  string `json:"style"` // 省略時使用混合風格
+	Style string `json:"style"` // 省略時使用混合風格
 }
 
 type reportStyle struct {

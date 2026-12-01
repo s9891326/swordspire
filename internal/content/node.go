@@ -166,15 +166,36 @@ func (o *object) attackType(key string) AttackType {
 }
 
 // integer 讀取不小於 minimum 的整數。
+func (e element) integer(minimum int) (int, bool) {
+	n := e.resolved()
+	var v int
+	if n.Tag != "!!int" || n.Decode(&v) != nil || v < minimum {
+		e.fail("必須是不小於 %d 的整數", minimum)
+		return 0, false
+	}
+	return v, true
+}
+
+// integer 讀取不小於 minimum 的整數。
 func (o *object) integer(key string, minimum int) int {
 	e, ok := o.field(key)
 	if !ok {
 		return 0
 	}
+	v, _ := e.integer(minimum)
+	return v
+}
+
+// number 讀取不小於 0 的有限數字。
+func (o *object) number(key string) float64 {
+	e, ok := o.field(key)
+	if !ok {
+		return 0
+	}
 	n := e.resolved()
-	var v int
-	if n.Tag != "!!int" || n.Decode(&v) != nil || v < minimum {
-		e.fail("必須是不小於 %d 的整數", minimum)
+	var v float64
+	if (n.Tag != "!!int" && n.Tag != "!!float") || n.Decode(&v) != nil || !(v >= 0 && v <= math.MaxFloat64) {
+		e.fail("必須是不小於 0 的數字")
 		return 0
 	}
 	return v

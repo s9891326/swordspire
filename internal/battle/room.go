@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"slices"
 	"time"
@@ -16,6 +17,9 @@ import (
 
 // TickInterval 是正式環境中一個 tick 的時間。
 const TickInterval = 100 * time.Millisecond
+
+// settleTimeout 是戰鬥結束時保存結果的時限。
+const settleTimeout = 5 * time.Second
 
 const (
 	playerID    = "p1"
@@ -35,6 +39,29 @@ var (
 	ErrUnknownWeapon = errors.New("未知的武器")
 )
 
+// Hero 是進場的玩家角色。
+type Hero struct {
+	Name     string
+	WeaponID string
+	HP       int
+	SP       int
+	Attack   int // 武器攻擊力
+	Strength int
+	Agility  int
+	Defense  int
+	SkillIDs []string // 可使用的劍技，需屬於這把武器
+}
+
+// Result 是一場戰鬥結束時玩家角色的結果。
+type Result struct {
+	Victory bool
+	Reward  combat.Reward // 全滅時是零值
+	Hits    int           // 角色命中的段數，用於武器熟練度
+}
+
+// Settle 保存戰鬥結果並回報角色的變化。由房間 goroutine 呼叫，每場最多一次。
+type Settle func(ctx context.Context, r Result) (Settlement, error)
+
 // Subscriber 接收房間的訊息。
 type Subscriber struct {
 	ch chan Message
@@ -48,8 +75,11 @@ func (s *Subscriber) Messages() <-chan Message { return s.ch }
 // Room 是一場戰鬥的房間。戰鬥狀態只由 Run 的 goroutine 讀寫，
 // 其他方法透過 channel 把指令傳給它。
 type Room struct {
-	content *content.Content
-	actors  map[string]narrate.Actor
+	content  *content.Content
+	actors   map[string]narrate.Actor
+	settle   Settle
+	opponent content.Monster
+	rng      *rand.Rand // 只由 Run 的 goroutine 使用
 
 	commands chan func()
 	over     chan struct{} // 分出勝負時關閉
@@ -64,33 +94,36 @@ type Room struct {
 	last     []Fighter      // 上次廣播的參戰者狀態
 	subs     map[*Subscriber]bool
 	joined   bool // 曾有人訂閱
+	hits     int  // 玩家角色命中的段數
+	// settlement 在分出勝負並結算後設定。
+	settlement *Settlement
 }
 
-// New 建立一場起始角色拿指定武器的單人戰鬥。rng 只供這個房間使用。
-func New(c *content.Content, weaponID string, rng *rand.Rand) (*Room, error) {
-	weapon, ok := c.Weapons[weaponID]
+// New 建立一場 hero 的單人戰鬥。rng 只供這個房間使用；settle 為 nil 時不保存結果。
+func New(c *content.Content, hero Hero, rng *rand.Rand, settle Settle) (*Room, error) {
+	weapon, ok := c.Weapons[hero.WeaponID]
 	if !ok {
-		return nil, fmt.Errorf("%w：%q", ErrUnknownWeapon, weaponID)
+		return nil, fmt.Errorf("%w：%q", ErrUnknownWeapon, hero.WeaponID)
 	}
-	starter := c.Rules.Starter
+	weapon.SkillIDs = hero.SkillIDs
 	base := combat.Fighter{
 		ID: playerID, Team: playerTeam,
-		MaxHP: starter.HP, MaxSP: starter.SP,
-		Attack: starter.Attack, Strength: starter.Strength, Defense: starter.Defense,
+		MaxHP: hero.HP, MaxSP: hero.SP,
+		Attack: hero.Attack, Strength: hero.Strength, Defense: hero.Defense,
 	}
-	hero, err := combat.CharacterFromContent(base, weapon, c.Skills, c.Rules, combat.ModeAttack, starter.Agility)
+	player, err := combat.CharacterFromContent(base, weapon, c.Skills, c.Rules, combat.ModeAttack, hero.Agility)
 	if err != nil {
 		return nil, fmt.Errorf("建立戰鬥房間: %w", err)
 	}
-	def, ok := c.Monsters[starter.MonsterID]
+	def, ok := c.Monsters[c.Rules.OpponentID]
 	if !ok {
-		return nil, fmt.Errorf("建立戰鬥房間：找不到怪物 %q", starter.MonsterID)
+		return nil, fmt.Errorf("建立戰鬥房間：找不到怪物 %q", c.Rules.OpponentID)
 	}
 	monster, err := combat.MonsterFromContent(def, c.Skills, monsterID, monsterTeam)
 	if err != nil {
 		return nil, fmt.Errorf("建立戰鬥房間: %w", err)
 	}
-	fighters := []combat.Fighter{hero, monster}
+	fighters := []combat.Fighter{player, monster}
 	b, err := combat.New(combat.RulesFromContent(c.Rules), fighters, rng)
 	if err != nil {
 		return nil, fmt.Errorf("建立戰鬥房間: %w", err)
@@ -98,9 +131,12 @@ func New(c *content.Content, weaponID string, rng *rand.Rand) (*Room, error) {
 	return &Room{
 		content: c,
 		actors: map[string]narrate.Actor{
-			playerID:  {Name: starter.Name, Team: playerTeam, MaxHP: hero.MaxHP, BasicMotion: weapon.BasicAttack.Motion},
+			playerID:  {Name: hero.Name, Team: playerTeam, MaxHP: player.MaxHP, BasicMotion: weapon.BasicAttack.Motion},
 			monsterID: {Name: def.Name, Team: monsterTeam, MaxHP: monster.MaxHP},
 		},
+		settle:   settle,
+		opponent: def,
+		rng:      rng,
 		commands: make(chan func()),
 		over:     make(chan struct{}),
 		done:     make(chan struct{}),
@@ -132,12 +168,12 @@ func (r *Room) Run(ctx context.Context, ticks <-chan time.Time) {
 				ticks = nil
 				continue
 			}
-			r.step()
+			r.step(ctx)
 		}
 	}
 }
 
-// Over 在分出勝負時關閉。
+// Over 在分出勝負且結算完成時關閉。
 func (r *Room) Over() <-chan struct{} { return r.over }
 
 // Join 訂閱房間。第一則訊息是 battle.snapshot；style 不存在時使用混合風格。
@@ -184,7 +220,7 @@ func (r *Room) do(ctx context.Context, command func()) error {
 	}
 }
 
-func (r *Room) step() {
+func (r *Room) step(ctx context.Context) {
 	events := r.battle.Step()
 	r.events = append(r.events, events...)
 	for _, e := range events {
@@ -195,13 +231,19 @@ func (r *Room) step() {
 				continue
 			}
 			r.acts[e.ActorID] = Act{SkillID: e.SkillID, Name: r.actionName(e.SkillID), Telegraph: e.Telegraph, TargetID: e.TargetID}
+		case combat.EventHit:
+			if e.ActorID == playerID {
+				r.hits++
+			}
 		case combat.EventModeChanged:
 			r.modes[e.ActorID] = e.Mode
 		}
 	}
-	_, ended := r.battle.Outcome()
+	winner, ended := r.battle.Outcome()
 	if ended {
+		r.finish(ctx, winner == playerTeam)
 		// 先關閉再廣播：收到結束訊息的訂閱者一定看得到 Over 已關閉。
+		// 結算在這之前完成，下一場戰鬥讀到的是更新後的角色。
 		close(r.over)
 	}
 
@@ -213,6 +255,26 @@ func (r *Room) step() {
 	for s := range r.subs {
 		r.send(s, Message{Type: TypeEvents, Data: r.update(fighters, s.narrator.Narrate(events))})
 	}
+}
+
+// finish 結算分出勝負的戰鬥。連線中斷不取消保存。
+func (r *Room) finish(ctx context.Context, victory bool) {
+	if r.settle == nil {
+		return
+	}
+	result := Result{Victory: victory, Hits: r.hits}
+	if victory {
+		result.Reward = combat.RollReward([]content.Monster{r.opponent}, r.rng)
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
+	defer cancel()
+	s, err := r.settle(ctx, result)
+	if err != nil {
+		slog.Error("戰鬥結算失敗", "result", result, "error", err)
+		s = Settlement{}
+	}
+	s.Saved = err == nil
+	r.settlement = &s
 }
 
 func (r *Room) sendSnapshot(s *Subscriber, style string) {
@@ -250,11 +312,12 @@ func (r *Room) drop(s *Subscriber) {
 func (r *Room) update(fighters []Fighter, lines []narrate.Line) Update {
 	winner, ended := r.battle.Outcome()
 	u := Update{
-		Tick:     int(r.battle.Tick()),
-		Ended:    ended,
-		Victory:  ended && winner == playerTeam,
-		Fighters: fighters,
-		Lines:    make([]Line, len(lines)),
+		Settlement: r.settlement,
+		Tick:       int(r.battle.Tick()),
+		Ended:      ended,
+		Victory:    ended && winner == playerTeam,
+		Fighters:   fighters,
+		Lines:      make([]Line, len(lines)),
 	}
 	for i, l := range lines {
 		u.Lines[i] = Line{Seq: l.Seq, Tick: int(l.Tick), Category: l.Category, Text: l.Text}

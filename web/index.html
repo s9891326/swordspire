@@ -30,10 +30,30 @@
         </form>
       </section>
       <section id="lobby" hidden>
-        <form id="start-form">
-          <label>武器 <select id="weapon" disabled></select></label>
-          <button id="start" type="submit" disabled>出戰</button>
+        <form id="create-form" hidden>
+          <label>角色名稱 <input id="create-name" autocomplete="off" required /></label>
+          <label>初始武器 <select id="weapon" disabled></select></label>
+          <button id="create" type="submit">建立角色</button>
         </form>
+        <div id="sheet" hidden>
+          <h2 id="sheet-name"></h2>
+          <p id="sheet-level"></p>
+          <p id="sheet-stats"></p>
+          <div class="attribute">
+            <span id="sheet-strength"></span>
+            <button type="button" data-attribute="strength" aria-label="力量加一點">＋</button>
+          </div>
+          <div class="attribute">
+            <span id="sheet-agility"></span>
+            <button type="button" data-attribute="agility" aria-label="敏捷加一點">＋</button>
+          </div>
+          <p id="sheet-points"></p>
+          <ul id="sheet-skills" aria-label="劍技"></ul>
+          <p id="sheet-items"></p>
+          <form id="start-form">
+            <button id="start" type="submit" disabled>出戰</button>
+          </form>
+        </div>
       </section>
       <section id="battle" hidden>
         <div class="teams">
@@ -44,6 +64,7 @@
         <div id="log" role="log" aria-label="戰報" tabindex="0"></div>
         <div id="result" hidden>
           <strong id="result-text"></strong>
+          <ul id="settlement" aria-label="結算"></ul>
           <button id="again" type="button">再戰一場</button>
         </div>
       </section>

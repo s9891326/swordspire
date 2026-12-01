@@ -40,13 +40,34 @@
     weakness_multiplier: 1.25
     variance_min: 0.95
     variance_max: 1.05
-  # 帳號與角色完成前，單人戰鬥使用的起始角色與遭遇的怪物。
-  starter:
-    name: 冒險者
+  # 屬性效果。超過基準值的敏捷與力量才有加成。
+  attributes:
+    agility_baseline: 10
+    speed_per_agility: 0.005 # 每點敏捷縮短攻擊前搖與硬直的比例
+    speed_cap: 0.3
+    critical_per_agility: 0.003 # 每點敏捷增加的暴擊率
+    critical_cap: 0.3 # 敏捷增加的暴擊率上限
+    strength_baseline: 4
+    break_per_strength: 0.5 # 每點力量延長招架破綻的 tick
+    break_cap: 20
+  # 爬塔循環實作前，單人戰鬥遭遇的怪物。
+  opponent: gray_wolf
+- id: character
+  # 1 級角色的能力值。
+  base:
     hp: 200
     sp: 100
     attack: 8 # 武器攻擊力
+    defense: 4
     strength: 4
     agility: 10
-    defense: 4
-    monster: gray_wolf
+  # 每升一級增加的能力值與可分配的屬性點。
+  per_level:
+    hp: 12
+    sp: 2
+    attribute_points: 3
+  # 等級 L 升到 L+1 需要 exp_base + exp_step × (L − 1) 經驗。
+  level:
+    max: 50
+    exp_base: 60
+    exp_step: 40

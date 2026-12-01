@@ -44,7 +44,12 @@ func serve(t *testing.T, opts Options) (*Gateway, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := New(c, newFakeAuth(), opts)
+	return serveWith(t, c, newFakeCharacters(c), opts)
+}
+
+func serveWith(t *testing.T, c *content.Content, characters Characters, opts Options) (*Gateway, string) {
+	t.Helper()
+	g := New(c, newFakeAuth(), characters, opts)
 	srv := httptest.NewServer(g)
 	t.Cleanup(func() {
 		g.Close()
@@ -152,7 +157,7 @@ func TestBattleFlow(t *testing.T) {
 	_, url := serve(t, fast)
 	c := dial(t, url)
 
-	c.send(`{"type":"battle.start","seq":1,"data":{"weapon":"rapier"}}`)
+	c.send(`{"type":"battle.start","seq":1,"data":{}}`)
 	first := c.snapshot()
 	if first.Style != content.StyleMixed || first.Ended {
 		t.Fatalf("初始狀態 = %+v", first)
@@ -166,7 +171,7 @@ func TestBattleFlow(t *testing.T) {
 	}
 
 	// 分出勝負後可以再開一場。
-	c.send(`{"type":"battle.start","seq":3,"data":{"weapon":"great_axe","style":"brief"}}`)
+	c.send(`{"type":"battle.start","seq":3,"data":{"style":"brief"}}`)
 	next := c.snapshot()
 	if next.Style != content.StyleBrief || next.Ended || next.Fighters[0].HP != next.Fighters[0].MaxHP {
 		t.Errorf("新戰鬥 = %+v", next)
@@ -196,9 +201,9 @@ func TestInvalidMessages(t *testing.T) {
 		{"未知類型", `{"type":"battle.attack","seq":2,"data":{}}`, 2, codeUnknownType},
 		{"缺 data", `{"type":"battle.start","seq":3}`, 3, codeInvalidData},
 		{"data 不是物件", `{"type":"battle.start","seq":4,"data":"rapier"}`, 4, codeInvalidData},
-		{"夾帶判定欄位", `{"type":"battle.start","seq":5,"data":{"weapon":"rapier","hp":9999}}`, 5, codeInvalidData},
-		{"未知武器", `{"type":"battle.start","seq":6,"data":{"weapon":"spoon"}}`, 6, codeInvalidData},
-		{"開戰時風格未知", `{"type":"battle.start","seq":7,"data":{"weapon":"rapier","style":"x"}}`, 7, codeInvalidData},
+		{"夾帶判定欄位", `{"type":"battle.start","seq":5,"data":{"hp":9999}}`, 5, codeInvalidData},
+		{"指定武器", `{"type":"battle.start","seq":6,"data":{"weapon":"rapier"}}`, 6, codeInvalidData},
+		{"開戰時風格未知", `{"type":"battle.start","seq":7,"data":{"style":"x"}}`, 7, codeInvalidData},
 		{"尚未開戰", `{"type":"report.style","seq":8,"data":{"style":"brief"}}`, 8, codeNoBattle},
 		{"切換欄位錯誤", `{"type":"report.style","seq":9,"data":{"name":"brief"}}`, 9, codeInvalidData},
 		{"切換風格未知", `{"type":"report.style","seq":10,"data":{"style":"x"}}`, 10, codeInvalidData},
@@ -213,9 +218,9 @@ func TestInvalidMessages(t *testing.T) {
 	c.t = t
 
 	// 錯誤不影響連線與進行中的戰鬥。
-	c.send(`{"type":"battle.start","seq":20,"data":{"weapon":"rapier"}}`)
+	c.send(`{"type":"battle.start","seq":20,"data":{}}`)
 	c.snapshot()
-	c.send(`{"type":"battle.start","seq":21,"data":{"weapon":"rapier"}}`)
+	c.send(`{"type":"battle.start","seq":21,"data":{}}`)
 	c.wantError(21, codeBattleInProgress)
 	c.send(`oops`)
 	c.wantError(0, codeBadMessage)
@@ -256,7 +261,7 @@ func TestRateLimit(t *testing.T) {
 	}
 	c.wantError(1, codeUnknownType)
 	c.wantError(2, codeUnknownType)
-	c.send(`{"type":"battle.start","seq":3,"data":{"weapon":"rapier"}}`)
+	c.send(`{"type":"battle.start","seq":3,"data":{}}`)
 	c.wantError(3, codeRateLimited)
 	c.send(`junk`)
 	c.wantError(0, codeRateLimited)
@@ -284,7 +289,7 @@ func TestClose(t *testing.T) {
 	g, url := serve(t, fast)
 	idle := dial(t, url)
 	fighting := dial(t, url)
-	fighting.send(`{"type":"battle.start","seq":1,"data":{"weapon":"rapier"}}`)
+	fighting.send(`{"type":"battle.start","seq":1,"data":{}}`)
 	fighting.snapshot()
 
 	closed := make(chan struct{})
@@ -333,7 +338,7 @@ func TestKeepAliveDisconnectsDeadClient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := New(c, newFakeAuth(), Options{PingInterval: 10 * time.Millisecond, WriteTimeout: 50 * time.Millisecond})
+	g := New(c, newFakeAuth(), newFakeCharacters(c), Options{PingInterval: 10 * time.Millisecond, WriteTimeout: 50 * time.Millisecond})
 	defer g.Close()
 	ended := make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

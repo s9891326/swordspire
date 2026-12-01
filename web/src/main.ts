@@ -1,10 +1,12 @@
 import "./style.css";
 import { currentUser, disconnect, logout, submitCredentials } from "./auth.ts";
-import { byId } from "./dom.ts";
+import { allocate, createCharacter, fetchCharacter, settlementLines } from "./character.ts";
+import { byId, make } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
 import { appendLines, clearLines, replaceLines } from "./log.ts";
 import { loadStyle, saveStyle } from "./preference.ts";
-import type { Catalog, Option as Choice, ServerMessage } from "./protocol.ts";
+import type { Catalog, Character, Option as Choice, ServerMessage, Settlement } from "./protocol.ts";
+import { renderSheet } from "./sheet.ts";
 import { type Anchor, applyMessage, type Battle, DEFAULT_STYLE, telegraphs } from "./state.ts";
 import { renderTelegraphs, updateCountdowns } from "./telegraph.ts";
 
@@ -14,10 +16,15 @@ const styleSelect = byId<HTMLSelectElement>("style");
 const weaponSelect = byId<HTMLSelectElement>("weapon");
 const startButton = byId<HTMLButtonElement>("start");
 const retryButton = byId<HTMLButtonElement>("retry");
+const createButton = byId<HTMLButtonElement>("create");
+const attributeButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-attribute]")];
 
 let catalog: Catalog | null = null;
 let socket: WebSocket | null = null;
 let battle: Battle | null = null;
+let character: Character | null = null;
+/** 建立角色或分配屬性點的請求尚未回應。 */
+let saving = false;
 /** 已送出 battle.start、還沒收到回應。 */
 let starting = false;
 let seq = 0;
@@ -42,8 +49,10 @@ function fill(select: HTMLSelectElement, choices: Choice[]): void {
 }
 
 function updateControls(): void {
-  startButton.disabled = !connected() || starting;
+  startButton.disabled = !connected() || starting || saving;
   weaponSelect.disabled = !catalog;
+  createButton.disabled = !catalog || saving;
+  for (const b of attributeButtons) b.disabled = saving || starting || !character?.unspent_points;
   // 開戰回應前不能換風格，避免第一個快照與選擇不一致。
   styleSelect.disabled = !catalog || starting;
 }
@@ -55,9 +64,43 @@ function show(screen: "auth" | "lobby" | "battle"): void {
   byId("floor").hidden = screen !== "battle";
 }
 
-function showResult(text: string): void {
+function showResult(text: string, settlement?: Settlement): void {
   byId("result").hidden = text === "";
   byId("result-text").textContent = text;
+  const lines = settlement ? settlementLines(settlement) : [];
+  byId("settlement").replaceChildren(...lines.map((line) => make("li", "", line)));
+}
+
+/** 顯示大廳的角色狀態；還沒有角色時顯示建立表單。 */
+function showCharacter(next: Character | null): void {
+  character = next;
+  byId("create-form").hidden = next !== null;
+  byId("sheet").hidden = next === null;
+  if (next) renderSheet(next);
+  updateControls();
+}
+
+async function refreshCharacter(): Promise<void> {
+  try {
+    showCharacter(await fetchCharacter());
+  } catch {
+    notify("無法讀取角色資料。", true);
+  }
+}
+
+/** 執行一個會改變角色的請求。 */
+async function save(request: () => Promise<Character>): Promise<void> {
+  if (saving) return;
+  saving = true;
+  notify("");
+  updateControls();
+  try {
+    showCharacter(await request());
+  } catch (error) {
+    notify(error instanceof Error && !(error instanceof TypeError) ? error.message : "無法連到伺服器");
+  }
+  saving = false;
+  updateControls();
 }
 
 function renderBattle(current: Battle): void {
@@ -65,7 +108,7 @@ function renderBattle(current: Battle): void {
   renderFighters(current.fighters);
   renderTelegraphs(telegraphs(current));
   tickCountdowns();
-  showResult(current.ended ? (current.victory ? "勝利！" : "全滅……") : "");
+  showResult(current.ended ? (current.victory ? "勝利！" : "全滅……") : "", current.settlement);
 }
 
 function tickCountdowns(): void {
@@ -118,6 +161,8 @@ function showLogin(): void {
   socket = null;
   old?.close();
   battle = null;
+  showCharacter(null);
+  byId<HTMLInputElement>("create-name").value = "";
   starting = false;
   renderTelegraphs([]);
   showUser("");
@@ -180,8 +225,10 @@ async function boot(): Promise<void> {
       showLogin();
     } else {
       showUser(name);
+      const current = await fetchCharacter();
       // 重新連線時保留中斷的戰鬥畫面。
       if (byId("battle").hidden) show("lobby");
+      showCharacter(current);
       connect();
     }
   } catch {
@@ -226,7 +273,7 @@ byId<HTMLFormElement>("start-form").addEventListener("submit", (event) => {
   starting = true;
   notify("");
   updateControls();
-  send("battle.start", { weapon: weaponSelect.value, style: styleSelect.value });
+  send("battle.start", { style: styleSelect.value });
 });
 
 styleSelect.addEventListener("change", () => {
@@ -234,7 +281,23 @@ styleSelect.addEventListener("change", () => {
   if (battle && connected()) send("report.style", { style: styleSelect.value });
 });
 
-byId("again").addEventListener("click", () => show("lobby"));
+byId<HTMLFormElement>("create-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = byId<HTMLInputElement>("create-name").value;
+  void save(() => createCharacter(name, weaponSelect.value));
+});
+
+for (const button of attributeButtons) {
+  button.addEventListener("click", () => {
+    const attribute = button.dataset.attribute as "strength" | "agility";
+    void save(() => allocate({ [attribute]: 1 }));
+  });
+}
+
+byId("again").addEventListener("click", () => {
+  show("lobby");
+  void refreshCharacter();
+});
 retryButton.addEventListener("click", () => void boot());
 
 // 倒數的更新頻率與伺服器 tick 相同。
