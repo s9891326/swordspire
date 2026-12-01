@@ -1,0 +1,488 @@
+// Package party 管理組隊：建立與加入隊伍、公開列表、準備與隊長操作。
+//
+// 隊伍只存在記憶體中。所有操作由 Service 依序執行，成員透過 Client 收到一致順序的隊伍狀態。
+package party
+
+import (
+	"cmp"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+)
+
+const (
+	// MaxMembers 是隊伍人數上限。
+	MaxMembers = 6
+	// CodeLength 是邀請碼長度。
+	CodeLength = 6
+	// codeAlphabet 不含容易混淆的 0、O、1、I；長度 32 能整除 256，抽字不偏。
+	codeAlphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+	// firstFloor 是不需解鎖的起始層。
+	firstFloor = 1
+	// listLimit 是公開列表一次最多回傳的隊伍數。
+	listLimit = 50
+	// clientBuffer 是客戶端可累積未讀的訊息數，超過即視為過慢。
+	clientBuffer = 64
+)
+
+var (
+	// ErrInParty 表示已經在隊伍中。
+	ErrInParty = errors.New("你已經在隊伍中")
+	// ErrNotInParty 表示不在任何隊伍中。
+	ErrNotInParty = errors.New("你不在隊伍中")
+	// ErrNotFound 表示沒有這個邀請碼的隊伍。
+	ErrNotFound = errors.New("找不到這個隊伍")
+	// ErrFull 表示隊伍已滿。
+	ErrFull = errors.New("隊伍人數已滿")
+	// ErrKicked 表示曾被這個隊伍踢出。
+	ErrKicked = errors.New("你已被移出這個隊伍")
+	// ErrNotLeader 表示只有隊長能執行。
+	ErrNotLeader = errors.New("只有隊長能執行這個操作")
+	// ErrNotReady 表示還有成員沒有準備。
+	ErrNotReady = errors.New("還有成員沒有準備")
+	// ErrFloorLocked 表示有成員尚未解鎖該起始層。
+	ErrFloorLocked = errors.New("這個起始層尚未解鎖")
+	// ErrNoMember 表示隊伍中沒有可操作的該成員。
+	ErrNoMember = errors.New("隊伍中沒有這位成員")
+	// ErrStale 表示這個 Client 已中斷或被同帳號的新連線取代。
+	ErrStale = errors.New("連線已失效")
+)
+
+// Profile 是加入隊伍時帶入的角色資料。
+type Profile struct {
+	Name   string
+	Level  int
+	Weapon string // 武器名稱
+	// Floors 是第 1 層以外已解鎖的起始層。
+	Floors []int
+}
+
+// Reason 說明隊伍狀態為什麼改變，供客戶端提示；一般變更為空。
+type Reason string
+
+const (
+	ReasonLeft     Reason = "left"     // 自己離開
+	ReasonKicked   Reason = "kicked"   // 被隊長移出
+	ReasonDeparted Reason = "departed" // 隊長出發
+)
+
+// State 是送給一位成員的隊伍狀態。
+type State struct {
+	Party  *Party `json:"party"` // null 代表不在隊伍中
+	Reason Reason `json:"reason,omitempty"`
+}
+
+// Party 是隊伍目前的內容。
+type Party struct {
+	Code   string `json:"code"`
+	Public bool   `json:"public"`
+	Floor  int    `json:"floor"`  // 起始層
+	Floors []int  `json:"floors"` // 全員都解鎖、可選的起始層
+	You    string `json:"you"`    // 收到訊息的成員 ID
+	// Members 依加入順序排列。
+	Members []Member `json:"members"`
+}
+
+// Member 是隊伍成員。ID 只在隊伍內有意義。
+type Member struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Level  int    `json:"level"`
+	Weapon string `json:"weapon"`
+	Ready  bool   `json:"ready"`
+	Leader bool   `json:"leader"`
+}
+
+// Summary 是公開列表中的一個隊伍。
+type Summary struct {
+	Code    string `json:"code"`
+	Floor   int    `json:"floor"`
+	Leader  string `json:"leader"`
+	Members int    `json:"members"`
+	Max     int    `json:"max"`
+}
+
+// Client 是一條連線在組隊系統中的身分。
+type Client struct {
+	account int64
+	ch      chan State // 建立後不再改指向
+	closed  bool       // 由 Service.mu 保護
+}
+
+// States 依序回傳這位玩家的隊伍狀態。中斷連線或跟不上進度時 channel 會關閉。
+func (c *Client) States() <-chan State { return c.ch }
+
+// Service 管理所有隊伍，可由多個 goroutine 同時使用。
+type Service struct {
+	newCode func() string
+
+	mu sync.Mutex // 保護以下欄位與所有隊伍
+	// clients 是每個帳號目前有效的連線。
+	clients map[int64]*Client
+	teams   map[string]*team // 邀請碼 → 隊伍
+	joined  map[int64]*team  // 帳號 → 所在隊伍
+	created int              // 建立過的隊伍數，用於列表排序
+}
+
+type team struct {
+	order   int
+	code    string
+	public  bool
+	floor   int
+	leader  *member
+	members []*member // 依加入順序
+	kicked  map[int64]bool
+	nextID  int
+}
+
+type member struct {
+	id      string
+	client  *Client
+	profile Profile
+	ready   bool
+}
+
+// NewService 建立 Service。newCode 產生邀請碼，nil 時使用隨機邀請碼。
+func NewService(newCode func() string) *Service {
+	if newCode == nil {
+		newCode = randomCode
+	}
+	return &Service{
+		newCode: newCode,
+		clients: map[int64]*Client{},
+		teams:   map[string]*team{},
+		joined:  map[int64]*team{},
+	}
+}
+
+func randomCode() string {
+	b := make([]byte, CodeLength)
+	_, _ = rand.Read(b) // 依文件不會回傳錯誤
+	for i := range b {
+		b[i] = codeAlphabet[int(b[i])%len(codeAlphabet)]
+	}
+	return string(b)
+}
+
+// Connect 讓新連線成為帳號的有效身分。同帳號原本的身分失效並離開隊伍。
+func (s *Service) Connect(accountID int64) *Client {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.remove(accountID, "")
+	c := &Client{account: accountID, ch: make(chan State, clientBuffer)}
+	s.clients[accountID] = c
+	return c
+}
+
+// Disconnect 在連線中斷時呼叫：離開隊伍（隊長自動轉移）並關閉 c 的 channel。
+func (s *Service) Disconnect(c *Client) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.clients[c.account] == c {
+		s.remove(c.account, "")
+		delete(s.clients, c.account)
+	}
+	// 被取代或跟不上的 Client 已不在 clients 中，channel 仍需關閉。
+	closeClient(c)
+}
+
+// Create 建立隊伍，建立者是隊長。
+func (s *Service) Create(c *Client, p Profile, public bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.canEnter(c); err != nil {
+		return err
+	}
+	code := s.newCode()
+	for s.teams[code] != nil {
+		code = s.newCode()
+	}
+	s.created++
+	t := &team{order: s.created, code: code, public: public, floor: firstFloor, kicked: map[int64]bool{}}
+	s.teams[code] = t
+	s.add(t, c, p)
+	return nil
+}
+
+// Join 用邀請碼加入隊伍；邀請碼不分大小寫。
+func (s *Service) Join(c *Client, p Profile, code string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.canEnter(c); err != nil {
+		return err
+	}
+	t := s.teams[strings.ToUpper(strings.TrimSpace(code))]
+	switch {
+	case t == nil:
+		return ErrNotFound
+	case t.kicked[c.account]:
+		return ErrKicked
+	case len(t.members) >= MaxMembers:
+		return ErrFull
+	case !unlocked(p, t.floor):
+		return ErrFloorLocked
+	}
+	s.add(t, c, p)
+	return nil
+}
+
+// Leave 離開目前的隊伍。
+func (s *Service) Leave(c *Client) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, _, err := s.find(c); err != nil {
+		return err
+	}
+	s.remove(c.account, ReasonLeft)
+	return nil
+}
+
+// SetReady 設定自己是否準備好。
+func (s *Service) SetReady(c *Client, ready bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, m, err := s.find(c)
+	if err != nil {
+		return err
+	}
+	m.ready = ready
+	s.broadcast(t, "")
+	return nil
+}
+
+// Kick 由隊長把另一位成員移出隊伍；被移出的帳號不能再加入這個隊伍。
+func (s *Service) Kick(c *Client, memberID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, target, err := s.leaderTarget(c, memberID)
+	if err != nil {
+		return err
+	}
+	t.kicked[target.client.account] = true
+	s.remove(target.client.account, ReasonKicked)
+	return nil
+}
+
+// Transfer 由隊長把隊長身分交給另一位成員。
+func (s *Service) Transfer(c *Client, memberID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, target, err := s.leaderTarget(c, memberID)
+	if err != nil {
+		return err
+	}
+	t.leader = target
+	s.broadcast(t, "")
+	return nil
+}
+
+// SetFloor 由隊長選擇起始層。起始層改變時所有人需重新準備。
+func (s *Service) SetFloor(c *Client, floor int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, m, err := s.find(c)
+	if err != nil {
+		return err
+	}
+	if t.leader != m {
+		return ErrNotLeader
+	}
+	if !slices.Contains(t.floors(), floor) {
+		return ErrFloorLocked
+	}
+	if floor != t.floor {
+		t.floor = floor
+		t.unready()
+	}
+	s.broadcast(t, "")
+	return nil
+}
+
+// Depart 由隊長在全員準備後出發。出發後準備狀態清除。
+func (s *Service) Depart(c *Client) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, m, err := s.find(c)
+	if err != nil {
+		return err
+	}
+	if t.leader != m {
+		return ErrNotLeader
+	}
+	if slices.ContainsFunc(t.members, func(m *member) bool { return !m.ready }) {
+		return ErrNotReady
+	}
+	// 多人戰鬥（PTY-04）完成前，出發只通知全員。
+	t.unready()
+	s.broadcast(t, ReasonDeparted)
+	return nil
+}
+
+// List 回傳未滿的公開隊伍，依建立順序排列；floor 為 0 時不篩選起始層。
+func (s *Service) List(floor int) []Summary {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var found []*team
+	for _, t := range s.teams {
+		if t.public && len(t.members) < MaxMembers && (floor == 0 || t.floor == floor) {
+			found = append(found, t)
+		}
+	}
+	slices.SortFunc(found, func(a, b *team) int { return cmp.Compare(a.order, b.order) })
+	out := make([]Summary, 0, min(len(found), listLimit))
+	for _, t := range found[:min(len(found), listLimit)] {
+		out = append(out, Summary{
+			Code: t.code, Floor: t.floor, Leader: t.leader.profile.Name,
+			Members: len(t.members), Max: MaxMembers,
+		})
+	}
+	return out
+}
+
+// 以下方法需持有 s.mu。
+
+func (s *Service) canEnter(c *Client) error {
+	if s.clients[c.account] != c {
+		return ErrStale
+	}
+	if s.joined[c.account] != nil {
+		return ErrInParty
+	}
+	return nil
+}
+
+// find 回傳 c 所在的隊伍與自己的成員資料。
+func (s *Service) find(c *Client) (*team, *member, error) {
+	if s.clients[c.account] != c {
+		return nil, nil, ErrStale
+	}
+	t := s.joined[c.account]
+	if t == nil {
+		return nil, nil, ErrNotInParty
+	}
+	i := slices.IndexFunc(t.members, func(m *member) bool { return m.client == c })
+	return t, t.members[i], nil
+}
+
+// leaderTarget 確認 c 是隊長，並找出另一位成員。
+func (s *Service) leaderTarget(c *Client, memberID string) (*team, *member, error) {
+	t, m, err := s.find(c)
+	if err != nil {
+		return nil, nil, err
+	}
+	if t.leader != m {
+		return nil, nil, ErrNotLeader
+	}
+	i := slices.IndexFunc(t.members, func(other *member) bool { return other.id == memberID })
+	if i < 0 || t.members[i] == m {
+		return nil, nil, ErrNoMember
+	}
+	return t, t.members[i], nil
+}
+
+func (s *Service) add(t *team, c *Client, p Profile) {
+	t.nextID++
+	p.Floors = slices.Clone(p.Floors)
+	m := &member{id: fmt.Sprintf("p%d", t.nextID), client: c, profile: p}
+	t.members = append(t.members, m)
+	if t.leader == nil {
+		t.leader = m
+	}
+	s.joined[c.account] = t
+	s.broadcast(t, "")
+}
+
+// remove 讓帳號離開隊伍；reason 非空時通知本人。隊長離開時交給最早加入的成員。
+func (s *Service) remove(accountID int64, reason Reason) {
+	t := s.joined[accountID]
+	if t == nil {
+		return
+	}
+	delete(s.joined, accountID)
+	i := slices.IndexFunc(t.members, func(m *member) bool { return m.client.account == accountID })
+	gone := t.members[i]
+	t.members = slices.Delete(t.members, i, i+1)
+	if reason != "" {
+		s.send(gone.client, State{Reason: reason})
+	}
+	if len(t.members) == 0 {
+		delete(s.teams, t.code)
+		return
+	}
+	if t.leader == gone {
+		t.leader = t.members[0]
+	}
+	s.broadcast(t, "")
+}
+
+// broadcast 把隊伍狀態送給所有成員。
+func (s *Service) broadcast(t *team, reason Reason) {
+	floors := t.floors()
+	members := make([]Member, len(t.members))
+	for i, m := range t.members {
+		members[i] = Member{
+			ID: m.id, Name: m.profile.Name, Level: m.profile.Level, Weapon: m.profile.Weapon,
+			Ready: m.ready, Leader: m == t.leader,
+		}
+	}
+	// 傳送失敗會移除成員，先複製名單避免走訪中被修改。
+	for _, m := range slices.Clone(t.members) {
+		// 較早的傳送失敗已移除成員時，那次移除已廣播更新的狀態，這份過期的不再送。
+		if len(t.members) != len(members) {
+			return
+		}
+		s.send(m.client, State{
+			Reason: reason,
+			Party: &Party{
+				Code: t.code, Public: t.public, Floor: t.floor, Floors: floors,
+				You: m.id, Members: members,
+			},
+		})
+	}
+}
+
+// send 不阻塞：跟不上的客戶端直接移除。
+func (s *Service) send(c *Client, state State) {
+	select {
+	case c.ch <- state:
+	default:
+		closeClient(c)
+		delete(s.clients, c.account)
+		s.remove(c.account, "")
+	}
+}
+
+// closeClient 關閉 c 的 channel，重複呼叫無作用。
+func closeClient(c *Client) {
+	if !c.closed {
+		c.closed = true
+		close(c.ch)
+	}
+}
+
+// floors 是全員都解鎖的起始層，由小到大。
+func (t *team) floors() []int {
+	out := []int{firstFloor}
+	for _, floor := range t.members[0].profile.Floors {
+		if floor != firstFloor && !slices.ContainsFunc(t.members, func(m *member) bool {
+			return !unlocked(m.profile, floor)
+		}) {
+			out = append(out, floor)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+func (t *team) unready() {
+	for _, m := range t.members {
+		m.ready = false
+	}
+}
+
+func unlocked(p Profile, floor int) bool {
+	return floor == firstFloor || slices.Contains(p.Floors, floor)
+}

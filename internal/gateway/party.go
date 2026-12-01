@@ -1,0 +1,138 @@
+package gateway
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+
+	"github.com/coder/websocket"
+
+	"github.com/s9891326/swordspire/internal/account"
+	"github.com/s9891326/swordspire/internal/party"
+)
+
+// 組隊錯誤對應的錯誤碼。
+var partyCodes = []struct {
+	err  error
+	code string
+}{
+	{party.ErrInParty, "in_party"},
+	{party.ErrNotInParty, "not_in_party"},
+	{party.ErrNotFound, "party_not_found"},
+	{party.ErrFull, "party_full"},
+	{party.ErrKicked, "party_kicked"},
+	{party.ErrNotLeader, "not_leader"},
+	{party.ErrNotReady, "not_ready"},
+	{party.ErrFloorLocked, "floor_locked"},
+	{party.ErrNoMember, "no_member"},
+}
+
+// handleParty 執行一則 party.* 訊息；回傳錯誤代表連線應中斷。
+func (s *session) handleParty(ctx context.Context, req request) error {
+	parties := s.gateway.parties
+	switch req.Type {
+	case typePartyCreate:
+		var data partyCreate
+		if err := decodeStrict(req.Data, &data); err != nil {
+			return s.fail(ctx, req.Seq, codeInvalidData, "party.create 只接受 public")
+		}
+		return s.enterParty(ctx, req, func(p party.Profile) error {
+			return parties.Create(s.party, p, data.Public)
+		})
+	case typePartyJoin:
+		var data partyJoin
+		if err := decodeStrict(req.Data, &data); err != nil || data.Code == "" {
+			return s.fail(ctx, req.Seq, codeInvalidData, "party.join 需要 code")
+		}
+		return s.enterParty(ctx, req, func(p party.Profile) error {
+			return parties.Join(s.party, p, data.Code)
+		})
+	case typePartyList:
+		var data partyList
+		if err := decodeStrict(req.Data, &data); err != nil || data.Floor < 0 {
+			return s.fail(ctx, req.Seq, codeInvalidData, "party.list 只接受非負的 floor")
+		}
+		return s.write(ctx, response{Type: typePartyList, Data: partyListData{
+			Floor: data.Floor, Parties: parties.List(data.Floor),
+		}})
+	case typePartyReady:
+		var data partyReady
+		if err := decodeStrict(req.Data, &data); err != nil || data.Ready == nil {
+			return s.fail(ctx, req.Seq, codeInvalidData, "party.ready 需要 ready")
+		}
+		return s.partyResult(ctx, req, parties.SetReady(s.party, *data.Ready))
+	case typePartyKick, typePartyTransfer:
+		var data partyTarget
+		if err := decodeStrict(req.Data, &data); err != nil || data.MemberID == "" {
+			return s.fail(ctx, req.Seq, codeInvalidData, req.Type+" 需要 member_id")
+		}
+		op := parties.Kick
+		if req.Type == typePartyTransfer {
+			op = parties.Transfer
+		}
+		return s.partyResult(ctx, req, op(s.party, data.MemberID))
+	case typePartyFloor:
+		var data partyFloor
+		if err := decodeStrict(req.Data, &data); err != nil || data.Floor < 1 {
+			return s.fail(ctx, req.Seq, codeInvalidData, "party.floor 需要正整數 floor")
+		}
+		return s.partyResult(ctx, req, parties.SetFloor(s.party, data.Floor))
+	case typePartyLeave, typePartyDepart:
+		if err := decodeStrict(req.Data, &struct{}{}); err != nil {
+			return s.fail(ctx, req.Seq, codeInvalidData, req.Type+" 的 data 需為空物件")
+		}
+		op := parties.Leave
+		if req.Type == typePartyDepart {
+			op = parties.Depart
+		}
+		return s.partyResult(ctx, req, op(s.party))
+	default:
+		return s.fail(ctx, req.Seq, codeUnknownType, "未知的訊息種類")
+	}
+}
+
+// enterParty 以目前的角色資料建立或加入隊伍。
+func (s *session) enterParty(ctx context.Context, req request, enter func(party.Profile) error) error {
+	sheet, err := s.gateway.characters.Get(ctx, s.accountID)
+	if errors.Is(err, account.ErrNoCharacter) {
+		return s.fail(ctx, req.Seq, codeNoCharacter, account.ErrNoCharacter.Error())
+	}
+	if err != nil {
+		slog.Error("讀取角色失敗", "account", s.accountID, "error", err)
+		return s.fail(ctx, req.Seq, codeInternal, "無法加入隊伍")
+	}
+	// 起始層解鎖由樓層進度（WLD-03）提供；目前所有角色只能從第 1 層開始。
+	return s.partyResult(ctx, req, enter(party.Profile{
+		Name: sheet.Name, Level: sheet.Level, Weapon: s.gateway.content.Weapons[sheet.WeaponID].Name,
+	}))
+}
+
+// partyResult 把被拒絕的操作回報給客戶端；成功的結果由 party.state 送出。
+func (s *session) partyResult(ctx context.Context, req request, err error) error {
+	if err == nil {
+		return nil
+	}
+	for _, c := range partyCodes {
+		if errors.Is(err, c.err) {
+			return s.fail(ctx, req.Seq, c.code, c.err.Error())
+		}
+	}
+	// 只剩連線已失效：連線正在中斷中。
+	slog.Debug("組隊操作失敗", "account", s.accountID, "type", req.Type, "error", err)
+	return s.fail(ctx, req.Seq, codeInternal, "無法執行組隊操作")
+}
+
+// forwardParty 把隊伍狀態寫給客戶端。寫入失敗或跟不上進度時中斷連線。
+func (s *session) forwardParty(ctx context.Context) {
+	for state := range s.party.States() {
+		if err := s.write(ctx, response{Type: typePartyState, Data: state}); err != nil {
+			slog.Debug("寫入失敗", "error", err)
+			_ = s.ws.CloseNow()
+			return
+		}
+	}
+	// 中斷連線時 ctx 先取消；否則是 channel 因跟不上進度而關閉。
+	if ctx.Err() == nil {
+		_ = s.ws.Close(websocket.StatusPolicyViolation, "接收速度過慢")
+	}
+}

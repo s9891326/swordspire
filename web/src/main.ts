@@ -4,8 +4,10 @@ import { allocate, createCharacter, fetchCharacter, settlementLines } from "./ch
 import { byId, make } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
 import { appendLines, clearLines, replaceLines } from "./log.ts";
+import { reasonText } from "./party.ts";
+import { bindParty, renderParty, renderPartyList } from "./partyView.ts";
 import { loadStyle, saveStyle } from "./preference.ts";
-import type { Catalog, Character, Option as Choice, ServerMessage, Settlement } from "./protocol.ts";
+import type { Catalog, Character, Option as Choice, Party, ServerMessage, Settlement } from "./protocol.ts";
 import { renderSheet } from "./sheet.ts";
 import { type Anchor, applyMessage, type Battle, DEFAULT_STYLE, telegraphs } from "./state.ts";
 import { renderTelegraphs, updateCountdowns } from "./telegraph.ts";
@@ -23,6 +25,8 @@ let catalog: Catalog | null = null;
 let socket: WebSocket | null = null;
 let battle: Battle | null = null;
 let character: Character | null = null;
+/** 目前所在的隊伍；連線中斷就離開隊伍。 */
+let party: Party | null = null;
 /** 建立角色或分配屬性點的請求尚未回應。 */
 let saving = false;
 /** 已送出 battle.start、還沒收到回應。 */
@@ -55,6 +59,7 @@ function updateControls(): void {
   for (const b of attributeButtons) b.disabled = saving || starting || !character?.unspent_points;
   // 開戰回應前不能換風格，避免第一個快照與選擇不一致。
   styleSelect.disabled = !catalog || starting;
+  renderParty(party, connected(), send);
 }
 
 function show(screen: "auth" | "lobby" | "battle"): void {
@@ -129,6 +134,18 @@ function receive(message: ServerMessage): void {
     updateControls();
     return;
   }
+  if (message.type === "party.state") {
+    party = message.data.party;
+    // 離開隊伍後舊的公開列表可能已過期。
+    if (party) byId("party-list").replaceChildren();
+    notify(reasonText(message.data));
+    updateControls();
+    return;
+  }
+  if (message.type === "party.list") {
+    renderPartyList(message.data.parties, send);
+    return;
+  }
   const started = starting;
   battle = applyMessage(battle, message);
   if (!battle) return;
@@ -161,6 +178,8 @@ function showLogin(): void {
   socket = null;
   old?.close();
   battle = null;
+  party = null;
+  byId("party-list").replaceChildren();
   showCharacter(null);
   byId<HTMLInputElement>("create-name").value = "";
   starting = false;
@@ -194,6 +213,8 @@ function connect(): void {
       return;
     }
     battle = null;
+    party = null;
+    byId("party-list").replaceChildren();
     starting = false;
     renderTelegraphs([]);
     if (lost) showResult("戰鬥中斷");
@@ -299,6 +320,7 @@ byId("again").addEventListener("click", () => {
   void refreshCharacter();
 });
 retryButton.addEventListener("click", () => void boot());
+bindParty(send, () => party);
 
 // 倒數的更新頻率與伺服器 tick 相同。
 setInterval(tickCountdowns, 100);
