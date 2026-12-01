@@ -1,0 +1,200 @@
+// Package narrate 把戰鬥引擎的結構化事件轉成指定風格的戰報文字。
+//
+// 風格只改變句子：相同的事件序列在任何風格下得到相同的行順序、分類與數值。
+// 句型依同一種事件的出現次序輪用，不取亂數，因此從頭重播會得到相同文字。
+// Narrator 不可供多個 goroutine 同時使用。
+package narrate
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/s9891326/swordspire/internal/combat"
+	"github.com/s9891326/swordspire/internal/content"
+)
+
+// Category 是戰報行的分類。
+type Category string
+
+// 戰報分類。
+const (
+	Ally    Category = "ally"    // 我方
+	Enemy   Category = "enemy"   // 敵方
+	Warning Category = "warning" // 警告
+	System  Category = "system"  // 系統
+)
+
+// Actor 是戰報需要的參戰者資料。
+type Actor struct {
+	Name        string
+	Team        string
+	MaxHP       int
+	BasicMotion string // 普通攻擊的動作描述，沒有普通攻擊時為空
+}
+
+// Line 是一行戰報。
+type Line struct {
+	Seq      int // 對應事件在整場戰鬥中的序號，從 1 起算
+	Tick     combat.Tick
+	Category Category
+	Text     string
+}
+
+// Narrator 依序把一場戰鬥的事件轉成戰報。切換風格時以新的 Narrator 從第一個事件重播。
+type Narrator struct {
+	content *content.Content
+	style   string
+	team    string // 玩家的隊伍
+	actors  map[string]Actor
+	seq     int
+	used    map[string]int // 模板鍵 → 已使用次數
+}
+
+// New 建立一場戰鬥的 Narrator。style 不存在時使用混合風格；
+// team 是玩家的隊伍，actors 以參戰者 ID 索引。
+func New(c *content.Content, style, team string, actors map[string]Actor) *Narrator {
+	return &Narrator{content: c, style: style, team: team, actors: actors, used: map[string]int{}}
+}
+
+// Narrate 接續先前的事件，回傳這批事件的戰報。
+// 恢復可行動、指令被拒絕、迴避與招架的起手不產生文字。
+func (n *Narrator) Narrate(events []combat.Event) []Line {
+	var lines []Line
+	for _, e := range events {
+		n.seq++
+		key, category, values := n.describe(e)
+		if key == "" {
+			continue
+		}
+		text := n.content.Template(n.style, key, n.used[key])
+		n.used[key]++
+		lines = append(lines, Line{Seq: n.seq, Tick: e.Tick, Category: category, Text: fill(text, values)})
+	}
+	return lines
+}
+
+// describe 決定事件使用的模板鍵、分類與代換值；不需要文字時鍵為空。
+// 迴避與招架以防守方為 {actor}、出招方為 {target}。
+func (n *Narrator) describe(e combat.Event) (key string, category Category, values map[string]string) {
+	subject, object := e.ActorID, e.TargetID
+	switch e.Kind {
+	case combat.EventActionStarted:
+		switch {
+		case e.Command == combat.CommandBlock:
+			key = "block_start"
+		case e.Command != combat.CommandBasicAttack && e.Command != combat.CommandSkill:
+			return "", "", nil
+		case e.Telegraph != "":
+			key, category = "telegraph", Warning
+		default:
+			key = "attack_start"
+		}
+	case combat.EventHit:
+		key = "hit"
+		if e.Blocked {
+			key = "hit_blocked"
+		}
+	case combat.EventMissed:
+		key = "missed"
+		if e.TargetID == "" {
+			key = "missed_area"
+		}
+	case combat.EventDodged:
+		key, subject, object = "dodged", e.TargetID, e.ActorID
+	case combat.EventParried:
+		key, subject, object = "parried", e.TargetID, e.ActorID
+	case combat.EventInterrupted:
+		key, category = "interrupted", n.side(e.TargetID)
+	case combat.EventBroken:
+		key, category = "broken", n.setback(e.ActorID)
+	case combat.EventGuardBroken:
+		key, category = "guard_broken", n.setback(e.ActorID)
+	case combat.EventDefeated:
+		key, category = "defeated", n.setback(e.ActorID)
+	case combat.EventGuardReleased:
+		key = "guard_released"
+	case combat.EventRevived:
+		key, category = "revived", System
+	case combat.EventModeChanged:
+		key, category = "mode_changed", System
+	case combat.EventBattleEnded:
+		key, category = "wipe", System
+		if e.Team == n.team {
+			key = "victory"
+		}
+		return key, category, nil
+	default:
+		return "", "", nil
+	}
+	if category == "" {
+		category = n.side(subject)
+	}
+
+	// 招式與動作描述一律屬於出招方，也就是事件的 ActorID。
+	skill, motion := n.label("label_basic_attack"), n.actors[e.ActorID].BasicMotion
+	if s, ok := n.content.Skills[e.SkillID]; ok {
+		skill, motion = s.Name, s.Motion
+	}
+	target := n.label("label_area")
+	if object != "" {
+		target = n.name(object)
+	}
+	// 起身事件的 HP 屬於行動者，其他事件屬於目標。
+	hpOwner := e.TargetID
+	if e.Kind == combat.EventRevived {
+		hpOwner = e.ActorID
+	}
+	marks := ""
+	if e.Critical {
+		marks += n.label("label_critical")
+	}
+	if e.Weakness {
+		marks += n.label("label_weakness")
+	}
+	return key, category, map[string]string{
+		"actor":     n.name(subject),
+		"target":    target,
+		"skill":     skill,
+		"motion":    motion,
+		"damage":    strconv.Itoa(e.Damage),
+		"hp":        strconv.Itoa(e.TargetHP),
+		"max_hp":    strconv.Itoa(n.actors[hpOwner].MaxHP),
+		"telegraph": e.Telegraph,
+		"marks":     marks,
+	}
+}
+
+func (n *Narrator) name(id string) string {
+	if a, ok := n.actors[id]; ok {
+		return a.Name
+	}
+	return id
+}
+
+func (n *Narrator) side(id string) Category {
+	if n.actors[id].Team == n.team {
+		return Ally
+	}
+	return Enemy
+}
+
+// setback 是破綻、破防、倒地的分類：發生在我方時是警告。
+func (n *Narrator) setback(id string) Category {
+	if n.side(id) == Ally {
+		return Warning
+	}
+	return Enemy
+}
+
+// label 回傳填進句子的詞彙；詞彙不輪用。
+func (n *Narrator) label(key string) string {
+	return n.content.Template(n.style, key, 0)
+}
+
+func fill(text string, values map[string]string) string {
+	pairs := make([]string, 0, 2*len(values))
+	for k, v := range values {
+		pairs = append(pairs, "{"+k+"}", v)
+	}
+	return strings.NewReplacer(pairs...).Replace(text)
+}

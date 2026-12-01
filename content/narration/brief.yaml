@@ -1,0 +1,27 @@
+# 「簡潔」戰報風格。缺少的鍵改用混合風格。
+# 代換欄位與主詞規則見 mixed.yaml。
+- id: brief
+  name: 簡潔
+  templates:
+    attack_start: ["⚔ {actor} → {target}｜{skill}"]
+    telegraph: ["⚠ {actor} → {target}｜{skill} 蓄力中"]
+    block_start: ["🛡 {actor} 舉起格擋"]
+    hit: ["⚔ {actor} {skill} → {target}｜{damage}{marks}｜HP {hp}/{max_hp}"]
+    hit_blocked: ["🛡 {actor} {skill} → {target}｜{damage}{marks}・格擋｜HP {hp}/{max_hp}"]
+    missed: ["⚔ {actor} {skill} → {target}｜落空"]
+    missed_area: ["⚔ {actor} {skill}｜落空"]
+    dodged: ["🛡 {actor} 迴避成功｜{target} {skill}"]
+    parried: ["🛡 {actor} 招架成功｜{target} {skill}"]
+    broken: ["⚠ {actor} 破綻"]
+    interrupted: ["⚔ {target} 打斷 → {actor} {skill}"]
+    guard_released: ["🛡 {actor} 解除格擋"]
+    guard_broken: ["⚠ {actor} 破防"]
+    defeated: ["⚠ {actor} 倒地"]
+    revived: ["◆ {actor} 起身｜HP {hp}/{max_hp}"]
+    mode_changed: ["◆ {actor} → 自動戰鬥"]
+    victory: ["◆ 過關"]
+    wipe: ["◆ 全滅"]
+    label_basic_attack: ["普攻"]
+    label_area: ["全體"]
+    label_critical: ["（暴擊）"]
+    label_weakness: ["（弱點）"]

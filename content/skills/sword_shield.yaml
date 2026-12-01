@@ -2,6 +2,7 @@
 
 - id: crescent_slash
   name: 斜月斬
+  motion: 劍鋒自肩頭斜劈而下，劃出一道月弧
   attack_type: slash
   windup: 5
   hits: 1
@@ -17,6 +18,7 @@
 
 - id: shield_rush
   name: 盾衝
+  motion: 壓低身形，挺盾直撞過去
   attack_type: blunt
   windup: 3
   hits: 1
@@ -32,6 +34,7 @@
 
 - id: twin_arc
   name: 雙弧
+  motion: 手腕一翻，兩道劍弧接連斬出
   attack_type: slash
   windup: 6
   hits: 2
@@ -47,6 +50,7 @@
 
 - id: headwind_slash
   name: 逆風斬
+  motion: 沉腰蓄勢，由下往上猛然逆斬
   attack_type: slash
   windup: 10
   hits: 1

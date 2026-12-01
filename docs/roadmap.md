@@ -34,7 +34,7 @@
 | T06 | 迴避、格擋、招架與破綻 | CBT-04～06 | T04 | [#12](https://github.com/s9891326/swordspire/issues/12) ✅ |
 | T07 | 怪物 AI 與攻擊預兆 | MON-02、03 | T03、T06 | [#14](https://github.com/s9891326/swordspire/issues/14) ✅ |
 | T33 | 角色自動戰鬥：戰鬥模式、自動攻擊與防禦 | CBT-16、17、19 | T07 | [#16](https://github.com/s9891326/swordspire/issues/16) ✅ |
-| T08 | 戰報文字與兩種風格、倒地、勝負結算 | CBT-10～12、20 | T33 | |
+| T08 | 戰報文字與兩種風格、倒地、勝負結算 | CBT-10～12、20 | T33 | [#18](https://github.com/s9891326/swordspire/issues/18) ✅ |
 | T09 | WebSocket gateway、戰鬥房間、輸入驗證與限流 | NFR-01、03 | T08 | |
 | T10 | 網頁戰鬥觀看畫面與風格切換 | UI-01、03、06 | T09 | |
 | T11 | 資料庫、migration、註冊登入 | ACC-01～03、NFR-09 | T01 | |

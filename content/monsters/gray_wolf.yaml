@@ -13,6 +13,9 @@
     - skill: sweeping_claw
       weight: 2
       telegraph: 灰脊狼抬起前爪，身體向側邊扭轉
+  rewards:
+    exp: 20
+    coins: 12
   drops:
     - item: wolf_pelt
       chance: 0.6

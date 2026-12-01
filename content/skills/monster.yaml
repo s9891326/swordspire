@@ -4,6 +4,7 @@
 
 - id: pounce_bite
   name: 撲咬
+  motion: 後腿一蹬凌空撲出，張口咬下
   attack_type: pierce
   windup: 12
   hits: 1
@@ -19,6 +20,7 @@
 
 - id: sweeping_claw
   name: 橫掃爪
+  motion: 扭身掄爪，爪風橫掃而過
   attack_type: slash
   windup: 8
   hits: 1

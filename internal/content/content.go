@@ -39,6 +39,13 @@ type Monster struct {
 	Weaknesses []AttackType
 	Moves      []Move
 	Drops      []Drop
+	Rewards    Rewards
+}
+
+// Rewards 是擊敗怪物固定取得的經驗與晶幣。
+type Rewards struct {
+	Exp   int
+	Coins int
 }
 
 // Stats 是怪物的基礎數值。
@@ -68,6 +75,7 @@ type Content struct {
 	Monsters map[string]Monster
 	Weapons  map[string]Weapon
 	Rules    CombatRules
+	Styles   map[string]Style
 }
 
 // 內容目錄下的分類，每類是一個子目錄。
@@ -77,9 +85,11 @@ const (
 	dirMonsters = "monsters"
 	dirWeapons  = "weapons"
 	dirRules    = "rules"
+
+	dirNarration = "narration"
 )
 
-var dirs = []string{dirSkills, dirItems, dirMonsters, dirWeapons, dirRules}
+var dirs = []string{dirSkills, dirItems, dirMonsters, dirWeapons, dirRules, dirNarration}
 
 // Load 讀取 fsys 根目錄下各分類子目錄的內容，每個 YAML 檔是一個清單。
 // 回傳的錯誤包含所有找到的問題，各自標示檔案、行號與欄位。
@@ -92,6 +102,7 @@ func Load(fsys fs.FS) (*Content, error) {
 		Items:    map[string]Item{},
 		Monsters: map[string]Monster{},
 		Weapons:  map[string]Weapon{},
+		Styles:   map[string]Style{},
 	}
 	// 武器參照招式、怪物參照招式與道具，所以被參照的分類要先讀。
 	l.each(dirSkills, func(o *object, id string) {
@@ -117,6 +128,14 @@ func Load(fsys fs.FS) (*Content, error) {
 			o.failField("id", "未知的規則 %q（只接受 %s）", id, combatRulesID)
 		}
 	})
+	l.each(dirNarration, func(o *object, id string) {
+		c.Styles[id] = parseStyle(o, id)
+	})
+	for _, id := range []string{StyleMixed, StyleBrief} {
+		if _, ok := c.Styles[id]; !ok {
+			l.errs = append(l.errs, fmt.Errorf("%s: 缺少 ID 為 %q 的戰報風格", dirNarration, id))
+		}
+	}
 	if !hasRules {
 		l.errs = append(l.errs, fmt.Errorf("%s: 缺少 ID 為 %q 的戰鬥數值", dirRules, combatRulesID))
 	}
@@ -161,6 +180,11 @@ func parseMonster(o *object, id string, c *Content) Monster {
 		}
 		m.Moves = append(m.Moves, Move{SkillID: skill, Weight: mo.integer("weight", 1), Telegraph: mo.str("telegraph")})
 		mo.done()
+	}
+
+	if r := o.object("rewards"); r != nil {
+		m.Rewards = Rewards{Exp: r.integer("exp", 0), Coins: r.integer("coins", 0)}
+		r.done()
 	}
 
 	for _, e := range o.list("drops") {

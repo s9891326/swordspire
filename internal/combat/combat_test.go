@@ -214,7 +214,7 @@ func TestSameTickKills(t *testing.T) {
 		b.Step(attack("a", "m"), attack("m", "a"))
 		b.Step()
 		b.Step()
-		want := []EventKind{EventHit, EventDefeated, EventHit, EventDefeated}
+		want := []EventKind{EventHit, EventDefeated, EventHit, EventDefeated, EventBattleEnded}
 		if got := kinds(b.Step()); !slices.Equal(got, want) {
 			t.Fatalf("事件 = %v，預期 %v", got, want)
 		}
