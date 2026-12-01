@@ -1,6 +1,6 @@
 ---
 name: next
-description: SwordSpire 一氣呵成開發流程：依 docs/roadmap.md 找下一項 → 開 issue、加看板、回填 roadmap → 寫程式與檢查 → 發 PR → CI 通過後自動合併。使用時機：使用者只說「下一個」或輸入 /next。「開 T0X」「做」「開 PR」「收尾」「改需求」不使用本 skill。
+description: SwordSpire 一氣呵成開發流程：依 docs/roadmap.md 找下一項 → 開 issue、加看板、回填 roadmap → 寫程式與檢查 → 發 PR → CI 通過後自動合併。使用時機：使用者只說「下一個」、「下」或輸入 /next。「開 T0X」「做」「開 PR」「收尾」「改需求」不使用本 skill。
 ---
 
 # 下一個：從 roadmap 到合併
