@@ -38,8 +38,24 @@ type Rules struct {
 	AIStaleTicks Tick
 	// ParryThreat 是招架成功增加的仇恨。
 	ParryThreat int
+	// ReviveRatio 是過關後倒地的自動戰鬥角色起身時的 HP 比例，0 表示不起身。
+	ReviveRatio float64
 	// Auto 只影響自動戰鬥角色，以及怪物對自動防禦者的選擇。
 	Auto AutoRules
+}
+
+// RulesFromContent 將資料檔的戰鬥數值轉成引擎使用的定義。
+// 暴擊、弱點倍率與傷害浮動尚未定在資料檔，由呼叫端填入。
+func RulesFromContent(r content.CombatRules) Rules {
+	return Rules{
+		SPRegenIdle:   r.SPRegenIdle,
+		SPRegenBusy:   r.SPRegenBusy,
+		BreakDuration: Tick(r.BreakDuration),
+		AIStaleTicks:  Tick(r.AIStaleTicks),
+		ParryThreat:   r.ParryThreat,
+		ReviveRatio:   r.ReviveRatio,
+		Auto:          AutoRulesFromContent(r),
+	}
 }
 
 // Attack 是一種攻擊動作的定義。
@@ -139,6 +155,9 @@ type Battle struct {
 	tick  Tick
 	order []*fighter // 進場順序，決定同一 tick 內的處理順序
 	byID  map[string]*fighter
+	// ended 表示已分出勝負；winner 是勝方隊伍，同歸於盡時為空。
+	ended  bool
+	winner string
 }
 
 // New 建立一場戰鬥，起始 tick 為 0，所有人 HP、SP 全滿且可行動。
@@ -218,6 +237,8 @@ func (r Rules) validate() error {
 		return errors.New("破綻時間必須至少 1 tick")
 	case r.AIStaleTicks < 0 || r.ParryThreat < 0:
 		return errors.New("招式閒置時間與招架仇恨不可為負")
+	case !within(r.ReviveRatio, 0, 1):
+		return errors.New("起身 HP 比例必須介於 0 到 1")
 	}
 	return r.Auto.validate()
 }

@@ -1,0 +1,206 @@
+package narrate
+
+import (
+	"math/rand/v2"
+	"os"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/s9891326/swordspire/internal/combat"
+	"github.com/s9891326/swordspire/internal/content"
+)
+
+func projectContent(t *testing.T) *content.Content {
+	t.Helper()
+	c, err := content.Load(os.DirFS("../../content"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func testActors() map[string]Actor {
+	return map[string]Actor{
+		"a": {Name: "阿凱", Team: "players", MaxHP: 300, BasicMotion: "橫劍斬出"},
+		"w": {Name: "灰脊狼", Team: "monsters", MaxHP: 180},
+	}
+}
+
+func TestNarrateEvents(t *testing.T) {
+	c := projectContent(t)
+	tests := []struct {
+		name     string
+		event    combat.Event
+		category Category
+		want     string // 簡潔風格的文字，空字串表示不產生文字
+	}{
+		{"預兆", combat.Event{Kind: combat.EventActionStarted, Command: combat.CommandSkill, ActorID: "w", TargetID: "a", SkillID: "pounce_bite", Telegraph: "灰脊狼後腿蓄力"},
+			Warning, "⚠ 灰脊狼 → 阿凱｜撲咬 蓄力中"},
+		{"範圍預兆", combat.Event{Kind: combat.EventActionStarted, Command: combat.CommandSkill, ActorID: "w", SkillID: "sweeping_claw", Telegraph: "抬起前爪"},
+			Warning, "⚠ 灰脊狼 → 全體｜橫掃爪 蓄力中"},
+		{"出招", combat.Event{Kind: combat.EventActionStarted, Command: combat.CommandBasicAttack, ActorID: "a", TargetID: "w"},
+			Ally, "⚔ 阿凱 → 灰脊狼｜普攻"},
+		{"舉盾", combat.Event{Kind: combat.EventActionStarted, Command: combat.CommandBlock, ActorID: "a"},
+			Ally, "🛡 阿凱 舉起格擋"},
+		{"招架起手", combat.Event{Kind: combat.EventActionStarted, Command: combat.CommandParry, ActorID: "a"}, "", ""},
+		{"迴避起手", combat.Event{Kind: combat.EventActionStarted, Command: combat.CommandDodge, ActorID: "a"}, "", ""},
+		{"可行動", combat.Event{Kind: combat.EventReady, ActorID: "a"}, "", ""},
+		{"拒絕", combat.Event{Kind: combat.EventCommandRejected, ActorID: "a"}, "", ""},
+		{"命中", combat.Event{Kind: combat.EventHit, ActorID: "a", TargetID: "w", SkillID: "crescent_slash", Damage: 31, TargetHP: 27},
+			Ally, "⚔ 阿凱 斜月斬 → 灰脊狼｜31｜HP 27/180"},
+		{"暴擊弱點", combat.Event{Kind: combat.EventHit, ActorID: "a", TargetID: "w", Damage: 44, TargetHP: 0, Critical: true, Weakness: true},
+			Ally, "⚔ 阿凱 普攻 → 灰脊狼｜44（暴擊）（弱點）｜HP 0/180"},
+		{"格擋減傷", combat.Event{Kind: combat.EventHit, ActorID: "w", TargetID: "a", SkillID: "sweeping_claw", Damage: 5, TargetHP: 295, Blocked: true},
+			Enemy, "🛡 灰脊狼 橫掃爪 → 阿凱｜5・格擋｜HP 295/300"},
+		{"落空", combat.Event{Kind: combat.EventMissed, ActorID: "a", TargetID: "w"}, Ally, "⚔ 阿凱 普攻 → 灰脊狼｜落空"},
+		{"範圍落空", combat.Event{Kind: combat.EventMissed, ActorID: "w", SkillID: "sweeping_claw"}, Enemy, "⚔ 灰脊狼 橫掃爪｜落空"},
+		{"迴避", combat.Event{Kind: combat.EventDodged, ActorID: "w", TargetID: "a", SkillID: "pounce_bite"},
+			Ally, "🛡 阿凱 迴避成功｜灰脊狼 撲咬"},
+		{"招架", combat.Event{Kind: combat.EventParried, ActorID: "w", TargetID: "a", SkillID: "sweeping_claw"},
+			Ally, "🛡 阿凱 招架成功｜灰脊狼 橫掃爪"},
+		{"敵方破綻", combat.Event{Kind: combat.EventBroken, ActorID: "w", TargetID: "a"}, Enemy, "⚠ 灰脊狼 破綻"},
+		{"打斷", combat.Event{Kind: combat.EventInterrupted, ActorID: "w", TargetID: "a", SkillID: "pounce_bite"},
+			Ally, "⚔ 阿凱 打斷 → 灰脊狼 撲咬"},
+		{"解除格擋", combat.Event{Kind: combat.EventGuardReleased, ActorID: "a"}, Ally, "🛡 阿凱 解除格擋"},
+		{"破防", combat.Event{Kind: combat.EventGuardBroken, ActorID: "a"}, Warning, "⚠ 阿凱 破防"},
+		{"我方倒地", combat.Event{Kind: combat.EventDefeated, ActorID: "a"}, Warning, "⚠ 阿凱 倒地"},
+		{"起身", combat.Event{Kind: combat.EventRevived, ActorID: "a", TargetHP: 90}, System, "◆ 阿凱 起身｜HP 90/300"},
+		{"改模式", combat.Event{Kind: combat.EventModeChanged, ActorID: "a", Mode: combat.ModeAttack}, System, "◆ 阿凱 → 自動戰鬥"},
+		{"過關", combat.Event{Kind: combat.EventBattleEnded, Team: "players"}, System, "◆ 過關"},
+		{"全滅", combat.Event{Kind: combat.EventBattleEnded, Team: "monsters"}, System, "◆ 全滅"},
+		{"同歸於盡", combat.Event{Kind: combat.EventBattleEnded}, System, "◆ 全滅"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			events := []combat.Event{tt.event}
+			brief := New(c, content.StyleBrief, "players", testActors()).Narrate(events)
+			mixed := New(c, content.StyleMixed, "players", testActors()).Narrate(events)
+			if tt.want == "" {
+				if brief != nil || mixed != nil {
+					t.Fatalf("不應產生文字：%v %v", brief, mixed)
+				}
+				return
+			}
+			if len(brief) != 1 || len(mixed) != 1 {
+				t.Fatalf("行數 = %d、%d", len(brief), len(mixed))
+			}
+			if got := brief[0]; got.Text != tt.want || got.Category != tt.category || got.Seq != 1 {
+				t.Errorf("簡潔 = %+v，預期 %q（%s）", got, tt.want, tt.category)
+			}
+			if got := mixed[0]; got.Category != tt.category || strings.ContainsAny(got.Text, "{}") {
+				t.Errorf("混合 = %+v", got)
+			}
+		})
+	}
+}
+
+// 相同事件連續出現時，混合風格輪用句型。
+func TestMixedVariants(t *testing.T) {
+	c := projectContent(t)
+	e := combat.Event{Kind: combat.EventHit, ActorID: "a", TargetID: "w", Damage: 10, TargetHP: 5}
+	events := slices.Repeat([]combat.Event{e}, 7)
+	lines := New(c, content.StyleMixed, "players", testActors()).Narrate(events)
+	for i := 1; i < len(lines); i++ {
+		if lines[i].Text == lines[i-1].Text {
+			t.Errorf("第 %d 行重複句型：%q", i+1, lines[i].Text)
+		}
+	}
+
+	// 分批轉換與一次轉換相同。
+	n := New(c, content.StyleMixed, "players", testActors())
+	var batched []Line
+	for _, e := range events {
+		batched = append(batched, n.Narrate([]combat.Event{e})...)
+	}
+	if !reflect.DeepEqual(batched, lines) {
+		t.Errorf("分批結果不同：%v", batched)
+	}
+}
+
+func TestStyleFallback(t *testing.T) {
+	c := projectContent(t)
+	c.Styles["partial"] = content.Style{ID: "partial", Templates: map[string][]string{"victory": {"贏了"}}}
+	events := []combat.Event{{Kind: combat.EventBattleEnded, Team: "players"}, {Kind: combat.EventDefeated, ActorID: "a"}}
+	got := New(c, "partial", "players", testActors()).Narrate(events)
+	mixed := New(c, content.StyleMixed, "players", testActors()).Narrate(events)
+	if got[0].Text != "贏了" || got[1] != mixed[1] {
+		t.Errorf("got = %+v", got)
+	}
+}
+
+// 以專案內容跑完整場戰鬥，兩種風格的行順序、分類與數值一致。
+func TestProjectBattleReport(t *testing.T) {
+	c := projectContent(t)
+	for weapon, w := range c.Weapons {
+		for seed := range uint64(20) {
+			events, actors := fight(t, c, w, seed)
+			mixed := New(c, content.StyleMixed, "players", actors).Narrate(events)
+			brief := New(c, content.StyleBrief, "players", actors).Narrate(events)
+			if len(mixed) != len(brief) || len(mixed) == 0 {
+				t.Fatalf("%s 種子 %d：行數 %d、%d", weapon, seed, len(mixed), len(brief))
+			}
+			for i, m := range mixed {
+				b := brief[i]
+				if m.Seq != b.Seq || m.Tick != b.Tick || m.Category != b.Category {
+					t.Fatalf("%s 種子 %d：%+v 與 %+v 不一致", weapon, seed, m, b)
+				}
+				if strings.ContainsAny(m.Text+b.Text, "{}") || m.Text == "" || b.Text == "" {
+					t.Fatalf("%s 種子 %d：文字有誤 %q、%q", weapon, seed, m.Text, b.Text)
+				}
+				e := events[m.Seq-1]
+				if e.Kind == combat.EventHit {
+					for _, text := range []string{m.Text, b.Text} {
+						if !strings.Contains(text, actors[e.ActorID].Name) || !strings.Contains(text, actors[e.TargetID].Name) {
+							t.Fatalf("命中行缺少名稱：%q", text)
+						}
+					}
+				}
+			}
+			if !reflect.DeepEqual(mixed, New(c, content.StyleMixed, "players", actors).Narrate(events)) {
+				t.Fatalf("%s 種子 %d：重播文字不同", weapon, seed)
+			}
+			if last := events[len(events)-1]; last.Kind != combat.EventBattleEnded {
+				t.Fatalf("%s 種子 %d：最後事件 %+v", weapon, seed, last)
+			}
+		}
+	}
+}
+
+func fight(t *testing.T, c *content.Content, w content.Weapon, seed uint64) ([]combat.Event, map[string]Actor) {
+	t.Helper()
+	rules := combat.RulesFromContent(c.Rules)
+	rules.CriticalChance, rules.CriticalMultiplier, rules.WeaknessMultiplier = 0.1, 1.5, 1.3
+	rules.VarianceMin, rules.VarianceMax = 0.95, 1.05
+
+	base := combat.Fighter{ID: "a", Team: "players", MaxHP: 300, MaxSP: 100, Attack: 20, Strength: 5, Defense: 5}
+	hero, err := combat.CharacterFromContent(base, w, c.Skills, c.Rules, combat.ModeAttack, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fighters := []combat.Fighter{hero}
+	actors := map[string]Actor{"a": {Name: "阿凱", Team: "players", MaxHP: 300, BasicMotion: w.BasicAttack.Motion}}
+	wolf := c.Monsters["gray_wolf"]
+	for _, id := range []string{"甲", "乙"} {
+		f, err := combat.MonsterFromContent(wolf, c.Skills, id, "monsters")
+		if err != nil {
+			t.Fatal(err)
+		}
+		fighters = append(fighters, f)
+		actors[id] = Actor{Name: wolf.Name + id, Team: "monsters", MaxHP: wolf.Stats.HP}
+	}
+	b, err := combat.New(rules, fighters, rand.New(rand.NewPCG(seed, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var events []combat.Event
+	for b.Tick() < 6000 {
+		events = append(events, b.Step()...)
+		if _, ended := b.Outcome(); ended {
+			return events, actors
+		}
+	}
+	t.Fatalf("%s 種子 %d：6000 tick 內沒有分出勝負", w.ID, seed)
+	return nil, nil
+}

@@ -36,8 +36,9 @@ internal/gateway/    WebSocket 連線與協定
 internal/account/    帳號、角色
 internal/item/       背包、商店、製作
 internal/content/    讀取與驗證 YAML
+internal/narrate/    戰鬥事件轉戰報文字
 internal/storage/    資料庫存取
-content/             招式、怪物、道具、配方
+content/             招式、怪物、道具、配方、戰報模板
 web/                 前端
 migrations/          資料庫 migration
 ```

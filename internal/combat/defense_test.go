@@ -185,7 +185,7 @@ func TestParrySimultaneousDeath(t *testing.T) {
 	a2.BasicAttack.Windup = 2
 	b := newBattle(t, fixed(0.5), a2, defender("a"), m)
 	events := run(b, 3, map[Tick][]Command{1: {attack("a2", "m"), attack("m", "a"), defend("a", CommandParry)}})
-	want := []EventKind{EventHit, EventDefeated, EventParried}
+	want := []EventKind{EventHit, EventDefeated, EventParried, EventBattleEnded}
 	if got := kinds(events[3]); !slices.Equal(got, want) {
 		t.Fatalf("事件 = %v", got)
 	}

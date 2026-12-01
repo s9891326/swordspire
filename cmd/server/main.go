@@ -44,7 +44,8 @@ func run(ctx context.Context) error {
 	}
 	slog.Info("遊戲內容載入完成",
 		"skills", len(gameContent.Skills), "weapons", len(gameContent.Weapons),
-		"items", len(gameContent.Items), "monsters", len(gameContent.Monsters))
+		"items", len(gameContent.Items), "monsters", len(gameContent.Monsters),
+		"styles", len(gameContent.Styles))
 
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {

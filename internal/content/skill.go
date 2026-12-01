@@ -26,6 +26,7 @@ type Skill struct {
 	Parryable     bool
 	Blockable     bool
 	Target        TargetType
+	Motion        string // 戰報用的動作描述
 }
 
 // Weapon 是一種武器與它的劍技。
@@ -45,6 +46,7 @@ type BasicAttack struct {
 	Recovery      int
 	Multiplier    float64
 	Interruptible bool
+	Motion        string // 戰報用的動作描述
 }
 
 // DefenseChance 是自動防禦判定的基礎成功率，0 表示不使用該動作。
@@ -80,6 +82,8 @@ type CombatRules struct {
 	Parry       Reaction
 	Block       Block
 	Auto        AutoRules
+	// ReviveRatio 是過關後倒地角色起身時的 HP 比例。
+	ReviveRatio float64
 }
 
 // Reaction 是迴避或招架的數值。時間單位是 tick。
@@ -119,6 +123,7 @@ func parseSkill(o *object, id string) Skill {
 		Parryable:     o.boolean("parryable"),
 		Blockable:     o.boolean("blockable"),
 		Target:        o.targetType("target"),
+		Motion:        o.str("motion"),
 	}
 }
 
@@ -147,6 +152,7 @@ func parseWeapon(o *object, id string, c *Content) Weapon {
 			Recovery:      b.integer("recovery", 0),
 			Multiplier:    b.positive("multiplier"),
 			Interruptible: b.boolean("interruptible"),
+			Motion:        b.str("motion"),
 		}
 		b.done()
 	}
@@ -162,6 +168,7 @@ func parseCombatRules(o *object) CombatRules {
 	r.BreakDuration = o.integer("break_duration", 1)
 	r.AIStaleTicks = o.integer("ai_stale_ticks", 1)
 	r.ParryThreat = o.integer("parry_threat", 0)
+	r.ReviveRatio = o.chance("revive_hp_ratio")
 	r.Dodge = parseReaction(o, "dodge")
 	r.Parry = parseReaction(o, "parry")
 	r.Block = parseBlock(o, "block")

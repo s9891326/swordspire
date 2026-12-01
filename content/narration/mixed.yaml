@@ -1,0 +1,82 @@
+# 「混合」戰報風格（預設）。每種事件至少 3 種句型，依該事件出現次數輪用。
+# 代換欄位：{actor} {target} {skill} {motion} {damage} {hp} {max_hp} {telegraph} {marks}
+# 以招架、迴避為主詞的事件，{actor} 是防守方、{target} 是出招方。
+- id: mixed
+  name: 混合
+  templates:
+    attack_start:
+      - "⚔ {actor}盯住{target}，擺開架勢準備出手 [{skill}]"
+      - "⚔ {actor}重心一沉，朝{target}逼近 [{skill}]"
+      - "⚔ {actor}吸了一口氣，鋒芒直指{target} [{skill}]"
+    telegraph:
+      - "⚠ {telegraph}——目標是{target} [{actor} {skill}]"
+      - "⚠ {telegraph}，殺氣鎖住了{target} [{actor} {skill}]"
+      - "⚠ 小心！{telegraph}，{target}被盯上了 [{actor} {skill}]"
+    block_start:
+      - "🛡 {actor}穩住下盤，舉起防禦架勢 [格擋]"
+      - "🛡 {actor}沉肩收肘，把兵器橫在身前 [格擋]"
+      - "🛡 {actor}咬緊牙關，準備硬扛這一擊 [格擋]"
+    hit:
+      - "⚔ {actor}{motion}，正中{target} [{skill} {damage}{marks}｜{target} HP {hp}/{max_hp}]"
+      - "⚔ {actor}{motion}，{target}閃避不及、吃了個結實 [{skill} {damage}{marks}｜{target} HP {hp}/{max_hp}]"
+      - "⚔ 只見{actor}{motion}，{target}身上濺起一道血花 [{skill} {damage}{marks}｜{target} HP {hp}/{max_hp}]"
+    hit_blocked:
+      - "🛡 {actor}{motion}，{target}架住來勢，仍被震退半步 [{skill} {damage}{marks}・格擋｜{target} HP {hp}/{max_hp}]"
+      - "🛡 {actor}{motion}，撞上{target}的防禦架勢，勁道卸去大半 [{skill} {damage}{marks}・格擋｜{target} HP {hp}/{max_hp}]"
+      - "🛡 {actor}{motion}，{target}雙腳犁出兩道痕跡，硬是擋了下來 [{skill} {damage}{marks}・格擋｜{target} HP {hp}/{max_hp}]"
+    missed:
+      - "⚔ {actor}{motion}，{target}早已倒下，這一擊落了空 [{skill} 落空]"
+      - "⚔ {actor}的攻勢收不住，只劃過{target}倒下後的空處 [{skill} 落空]"
+      - "⚔ {actor}撲向{target}原本的位置，卻什麼也沒碰到 [{skill} 落空]"
+    missed_area:
+      - "⚔ {actor}{motion}，四周已無對手 [{skill} 落空]"
+      - "⚔ {actor}的攻勢掃過空蕩的戰場 [{skill} 落空]"
+      - "⚔ {actor}使出渾身解數，卻只打中了空氣 [{skill} 落空]"
+    dodged:
+      - "🛡 {target}{motion}，{actor}側身一讓，攻勢擦著衣角掠過 [{skill}・迴避]"
+      - "🛡 {actor}看準{target}的來勢翻身閃開，毫髮無傷 [{skill}・迴避]"
+      - "🛡 {target}撲了個空，{actor}早已退到一步之外 [{skill}・迴避]"
+    parried:
+      - "🛡 {actor}搶進一步，鏘！{target}的攻勢被彈開 [{skill}・招架]"
+      - "🛡 {actor}手中兵器斜斜一挑，把{target}的力道原封不動撥開 [{skill}・招架]"
+      - "🛡 火花迸散，{actor}不偏不倚架開了{target}這一擊 [{skill}・招架]"
+    broken:
+      - "⚠ {actor}重心全失，在{target}面前門戶大開 [破綻]"
+      - "⚠ {actor}腳步踉蹌，一時收不回架勢，{target}的機會來了 [破綻]"
+      - "⚠ {actor}被{target}震得身形歪斜、僵在原地 [破綻]"
+    interrupted:
+      - "⚔ {target}的打擊搶先命中，{actor}的招式當場中斷 [{skill}・打斷]"
+      - "⚔ {actor}蓄到一半的力道被{target}硬生生打散 [{skill}・打斷]"
+      - "⚔ {target}不給喘息，{actor}身形一晃、招式潰散 [{skill}・打斷]"
+    guard_released:
+      - "🛡 {actor}收起架勢，重新拉開步伐 [解除格擋]"
+      - "🛡 {actor}放下防禦，目光掃向下一個破口 [解除格擋]"
+      - "🛡 {actor}吐出一口濁氣，鬆開了守勢 [解除格擋]"
+    guard_broken:
+      - "⚠ {actor}氣力耗盡，防禦架勢被硬生生撞開 [破防]"
+      - "⚠ {actor}雙臂一麻，再也撐不住守勢 [破防]"
+      - "⚠ {actor}的架勢崩潰，整個人向後跌開 [破防]"
+    defeated:
+      - "⚠ {actor}身子一晃，重重倒了下去 [{actor} 倒地]"
+      - "⚠ {actor}再也撐不住，頹然伏倒在地 [{actor} 倒地]"
+      - "⚠ {actor}膝蓋一軟，失去了戰鬥的力氣 [{actor} 倒地]"
+    revived:
+      - "◆ {actor}撐著地面慢慢站了起來 [起身｜{actor} HP {hp}/{max_hp}]"
+      - "◆ {actor}晃了晃腦袋，重新握緊兵器 [起身｜{actor} HP {hp}/{max_hp}]"
+      - "◆ 戰鬥告一段落，{actor}喘著氣爬起身 [起身｜{actor} HP {hp}/{max_hp}]"
+    mode_changed:
+      - "◆ 身邊已無人進攻，{actor}轉守為攻 [模式：自動戰鬥]"
+      - "◆ {actor}明白只剩自己能打了，主動踏上前去 [模式：自動戰鬥]"
+      - "◆ {actor}拋開守勢，決定親手了結這場戰鬥 [模式：自動戰鬥]"
+    victory:
+      - "◆ 最後一個敵人倒下，隊伍拿下了這一關 [過關]"
+      - "◆ 塵埃落定，站到最後的是我方 [過關]"
+      - "◆ 四周重歸寂靜，通往上方的路打開了 [過關]"
+    wipe:
+      - "◆ 隊伍全員倒地，這趟爬塔到此為止 [全滅]"
+      - "◆ 再也沒有人站得起來，眼前只剩一片黑暗 [全滅]"
+      - "◆ 敵人的身影越來越模糊，隊伍全軍覆沒 [全滅]"
+    label_basic_attack: ["普通攻擊"]
+    label_area: ["所有人"]
+    label_critical: ["・暴擊"]
+    label_weakness: ["・弱點"]

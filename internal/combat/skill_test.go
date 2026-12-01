@@ -89,7 +89,7 @@ func TestMultiHitMissesWhenTargetDiesBetweenHits(t *testing.T) {
 	b.Step(use("a", "s", "m"))
 	b.Step(attack("a2", "m")) // tick 5 判定
 	advance(b, 4)
-	want := []EventKind{EventHit, EventDefeated, EventMissed}
+	want := []EventKind{EventHit, EventDefeated, EventMissed, EventBattleEnded}
 	// a 在 tick 5 的第二段先結算並擊敗目標，a2 落空。
 	if got := kinds(b.Step()); !slices.Equal(got, want) {
 		t.Fatalf("事件 = %v，預期 %v", got, want)

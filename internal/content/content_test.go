@@ -1,6 +1,7 @@
 package content
 
 import (
+	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -23,6 +24,7 @@ const (
   parryable: true
   blockable: true
   target: single
+  motion: 張口咬下
 `
 	testItems = `- id: fang
   name: 狼牙
@@ -30,13 +32,14 @@ const (
 	testWeapons = `- id: fang_blade
   name: 牙刃
   skills: [bite]
-  basic_attack: {attack_type: slash, windup: 4, recovery: 3, multiplier: 1.0, interruptible: true}
+  basic_attack: {attack_type: slash, windup: 4, recovery: 3, multiplier: 1.0, interruptible: true, motion: 揮刃橫斬}
   defense_chance: {parry: 0.35, dodge: 0.25, block: 0}
 `
 	testRules = `- id: combat
   sp_regen_idle: 8
   sp_regen_busy: 3
   break_duration: 30
+  revive_hp_ratio: 0.3
   ai_stale_ticks: 100
   parry_threat: 50
   dodge: {windup: 1, window: 6, recovery: 4, sp_cost: 15}
@@ -55,19 +58,39 @@ const (
     - skill: bite
       weight: 2
       telegraph: 灰狼壓低身體
+  rewards:
+    exp: 5
+    coins: 3
   drops:
     - item: fang
       chance: 0.5
 `
 )
 
+const testBrief = `- id: brief
+  name: 簡潔
+  templates:
+    hit: ["{actor} {damage}"]
+`
+
+// testMixed 產生齊全的混合風格。
+func testMixed() string {
+	s := "- id: mixed\n  name: 混合\n  templates:\n"
+	for _, key := range TemplateKeys {
+		s += fmt.Sprintf("    %s: [\"%s 一\", \"%s 二\", \"%s 三\"]\n", key, key, key, key)
+	}
+	return s
+}
+
 func testFS(overrides map[string]string) fstest.MapFS {
 	files := map[string]string{
-		"skills/basic.yaml":   testSkills,
-		"items/material.yaml": testItems,
-		"monsters/wolf.yaml":  testMonster,
-		"weapons/basic.yaml":  testWeapons,
-		"rules/combat.yaml":   testRules,
+		"skills/basic.yaml":    testSkills,
+		"items/material.yaml":  testItems,
+		"monsters/wolf.yaml":   testMonster,
+		"weapons/basic.yaml":   testWeapons,
+		"rules/combat.yaml":    testRules,
+		"narration/mixed.yaml": testMixed(),
+		"narration/brief.yaml": testBrief,
 	}
 	for name, data := range overrides {
 		files[name] = data
@@ -88,13 +111,14 @@ func TestLoad(t *testing.T) {
 		Skills: map[string]Skill{"bite": {
 			ID: "bite", Name: "撲咬", AttackType: Pierce, Windup: 5, Hits: 1, HitInterval: 1,
 			Multiplier: 1, Recovery: 4, Interruptible: true,
-			Parryable: true, Blockable: true, Target: Single,
+			Parryable: true, Blockable: true, Target: Single, Motion: "張口咬下",
 		}},
 		Weapons: map[string]Weapon{"fang_blade": {ID: "fang_blade", Name: "牙刃", SkillIDs: []string{"bite"},
-			BasicAttack:   BasicAttack{AttackType: Slash, Windup: 4, Recovery: 3, Multiplier: 1, Interruptible: true},
+			BasicAttack:   BasicAttack{AttackType: Slash, Windup: 4, Recovery: 3, Multiplier: 1, Interruptible: true, Motion: "揮刃橫斬"},
 			DefenseChance: DefenseChance{Parry: 0.35, Dodge: 0.25},
 		}},
 		Rules: CombatRules{
+			ReviveRatio: 0.3,
 			SPRegenIdle: 8, SPRegenBusy: 3, BreakDuration: 30, AIStaleTicks: 100, ParryThreat: 50,
 			Dodge: Reaction{Windup: 1, Window: 6, Recovery: 4, SPCost: 15},
 			Parry: Reaction{Windup: 1, Window: 4, Recovery: 6, SPCost: 8},
@@ -112,8 +136,11 @@ func TestLoad(t *testing.T) {
 			Weaknesses: []AttackType{Slash},
 			Moves:      []Move{{SkillID: "bite", Weight: 2, Telegraph: "灰狼壓低身體"}},
 			Drops:      []Drop{{ItemID: "fang", Chance: 0.5}},
+			Rewards:    Rewards{Exp: 5, Coins: 3},
 		}},
 	}
+	// 戰報模板另外在 TestTemplate 驗證。
+	want.Styles = c.Styles
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("Load =\n%+v\nwant\n%+v", c, want)
 	}
@@ -157,6 +184,8 @@ func TestLoadErrors(t *testing.T) {
 		}
 	}
 	skill := patch("skills/basic.yaml", testSkills)
+	mixed := patch("narration/mixed.yaml", testMixed())
+	brief := patch("narration/brief.yaml", testBrief)
 	weapon := patch("weapons/basic.yaml", testWeapons)
 	rules := patch("rules/combat.yaml", testRules)
 
@@ -166,6 +195,17 @@ func TestLoadErrors(t *testing.T) {
 		want  []string
 	}{
 		{"招式缺時間", skill("  windup: 5\n", ""), []string{"[0].windup: 缺少必填欄位"}},
+		{"缺動作描述", skill("  motion: 張口咬下\n", ""), []string{"[0].motion: 缺少必填欄位"}},
+		{"缺獎勵", replace("  rewards:\n    exp: 5\n    coins: 3\n", ""), []string{"[0].rewards: 缺少必填欄位"}},
+		{"晶幣為負", replace("coins: 3", "coins: -1"), []string{"[0].rewards.coins"}},
+		{"起身比例為零", rules("revive_hp_ratio: 0.3", "revive_hp_ratio: 0"), []string{"[0].revive_hp_ratio"}},
+		{"混合缺句子", mixed("    hit: [\"hit 一\", \"hit 二\", \"hit 三\"]\n", ""), []string{"[0].templates.hit: 缺少必填欄位"}},
+		{"混合句型不足", mixed(", \"hit 三\"", ""), []string{"[0].templates.hit: 至少需要 3 種句型"}},
+		{"句型重複", mixed("hit 三", "hit 二"), []string{"[0].templates.hit[2]: 重複的句型"}},
+		{"未知代換欄位", brief("{damage}", "{dmg}"), []string{"[0].templates.hit[0]: 未知的代換欄位 {dmg}"}},
+		{"未知模板鍵", brief("    hit:", "    hurt:"), []string{"[0].templates.hurt: 未知的欄位"}},
+		{"簡潔句型為空", brief("[\"{actor} {damage}\"]", "[]"), []string{"[0].templates.hit: 至少需要 1 種句型"}},
+		{"缺簡潔風格", brief("id: brief", "id: other"), []string{`narration: 缺少 ID 為 "brief" 的戰報風格`}},
 		{"前搖為零", skill("windup: 5", "windup: 0"), []string{"[0].windup: 必須是不小於 1 的整數"}},
 		{"段數為零", skill("hits: 1", "hits: 0"), []string{"[0].hits"}},
 		{"間隔為零", skill("hit_interval: 1", "hit_interval: 0"), []string{"[0].hit_interval"}},
@@ -178,7 +218,7 @@ func TestLoadErrors(t *testing.T) {
 		{"武器招式不存在", weapon("[bite]", "[claw]"), []string{`weapons/basic.yaml:3: [0].skills[0]: 找不到招式 "claw"`}},
 		{"武器招式重複", weapon("[bite]", "[bite, bite]"), []string{`[0].skills[1]: 重複的招式 "bite"`}},
 		{"武器沒有招式", weapon("[bite]", "[]"), []string{"[0].skills: 至少需要一個招式"}},
-		{"缺普通攻擊", weapon("  basic_attack: {attack_type: slash, windup: 4, recovery: 3, multiplier: 1.0, interruptible: true}\n", ""), []string{"[0].basic_attack: 缺少必填欄位"}},
+		{"缺普通攻擊", weapon("  basic_attack: {attack_type: slash, windup: 4, recovery: 3, multiplier: 1.0, interruptible: true, motion: 揮刃橫斬}\n", ""), []string{"[0].basic_attack: 缺少必填欄位"}},
 		{"普通攻擊前搖為零", weapon("windup: 4", "windup: 0"), []string{"[0].basic_attack.windup"}},
 		{"缺防禦機率", weapon("  defense_chance: {parry: 0.35, dodge: 0.25, block: 0}\n", ""), []string{"[0].defense_chance: 缺少必填欄位"}},
 		{"防禦機率超過一", weapon("parry: 0.35", "parry: 1.1"), []string{"[0].defense_chance.parry: 必須是 0 到 1 的數字"}},
@@ -199,7 +239,7 @@ func TestLoadErrors(t *testing.T) {
 		{"缺預兆", replace("      telegraph: 灰狼壓低身體\n", ""), []string{"monsters/wolf.yaml:9: [0].moves[0].telegraph: 缺少必填欄位"}},
 		{"缺權重", replace("      weight: 2\n", ""), []string{"monsters/wolf.yaml:9: [0].moves[0].weight: 缺少必填欄位"}},
 		{"權重為零", replace("weight: 2", "weight: 0"), []string{"[0].moves[0].weight: 必須是不小於 1 的整數"}},
-		{"怪物招式重複", replace("  drops:", "    - {skill: bite, weight: 1, telegraph: 低吼}\n  drops:"), []string{`[0].moves[1].skill: 重複的招式 "bite"`}},
+		{"怪物招式重複", replace("  rewards:", "    - {skill: bite, weight: 1, telegraph: 低吼}\n  rewards:"), []string{`[0].moves[1].skill: 重複的招式 "bite"`}},
 		{"缺可否招架", skill("  parryable: true\n", ""), []string{"skills/basic.yaml:1: [0].parryable: 缺少必填欄位"}},
 		{"缺可否格擋", skill("  blockable: true\n", ""), []string{"skills/basic.yaml:1: [0].blockable: 缺少必填欄位"}},
 		{"缺範圍", skill("  target: single\n", ""), []string{"skills/basic.yaml:1: [0].target: 缺少必填欄位"}},
@@ -208,7 +248,7 @@ func TestLoadErrors(t *testing.T) {
 		{"閒置時間為零", rules("ai_stale_ticks: 100", "ai_stale_ticks: 0"), []string{"[0].ai_stale_ticks"}},
 		{"缺掉落表", replace("  drops:\n    - item: fang\n      chance: 0.5\n", ""), []string{"[0].drops: 缺少必填欄位"}},
 		{"招式不存在", replace("skill: bite", "skill: claw"), []string{`monsters/wolf.yaml:9: [0].moves[0].skill: 找不到招式 "claw"`}},
-		{"道具不存在", replace("item: fang", "item: pelt"), []string{`monsters/wolf.yaml:13: [0].drops[0].item: 找不到道具 "pelt"`}},
+		{"道具不存在", replace("item: fang", "item: pelt"), []string{`monsters/wolf.yaml:16: [0].drops[0].item: 找不到道具 "pelt"`}},
 		{"沒有招式", replace("  moves:\n    - skill: bite\n      weight: 2\n      telegraph: 灰狼壓低身體\n", "  moves: []\n"), []string{"[0].moves: 至少需要一個招式"}},
 		{"未知欄位", replace("  name: 灰狼\n", "  name: 灰狼\n  nmae: 灰狼\n"), []string{"monsters/wolf.yaml:3: [0].nmae: 未知的欄位"}},
 		{"重複欄位", replace("  name: 灰狼\n", "  name: 灰狼\n  name: 白狼\n"), []string{"monsters/wolf.yaml:3: [0].name: 欄位重複"}},
@@ -268,6 +308,33 @@ func TestLoadErrors(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestTemplate(t *testing.T) {
+	c, err := Load(testFS(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		style, key string
+		n          int
+		want       string
+	}{
+		{StyleMixed, "hit", 0, "hit 一"},
+		{StyleMixed, "hit", 4, "hit 二"},
+		{StyleBrief, "hit", 3, "{actor} {damage}"},
+		{StyleBrief, "dodged", 2, "dodged 三"},
+		{"unknown", "dodged", 0, "dodged 一"},
+		{StyleMixed, "unknown", 0, ""},
+	}
+	for _, tt := range tests {
+		if got := c.Template(tt.style, tt.key, tt.n); got != tt.want {
+			t.Errorf("Template(%s, %s, %d) = %q，want %q", tt.style, tt.key, tt.n, got, tt.want)
+		}
+	}
+	if got := c.StyleIDs(); !reflect.DeepEqual(got, []string{StyleBrief, StyleMixed}) {
+		t.Errorf("StyleIDs = %v", got)
 	}
 }
 

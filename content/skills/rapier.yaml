@@ -2,6 +2,7 @@
 
 - id: meteor_thrust
   name: 流星刺
+  motion: 劍尖化作一點寒芒，疾刺而出
   attack_type: pierce
   windup: 3
   hits: 1
@@ -17,6 +18,7 @@
 
 - id: triple_thrust
   name: 三連突刺
+  motion: 劍影連閃，接連刺出
   attack_type: pierce
   windup: 4
   hits: 3
@@ -32,6 +34,7 @@
 
 - id: shadow_step
   name: 掠影步
+  motion: 身形一晃滑步切入，反手突刺
   attack_type: pierce
   windup: 2
   hits: 1
@@ -47,6 +50,7 @@
 
 - id: heart_pierce
   name: 貫心
+  motion: 收肘凝神，劍尖筆直貫向要害
   attack_type: pierce
   windup: 8
   hits: 1

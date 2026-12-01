@@ -2,6 +2,7 @@
 
 - id: earth_splitter
   name: 裂地劈
+  motion: 雙手高舉巨斧，轟然劈落
   attack_type: slash
   windup: 10
   hits: 1
@@ -17,6 +18,7 @@
 
 - id: whirl_swing
   name: 旋風掄
+  motion: 腰身急轉，掄起巨斧橫掃一圈
   attack_type: slash
   windup: 8
   hits: 3
@@ -32,6 +34,7 @@
 
 - id: armor_crusher
   name: 碎甲擊
+  motion: 斧背帶著悶響重重砸下
   attack_type: blunt
   windup: 9
   hits: 1
@@ -47,6 +50,7 @@
 
 - id: steel_cleave
   name: 斷鋼
+  motion: 吐氣開聲，使盡全力一斧斬落
   attack_type: slash
   windup: 15
   hits: 1

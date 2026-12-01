@@ -46,6 +46,8 @@ const (
 	EventGuardReleased   EventKind = "guard_released"   // ActorID 解除格擋
 	EventGuardBroken     EventKind = "guard_broken"     // ActorID 的 SP 歸零而破防
 	EventModeChanged     EventKind = "mode_changed"     // ActorID 臨時改為 Mode
+	EventRevived         EventKind = "revived"          // ActorID 過關後起身，HP 為 TargetHP
+	EventBattleEnded     EventKind = "battle_ended"     // 戰鬥結束，勝方是 Team
 )
 
 // RejectReason 是指令被拒絕的原因。
@@ -78,11 +80,12 @@ type Event struct {
 	Critical bool
 	Weakness bool
 	Blocked  bool // 命中被格擋減傷
-	TargetHP int  // 命中後目標剩餘的 HP
+	TargetHP int  // 命中後目標剩餘的 HP；起身事件為起身後的 HP
 	// 以下只用於攻擊的 EventActionStarted。
 	ImpactTick Tick   // 第一段判定的 tick
 	Telegraph  string // 預兆文字
 	Mode       Mode   // 只用於 EventModeChanged
+	Team       string // 只用於 EventBattleEnded，同歸於盡時為空
 }
 
 // Step 推進一個 tick 並回傳這個 tick 發生的事件，依序處理：
@@ -96,6 +99,9 @@ type Event struct {
 //     範圍攻擊打中此時所有存活的敵人。
 //  4. 某隊未倒地者只剩自動防禦時，改為自動戰鬥。
 //  5. 依各人此時的階段回復 SP；格擋中改為消耗 SP，歸零即破防。
+//  6. 有人倒地且存活的隊伍不超過一個時戰鬥結束：勝方倒地的角色起身，送出結束事件。
+//
+// 結束事件只送一次，呼叫端收到後應停止呼叫 Step。
 func (b *Battle) Step(commands ...Command) []Event {
 	b.tick++
 	var events []Event
@@ -153,7 +159,7 @@ func (b *Battle) Step(commands ...Command) []Event {
 		}
 		b.regen(f)
 	}
-	return events
+	return append(events, b.finish()...)
 }
 
 func (b *Battle) accept(c Command) []Event {
