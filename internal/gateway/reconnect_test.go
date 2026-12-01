@@ -109,6 +109,9 @@ func TestReconnectExpired(t *testing.T) {
 	leader, member := dial(t, url), dialAs(t, url, token)
 	formParty(t, leader, member)
 	leader.send(`{"type":"party.depart","seq":3,"data":{}}`)
+	// 出發後才斷線；在城鎮斷線會直接離開隊伍。
+	member.partyUntil(func(s party.State) bool { return s.Party != nil && s.Party.InBattle })
+	leader.partyUntil(func(s party.State) bool { return s.Party != nil && s.Party.InBattle })
 	_ = member.conn.CloseNow()
 
 	got := leader.partyUntil(func(s party.State) bool { return s.Party != nil && len(s.Party.Members) == 1 })

@@ -78,13 +78,9 @@ func TestLoginAndBattle(t *testing.T) {
 		}
 		return conn
 	}
-	// battle 開一場戰鬥，確認收到快照。
-	battle := func(conn *websocket.Conn) {
+	// wantSnapshot 確認下一則訊息是戰鬥快照。
+	wantSnapshot := func(conn *websocket.Conn) {
 		t.Helper()
-		request := `{"type":"battle.start","seq":1,"data":{}}`
-		if err := conn.Write(ctx, websocket.MessageText, []byte(request)); err != nil {
-			t.Fatal(err)
-		}
 		_, data, err := conn.Read(ctx)
 		var m struct {
 			Type string `json:"type"`
@@ -92,6 +88,15 @@ func TestLoginAndBattle(t *testing.T) {
 		if err != nil || json.Unmarshal(data, &m) != nil || m.Type != "battle.snapshot" {
 			t.Fatalf("回應 = %s %v", data, err)
 		}
+	}
+	// battle 開一場戰鬥，確認收到快照。
+	battle := func(conn *websocket.Conn) {
+		t.Helper()
+		request := `{"type":"battle.start","seq":1,"data":{}}`
+		if err := conn.Write(ctx, websocket.MessageText, []byte(request)); err != nil {
+			t.Fatal(err)
+		}
+		wantSnapshot(conn)
 	}
 	// wantClose 讀到連線關閉為止；持續讀取也讓客戶端回應關閉交握。
 	wantClose := func(conn *websocket.Conn, status websocket.StatusCode) {
@@ -132,7 +137,7 @@ func TestLoginAndBattle(t *testing.T) {
 	battle(second)
 	third := mustDial()
 	wantClose(second, gateway.StatusReplaced)
-	battle(third)
+	wantSnapshot(third) // 新連線接回進行中的戰鬥
 
 	post("/api/logout", "", http.StatusNoContent)
 	wantClose(third, gateway.StatusLoggedOut)
