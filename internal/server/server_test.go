@@ -23,10 +23,13 @@ func TestHandler(t *testing.T) {
 		{"方法不符", http.MethodPost, "/healthz", http.StatusMethodNotAllowed, ""},
 		{"未知路徑", http.MethodGet, "/nope", http.StatusNotFound, ""},
 		{"WebSocket 路由", http.MethodGet, "/ws", http.StatusTeapot, ""},
+		{"開戰選項路由", http.MethodGet, "/api/battle/options", http.StatusAccepted, ""},
 	}
 
 	h := NewHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusTeapot)
+	}), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
 	}))
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -119,7 +122,7 @@ func TestRunServeError(t *testing.T) {
 		t.Fatalf("close: %v", err)
 	}
 
-	if err := Run(context.Background(), ln, NewHandler(http.NotFoundHandler()), time.Second); err == nil {
+	if err := Run(context.Background(), ln, NewHandler(http.NotFoundHandler(), http.NotFoundHandler()), time.Second); err == nil {
 		t.Fatal("listener 已關閉時應回傳錯誤")
 	}
 }

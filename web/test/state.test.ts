@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { loadStyle, saveStyle } from "../src/preference.ts";
+import type { Fighter, Line, Snapshot } from "../src/protocol.ts";
+import { applyMessage, percent, secondsLeft, statusText, telegraphs } from "../src/state.ts";
+
+const hero: Fighter = {
+  id: "p1", name: "冒險者", team: "players",
+  hp: 200, max_hp: 200, sp: 100, max_sp: 100, phase: "ready", mode: "attack",
+};
+const wolf: Fighter = {
+  id: "m1", name: "灰脊狼", team: "monsters",
+  hp: 180, max_hp: 180, sp: 0, max_sp: 0, phase: "windup",
+  action: { name: "撲咬", telegraph: "灰脊狼後腿蓄力", target_id: "p1", impact_tick: 30 },
+};
+const line = (seq: number, text: string): Line => ({ seq, tick: seq, category: "ally", text });
+const snapshot: Snapshot = {
+  style: "mixed", styles: [], floor: 1, tick: 5, ended: false, victory: false,
+  fighters: [hero, wolf], lines: [line(1, "甲")],
+};
+
+test("快照取代戰鬥，事件接在後面", () => {
+  const first = applyMessage(null, { type: "battle.snapshot", data: snapshot });
+  const next = applyMessage(first, {
+    type: "battle.events",
+    data: { tick: 6, ended: true, victory: true, fighters: [hero], lines: [line(2, "乙")] },
+  });
+  assert.equal(next?.style, "mixed");
+  assert.equal(next?.tick, 6);
+  assert.equal(next?.victory, true);
+  assert.deepEqual(next?.lines.map((l) => l.text), ["甲", "乙"]);
+
+  const restyled = applyMessage(next, {
+    type: "battle.snapshot",
+    data: { ...snapshot, style: "brief", lines: [line(1, "丙")] },
+  });
+  assert.deepEqual(restyled?.lines.map((l) => l.text), ["丙"]);
+});
+
+test("沒有戰鬥時忽略事件，錯誤不改變戰鬥", () => {
+  assert.equal(applyMessage(null, { type: "battle.events", data: snapshot }), null);
+  const battle = applyMessage(null, { type: "battle.snapshot", data: snapshot });
+  assert.equal(applyMessage(battle, { type: "error", data: { code: "x", message: "y" } }), battle);
+});
+
+test("只列出敵方的預兆，依判定時間排序", () => {
+  const area: Fighter = { ...wolf, id: "m2", action: { name: "咆哮", telegraph: "吸氣", impact_tick: 10 } };
+  const silent: Fighter = { ...wolf, id: "m3", action: { name: "普通攻擊", impact_tick: 8 } };
+  const ally: Fighter = { ...hero, action: { name: "斬", telegraph: "舉劍", impact_tick: 1 } };
+  const got = telegraphs({ ...snapshot, fighters: [ally, wolf, area, silent] });
+  assert.deepEqual(got.map((t) => [t.actorId, t.target]), [["m2", "所有人"], ["m1", "冒險者"]]);
+  assert.deepEqual(telegraphs({ ...snapshot, ended: true }), []);
+});
+
+test("倒數依本地時間推算且不為負", () => {
+  const anchor = { tick: 10, at: 1000 };
+  const cases: [impact: number, now: number, want: number][] = [
+    [30, 1000, 2],
+    [30, 1500, 1.5],
+    [30, 3000, 0],
+    [30, 9000, 0],
+    [10, 1000, 0],
+  ];
+  for (const [impact, now, want] of cases) {
+    assert.equal(secondsLeft(impact, anchor, now, 100), want, `impact ${impact} now ${now}`);
+  }
+});
+
+test("狀態文字與血條比例", () => {
+  assert.equal(statusText(hero), "待機");
+  assert.equal(statusText(wolf), "蓄勢・撲咬");
+  assert.equal(percent(50, 200), 25);
+  assert.equal(percent(-1, 200), 0);
+  assert.equal(percent(1, 0), 0);
+});
+
+test("風格偏好存取，儲存空間無法使用時用預設值", () => {
+  const data = new Map<string, string>();
+  const store = () => ({
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+  });
+  assert.equal(loadStyle(store, "mixed"), "mixed");
+  saveStyle(store, "brief");
+  assert.equal(loadStyle(store, "mixed"), "brief");
+
+  const broken = () => {
+    throw new Error("blocked");
+  };
+  assert.equal(loadStyle(broken, "mixed"), "mixed");
+  saveStyle(broken, "brief");
+});

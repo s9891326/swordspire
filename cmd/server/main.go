@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -58,7 +59,7 @@ func run(ctx context.Context) error {
 	// HTTP 關閉流程不處理 WebSocket 連線，由閘道自行中斷。
 	defer ws.Close()
 
-	if err := server.Run(ctx, ln, server.NewHandler(ws), shutdownTimeout); err != nil {
+	if err := server.Run(ctx, ln, server.NewHandler(ws, http.HandlerFunc(ws.ServeCatalog)), shutdownTimeout); err != nil {
 		return err
 	}
 	slog.Info("伺服器已關閉")

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>劍塔紀元</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header>
+      <h1>劍塔紀元</h1>
+      <span id="floor" hidden></span>
+      <label>戰報風格 <select id="style" disabled></select></label>
+    </header>
+    <p id="notice" role="alert" hidden>
+      <span id="notice-text"></span>
+      <button id="retry" type="button" hidden>重新連線</button>
+    </p>
+    <main>
+      <section id="lobby">
+        <form id="start-form">
+          <label>武器 <select id="weapon" disabled></select></label>
+          <button id="start" type="submit" disabled>出戰</button>
+        </form>
+      </section>
+      <section id="battle" hidden>
+        <div class="teams">
+          <div id="allies" class="team" aria-label="我方"></div>
+          <div id="enemies" class="team" aria-label="敵方"></div>
+        </div>
+        <div id="telegraphs" aria-live="assertive"></div>
+        <div id="log" role="log" aria-label="戰報" tabindex="0"></div>
+        <div id="result" hidden>
+          <strong id="result-text"></strong>
+          <button id="again" type="button">再戰一場</button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

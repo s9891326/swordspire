@@ -1,0 +1,38 @@
+package gateway
+
+import (
+	"encoding/json"
+	"log/slog"
+	"maps"
+	"net/http"
+	"slices"
+
+	"github.com/s9891326/swordspire/internal/battle"
+)
+
+// catalog 是開戰前客戶端需要的選項。
+type catalog struct {
+	Weapons []weaponOption       `json:"weapons"`
+	Styles  []battle.StyleOption `json:"styles"`
+	TickMS  int64                `json:"tick_ms"` // 一個 tick 的毫秒數，供畫面倒數
+}
+
+type weaponOption struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// ServeCatalog 回傳可選的武器、戰報風格與 tick 長度。
+func (g *Gateway) ServeCatalog(w http.ResponseWriter, _ *http.Request) {
+	out := catalog{TickMS: g.opts.TickInterval.Milliseconds()}
+	for _, id := range slices.Sorted(maps.Keys(g.content.Weapons)) {
+		out.Weapons = append(out.Weapons, weaponOption{ID: id, Name: g.content.Weapons[id].Name})
+	}
+	for _, id := range g.content.StyleIDs() {
+		out.Styles = append(out.Styles, battle.StyleOption{ID: id, Name: g.content.Styles[id].Name})
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(out); err != nil {
+		slog.Debug("寫出開戰選項失敗", "error", err)
+	}
+}

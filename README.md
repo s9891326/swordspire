@@ -13,11 +13,11 @@
 
 ## 狀態
 
-開發中（M0 基礎建設）。目前只有伺服器骨架，還不能遊玩。
+開發中（M1 單人戰鬥）。目前可在網頁上選武器，觀看角色自動對戰一隻怪。
 
 ## 啟動與測試
 
-需要 Go 1.27 以上。
+需要 Go 1.27 與 Node.js 24 以上。先啟動伺服器：
 
 ```powershell
 go run ./cmd/server
@@ -27,8 +27,27 @@ go run ./cmd/server
 
 啟動後開啟 <http://127.0.0.1:8080/healthz>，應回傳 `{"status":"ok"}`。按 Ctrl+C 結束。設定用的環境變數見 [.env.example](.env.example)。
 
+網頁前端在另一個終端機啟動，開啟終端機顯示的網址（預設 <http://localhost:5173>）即可遊玩。伺服器要監聽預設的 `127.0.0.1:8080`。
+
+```powershell
+npm --prefix web install
+```
+
+```powershell
+npm --prefix web run dev
+```
+n測試與前端建置：
+
 ```powershell
 go test ./...
+```
+
+```powershell
+npm --prefix web test
+```
+
+```powershell
+npm --prefix web run build
 ```
 
 ## 文件
