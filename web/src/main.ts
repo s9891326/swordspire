@@ -1,4 +1,5 @@
 import "./style.css";
+import { currentUser, disconnect, logout, submitCredentials } from "./auth.ts";
 import { byId } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
 import { appendLines, clearLines, replaceLines } from "./log.ts";
@@ -47,7 +48,8 @@ function updateControls(): void {
   styleSelect.disabled = !catalog || starting;
 }
 
-function show(screen: "lobby" | "battle"): void {
+function show(screen: "auth" | "lobby" | "battle"): void {
+  byId("auth").hidden = screen !== "auth";
   byId("lobby").hidden = screen !== "lobby";
   byId("battle").hidden = screen !== "battle";
   byId("floor").hidden = screen !== "battle";
@@ -105,6 +107,25 @@ function receive(message: ServerMessage): void {
   updateControls();
 }
 
+function showUser(name: string): void {
+  byId("username").textContent = name;
+  byId("user").hidden = name === "";
+}
+
+/** 放棄目前的連線與戰鬥，回到登入畫面。 */
+function showLogin(): void {
+  const old = socket;
+  socket = null;
+  old?.close();
+  battle = null;
+  starting = false;
+  renderTelegraphs([]);
+  showUser("");
+  notify("");
+  show("auth");
+  updateControls();
+}
+
 function connect(): void {
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
   const ws = new WebSocket(`${scheme}//${location.host}/ws`);
@@ -115,16 +136,23 @@ function connect(): void {
     updateControls();
   });
   ws.addEventListener("message", (event) => {
-    receive(JSON.parse(String(event.data)) as ServerMessage);
+    if (socket === ws) receive(JSON.parse(String(event.data)) as ServerMessage);
   });
-  ws.addEventListener("close", () => {
+  ws.addEventListener("close", (event) => {
+    // 主動放棄的連線不用處理。
+    if (socket !== ws) return;
     // 伺服器在連線中斷時回收房間，這場戰鬥無法接續。
     const lost = battle !== null && !battle.ended;
+    const result = disconnect(event.code, lost);
+    if (result.login) {
+      showLogin();
+      return;
+    }
     battle = null;
     starting = false;
     renderTelegraphs([]);
     if (lost) showResult("戰鬥中斷");
-    notify(lost ? "連線中斷，這場戰鬥已結束。" : "與伺服器的連線中斷。", true);
+    notify(result.notice, true);
     updateControls();
   });
 }
@@ -146,13 +174,51 @@ async function boot(): Promise<void> {
   notify("");
   try {
     catalog ??= await loadCatalog();
-    connect();
+    // 瀏覽器讀不到 WebSocket 被拒絕的原因，連線前先確認登入狀態。
+    const name = await currentUser();
+    if (name === null) {
+      showLogin();
+    } else {
+      showUser(name);
+      // 重新連線時保留中斷的戰鬥畫面。
+      if (byId("battle").hidden) show("lobby");
+      connect();
+    }
   } catch {
     notify("無法連到伺服器。", true);
   }
   retryButton.disabled = false;
   updateControls();
 }
+
+async function authenticate(action: "register" | "login"): Promise<void> {
+  const form = byId<HTMLFormElement>("auth-form");
+  const buttons = [...form.querySelectorAll("button")];
+  const password = byId<HTMLInputElement>("auth-password");
+  const credentials = { username: byId<HTMLInputElement>("auth-username").value, password: password.value };
+  for (const b of buttons) b.disabled = true;
+  notify("");
+  try {
+    if (action === "register") await submitCredentials("register", credentials);
+    await submitCredentials("login", credentials);
+    password.value = "";
+    await boot();
+  } catch (error) {
+    // fetch 本身失敗時丟出 TypeError，訊息不適合給玩家看。
+    notify(error instanceof Error && !(error instanceof TypeError) ? error.message : "無法連到伺服器");
+  }
+  for (const b of buttons) b.disabled = false;
+}
+
+byId<HTMLFormElement>("auth-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const action = (event.submitter as HTMLButtonElement | null)?.value === "register" ? "register" : "login";
+  void authenticate(action);
+});
+
+byId("logout").addEventListener("click", () => {
+  logout().then(showLogin, () => notify("登出失敗，請再試一次。"));
+});
 
 byId<HTMLFormElement>("start-form").addEventListener("submit", (event) => {
   event.preventDefault();

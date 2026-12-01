@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { CLOSE_LOGGED_OUT, CLOSE_REPLACED, disconnect } from "../src/auth.ts";
+
+test("登出的中斷回到登入畫面", () => {
+  assert.deepEqual(disconnect(CLOSE_LOGGED_OUT, true), { login: true });
+});
+
+test("被新連線取代時說明原因", () => {
+  assert.deepEqual(disconnect(CLOSE_REPLACED, false), { login: false, notice: "這個帳號已在其他地方連線。" });
+});
+
+test("其他中斷在戰鬥中會提示戰鬥結束", () => {
+  assert.deepEqual(disconnect(1006, true), { login: false, notice: "與伺服器的連線中斷，這場戰鬥已結束。" });
+});

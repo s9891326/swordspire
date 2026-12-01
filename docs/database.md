@@ -1,0 +1,53 @@
+# 資料庫
+
+PostgreSQL。本機開發用根目錄的 [compose.yaml](../compose.yaml) 啟動：
+
+```powershell
+docker compose up -d --wait
+```
+
+伺服器用 `SWORDSPIRE_DATABASE_URL` 連線（必填），範例見 [.env.example](../.env.example)。
+
+## Migration（NFR-09）
+
+- 檔案放 [migrations/](../migrations/)，檔名 `四位數版本_說明.sql`，版本從 `0001` 起連續遞增，編譯時內嵌進伺服器。
+- 伺服器啟動時、接受連線前套用尚未套用的版本；全部在同一個 transaction，任何一個失敗就全部不套用並結束啟動。因此檔案內不可使用不能放在 transaction 裡的語法（例如 `CREATE INDEX CONCURRENTLY`）。
+- 套用紀錄在 `schema_migrations`（版本、檔名、內容雜湊、時間）。已套用的檔案被改過，或資料庫版本比程式新，啟動失敗。
+- 只往前升級，沒有降版腳本；要退回舊版時用升級前的備份還原。
+- 同時啟動多個伺服器時以 advisory lock 排隊，不會重複套用。
+
+## 備份與還原
+
+升級版本前先備份。備份檔含帳號資料與密碼雜湊，不要放進版本控制。
+
+備份（custom 格式，在容器內產生後複製出來，避免 PowerShell 重導向破壞二進位內容）：
+
+```powershell
+docker compose exec db pg_dump -U swordspire -d swordspire -Fc -f /tmp/swordspire.dump
+```
+
+```powershell
+docker compose cp db:/tmp/swordspire.dump ./swordspire.dump
+```
+
+還原（先停止伺服器；會覆蓋目前的資料）：
+
+```powershell
+docker compose cp ./swordspire.dump db:/tmp/swordspire.dump
+```
+
+```powershell
+docker compose exec db pg_restore -U swordspire -d swordspire --clean --if-exists --single-transaction /tmp/swordspire.dump
+```
+
+## 測試
+
+資料庫測試需要 `SWORDSPIRE_TEST_DATABASE_URL`，每個測試建立自己的 schema，結束後刪除。沒設定時略過（CI 上視為失敗）。
+
+```powershell
+$env:SWORDSPIRE_TEST_DATABASE_URL = "postgres://swordspire:swordspire@127.0.0.1:5432/swordspire?sslmode=disable"
+```
+
+```powershell
+go test ./...
+```

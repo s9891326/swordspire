@@ -15,7 +15,7 @@ func TestServeCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := New(c, Options{})
+	g := New(c, newFakeAuth(), Options{})
 	t.Cleanup(g.Close)
 
 	rec := httptest.NewRecorder()

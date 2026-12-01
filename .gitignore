@@ -16,3 +16,6 @@ web/dist/
 # 編輯器
 .idea/
 .vscode/
+
+# 資料庫備份
+*.dump
