@@ -88,9 +88,19 @@ type CombatRules struct {
 	ReviveRatio float64
 	Damage      DamageRules
 	Attributes  AttributeRules
-	// OpponentID 是爬塔循環實作前，單人戰鬥遭遇的怪物。
-	OpponentID string
+	// OpponentID 是爬塔循環實作前，戰鬥遭遇的怪物。
+	OpponentID   string
+	PartyScaling PartyScaling
 }
+
+// PartyScaling 是敵人依隊伍人數的縮放，以超過 1 人的每位成員計。
+type PartyScaling struct {
+	HPPerMember    float64 // HP 增加的比例
+	HastePerMember float64 // 招式硬直與冷卻縮短的比例
+}
+
+// maxHastePerMember 是 HastePerMember 的上限（不含），避免滿隊時硬直與冷卻歸零。
+const maxHastePerMember = 0.2
 
 // DamageRules 是傷害公式的共用數值。
 type DamageRules struct {
@@ -265,6 +275,7 @@ func parseCombatRules(o *object, c *Content) CombatRules {
 	r.Auto = parseAutoRules(o, "auto")
 	r.Damage = parseDamageRules(o, "damage")
 	r.Attributes = parseAttributeRules(o, "attributes")
+	r.PartyScaling = parsePartyScaling(o, "party_scaling")
 	r.OpponentID = o.str("opponent")
 	if _, ok := c.Monsters[r.OpponentID]; r.OpponentID != "" && !ok {
 		o.failField("opponent", "找不到怪物 %q", r.OpponentID)
@@ -278,6 +289,19 @@ func parseCombatRules(o *object, c *Content) CombatRules {
 		o.failField("sp_regen_busy", "必須小於 sp_regen_idle")
 	}
 	return r
+}
+
+func parsePartyScaling(parent *object, key string) PartyScaling {
+	o := parent.object(key)
+	if o == nil {
+		return PartyScaling{}
+	}
+	defer o.done()
+	s := PartyScaling{HPPerMember: o.number("hp_per_member"), HastePerMember: o.number("haste_per_member")}
+	if s.HastePerMember >= maxHastePerMember {
+		o.failField("haste_per_member", "必須小於 %v", maxHastePerMember)
+	}
+	return s
 }
 
 func parseDamageRules(parent *object, key string) DamageRules {

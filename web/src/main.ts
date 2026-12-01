@@ -53,7 +53,8 @@ function fill(select: HTMLSelectElement, choices: Choice[]): void {
 }
 
 function updateControls(): void {
-  startButton.disabled = !connected() || starting || saving;
+  // 組隊中由隊長出發。
+  startButton.disabled = !connected() || starting || saving || party !== null;
   weaponSelect.disabled = !catalog;
   createButton.disabled = !catalog || saving;
   for (const b of attributeButtons) b.disabled = saving || starting || !character?.unspent_points;
@@ -110,7 +111,7 @@ async function save(request: () => Promise<Character>): Promise<void> {
 
 function renderBattle(current: Battle): void {
   byId("floor").textContent = `第 ${current.floor} 層`;
-  renderFighters(current.fighters);
+  renderFighters(current.fighters, current.you);
   renderTelegraphs(telegraphs(current));
   tickCountdowns();
   showResult(current.ended ? (current.victory ? "勝利！" : "全滅……") : "", current.settlement);
@@ -156,7 +157,13 @@ function receive(message: ServerMessage): void {
     return;
   }
   starting = false;
-  if (started) {
+  // 隊伍出發時成員沒有送出請求；房間從 tick 0 開始送快照。
+  const entering = started || message.data.tick === 0;
+  // 準備之後才改的風格，出發後補送給伺服器。
+  if (entering && message.data.style !== styleSelect.value) {
+    send("report.style", { style: styleSelect.value });
+  }
+  if (entering) {
     clearFighters();
     clearLines();
     show("battle");
@@ -320,7 +327,7 @@ byId("again").addEventListener("click", () => {
   void refreshCharacter();
 });
 retryButton.addEventListener("click", () => void boot());
-bindParty(send, () => party);
+bindParty(send, () => party, () => styleSelect.value);
 
 // 倒數的更新頻率與伺服器 tick 相同。
 setInterval(tickCountdowns, 100);

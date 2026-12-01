@@ -19,7 +19,7 @@ function row(text: string, ...actions: HTMLButtonElement[]): HTMLElement {
 }
 
 /** 綁定組隊畫面的固定操作，只需呼叫一次。 */
-export function bindParty(send: Send, current: () => Party | null): void {
+export function bindParty(send: Send, current: () => Party | null, style: () => string): void {
   byId<HTMLFormElement>("party-create").addEventListener("submit", (event) => {
     event.preventDefault();
     send("party.create", { public: byId<HTMLInputElement>("party-public").checked });
@@ -35,7 +35,10 @@ export function bindParty(send: Send, current: () => Party | null): void {
   });
   byId("party-ready").addEventListener("click", () => {
     const party = current();
-    if (party) send("party.ready", { ready: !self(party)?.ready });
+    if (party) send("party.ready", { ready: !self(party)?.ready, style: style() });
+  });
+  byId<HTMLSelectElement>("party-mode").addEventListener("change", (event) => {
+    send("party.mode", { mode: (event.target as HTMLSelectElement).value });
   });
   byId("party-depart").addEventListener("click", () => send("party.depart", {}));
   byId("party-leave").addEventListener("click", () => send("party.leave", {}));
@@ -51,26 +54,27 @@ export function renderParty(party: Party | null, connected: boolean, send: Send)
     const leader = isLeader(party);
     byId("party-title").textContent = titleText(party);
     byId("party-members").replaceChildren(
-      ...party.members.map((m) =>
-        leader && m.id !== party.you
-          ? row(
-              memberText(m),
-              button("轉移隊長", () => send("party.transfer", { member_id: m.id })),
-              button("移出", () => send("party.kick", { member_id: m.id })),
-            )
-          : row(memberText(m)),
-      ),
+      ...party.members.map((m) => {
+        if (!leader || m.id === party.you) return row(memberText(m));
+        const actions = [button("轉移隊長", () => send("party.transfer", { member_id: m.id }))];
+        if (!party.in_battle) actions.push(button("移出", () => send("party.kick", { member_id: m.id })));
+        return row(memberText(m), ...actions);
+      }),
     );
     const floor = byId<HTMLSelectElement>("party-floor");
     floor.replaceChildren(...party.floors.map((f) => new Option(`第 ${f} 層`, String(f))));
     floor.value = String(party.floor);
+    byId<HTMLSelectElement>("party-mode").value = self(party)?.mode ?? "attack";
     byId("party-ready").textContent = self(party)?.ready ? "取消準備" : "準備";
     byId("party-depart").hidden = !leader;
   }
   const controls = byId("party").querySelectorAll<HTMLButtonElement>("button, select, input");
   for (const control of controls) control.disabled = !connected;
   if (party) {
-    byId<HTMLSelectElement>("party-floor").disabled = !connected || !isLeader(party);
+    const inTown = connected && !party.in_battle;
+    byId<HTMLSelectElement>("party-floor").disabled = !inTown || !isLeader(party);
+    byId<HTMLSelectElement>("party-mode").disabled = !inTown;
+    byId<HTMLButtonElement>("party-ready").disabled = !inTown;
     byId<HTMLButtonElement>("party-depart").disabled = !connected || !canDepart(party);
   }
 }

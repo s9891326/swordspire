@@ -74,6 +74,12 @@
               <p id="party-title"></p>
               <ul id="party-members" aria-label="隊伍成員"></ul>
               <label>起始層 <select id="party-floor"></select></label>
+              <label>戰鬥模式
+                <select id="party-mode">
+                  <option value="attack">自動戰鬥</option>
+                  <option value="defend">自動防禦</option>
+                </select>
+              </label>
               <div class="actions">
                 <button id="party-ready" type="button">準備</button>
                 <button id="party-depart" type="button">出發</button>
@@ -93,7 +99,7 @@
         <div id="result" hidden>
           <strong id="result-text"></strong>
           <ul id="settlement" aria-label="結算"></ul>
-          <button id="again" type="button">再戰一場</button>
+          <button id="again" type="button">回到大廳</button>
         </div>
       </section>
     </main>

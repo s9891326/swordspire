@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/s9891326/swordspire/internal/combat"
 )
 
 const (
@@ -47,6 +49,12 @@ var (
 	ErrFloorLocked = errors.New("這個起始層尚未解鎖")
 	// ErrNoMember 表示隊伍中沒有可操作的該成員。
 	ErrNoMember = errors.New("隊伍中沒有這位成員")
+	// ErrInBattle 表示隊伍正在戰鬥中。
+	ErrInBattle = errors.New("隊伍正在戰鬥中")
+	// ErrNoAttacker 表示出發時沒有任何成員使用自動戰鬥。
+	ErrNoAttacker = errors.New("至少要有一人使用自動戰鬥")
+	// ErrBadMode 表示沒有這種戰鬥模式。
+	ErrBadMode = errors.New("未知的戰鬥模式")
 	// ErrStale 表示這個 Client 已中斷或被同帳號的新連線取代。
 	ErrStale = errors.New("連線已失效")
 )
@@ -67,6 +75,7 @@ const (
 	ReasonLeft     Reason = "left"     // 自己離開
 	ReasonKicked   Reason = "kicked"   // 被隊長移出
 	ReasonDeparted Reason = "departed" // 隊長出發
+	ReasonReturned Reason = "returned" // 戰鬥結束，回到城鎮
 )
 
 // State 是送給一位成員的隊伍狀態。
@@ -82,18 +91,21 @@ type Party struct {
 	Floor  int    `json:"floor"`  // 起始層
 	Floors []int  `json:"floors"` // 全員都解鎖、可選的起始層
 	You    string `json:"you"`    // 收到訊息的成員 ID
+	// InBattle 表示隊伍正在戰鬥中，期間只能轉移隊長與離開。
+	InBattle bool `json:"in_battle"`
 	// Members 依加入順序排列。
 	Members []Member `json:"members"`
 }
 
 // Member 是隊伍成員。ID 只在隊伍內有意義。
 type Member struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Level  int    `json:"level"`
-	Weapon string `json:"weapon"`
-	Ready  bool   `json:"ready"`
-	Leader bool   `json:"leader"`
+	ID     string      `json:"id"`
+	Name   string      `json:"name"`
+	Level  int         `json:"level"`
+	Weapon string      `json:"weapon"`
+	Mode   combat.Mode `json:"mode"` // 出發時使用的戰鬥模式
+	Ready  bool        `json:"ready"`
+	Leader bool        `json:"leader"`
 }
 
 // Summary 是公開列表中的一個隊伍。
@@ -136,12 +148,14 @@ type team struct {
 	members []*member // 依加入順序
 	kicked  map[int64]bool
 	nextID  int
+	battle  bool // 出發後到戰鬥結束前
 }
 
 type member struct {
 	id      string
 	client  *Client
 	profile Profile
+	mode    combat.Mode
 	ready   bool
 }
 
@@ -220,6 +234,8 @@ func (s *Service) Join(c *Client, p Profile, code string) error {
 		return ErrNotFound
 	case t.kicked[c.account]:
 		return ErrKicked
+	case t.battle:
+		return ErrInBattle
 	case len(t.members) >= MaxMembers:
 		return ErrFull
 	case !unlocked(p, t.floor):
@@ -240,6 +256,14 @@ func (s *Service) Leave(c *Client) error {
 	return nil
 }
 
+// Joined 回報 c 是否在隊伍中。
+func (s *Service) Joined(c *Client) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, _, err := s.find(c)
+	return err == nil
+}
+
 // SetReady 設定自己是否準備好。
 func (s *Service) SetReady(c *Client, ready bool) error {
 	s.mu.Lock()
@@ -248,7 +272,29 @@ func (s *Service) SetReady(c *Client, ready bool) error {
 	if err != nil {
 		return err
 	}
+	if t.battle {
+		return ErrInBattle
+	}
 	m.ready = ready
+	s.broadcast(t, "")
+	return nil
+}
+
+// SetMode 設定自己下次出發使用的戰鬥模式，只能在城鎮更改。
+func (s *Service) SetMode(c *Client, mode combat.Mode) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if mode != combat.ModeAttack && mode != combat.ModeDefend {
+		return ErrBadMode
+	}
+	t, m, err := s.find(c)
+	if err != nil {
+		return err
+	}
+	if t.battle {
+		return ErrInBattle
+	}
+	m.mode = mode
 	s.broadcast(t, "")
 	return nil
 }
@@ -260,6 +306,9 @@ func (s *Service) Kick(c *Client, memberID string) error {
 	t, target, err := s.leaderTarget(c, memberID)
 	if err != nil {
 		return err
+	}
+	if t.battle {
+		return ErrInBattle
 	}
 	t.kicked[target.client.account] = true
 	s.remove(target.client.account, ReasonKicked)
@@ -290,6 +339,9 @@ func (s *Service) SetFloor(c *Client, floor int) error {
 	if t.leader != m {
 		return ErrNotLeader
 	}
+	if t.battle {
+		return ErrInBattle
+	}
 	if !slices.Contains(t.floors(), floor) {
 		return ErrFloorLocked
 	}
@@ -301,33 +353,78 @@ func (s *Service) SetFloor(c *Client, floor int) error {
 	return nil
 }
 
-// Depart 由隊長在全員準備後出發。出發後準備狀態清除。
-func (s *Service) Depart(c *Client) error {
+// Departure 是一次出發：參戰的成員，以及戰鬥結束時讓隊伍回到城鎮的操作。
+type Departure struct {
+	Members []Departing // 依加入順序
+
+	service *Service
+	team    *team
+	once    sync.Once
+}
+
+// Departing 是一位出發的成員。
+type Departing struct {
+	Client    *Client
+	AccountID int64
+	Mode      combat.Mode
+}
+
+// Finish 在戰鬥結束時讓隊伍回到城鎮。
+func (d *Departure) Finish() { d.end(ReasonReturned) }
+
+// Abort 在戰鬥無法開始時讓隊伍回到城鎮。
+func (d *Departure) Abort() { d.end("") }
+
+// end 只有第一次呼叫有作用。
+func (d *Departure) end(reason Reason) {
+	d.once.Do(func() {
+		s := d.service
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		d.team.battle = false
+		// 成員全部離開後隊伍已解散。
+		if s.teams[d.team.code] == d.team {
+			s.broadcast(d.team, reason)
+		}
+	})
+}
+
+// Depart 由隊長在全員準備後出發，且至少一人使用自動戰鬥。出發後準備狀態清除，
+// 呼叫端需在戰鬥結束時呼叫 Departure 的 Finish 或 Abort。
+func (s *Service) Depart(c *Client) (*Departure, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	t, m, err := s.find(c)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if t.leader != m {
-		return ErrNotLeader
+	switch {
+	case t.leader != m:
+		return nil, ErrNotLeader
+	case t.battle:
+		return nil, ErrInBattle
+	case slices.ContainsFunc(t.members, func(m *member) bool { return !m.ready }):
+		return nil, ErrNotReady
+	case !slices.ContainsFunc(t.members, func(m *member) bool { return m.mode == combat.ModeAttack }):
+		return nil, ErrNoAttacker
 	}
-	if slices.ContainsFunc(t.members, func(m *member) bool { return !m.ready }) {
-		return ErrNotReady
+	d := &Departure{service: s, team: t}
+	for _, m := range t.members {
+		d.Members = append(d.Members, Departing{Client: m.client, AccountID: m.client.account, Mode: m.mode})
 	}
-	// 多人戰鬥（PTY-04）完成前，出發只通知全員。
+	t.battle = true
 	t.unready()
 	s.broadcast(t, ReasonDeparted)
-	return nil
+	return d, nil
 }
 
-// List 回傳未滿的公開隊伍，依建立順序排列；floor 為 0 時不篩選起始層。
+// List 回傳未滿且不在戰鬥中的公開隊伍，依建立順序排列；floor 為 0 時不篩選起始層。
 func (s *Service) List(floor int) []Summary {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var found []*team
 	for _, t := range s.teams {
-		if t.public && len(t.members) < MaxMembers && (floor == 0 || t.floor == floor) {
+		if t.public && !t.battle && len(t.members) < MaxMembers && (floor == 0 || t.floor == floor) {
 			found = append(found, t)
 		}
 	}
@@ -386,7 +483,7 @@ func (s *Service) leaderTarget(c *Client, memberID string) (*team, *member, erro
 func (s *Service) add(t *team, c *Client, p Profile) {
 	t.nextID++
 	p.Floors = slices.Clone(p.Floors)
-	m := &member{id: fmt.Sprintf("p%d", t.nextID), client: c, profile: p}
+	m := &member{id: fmt.Sprintf("p%d", t.nextID), client: c, profile: p, mode: combat.ModeAttack}
 	t.members = append(t.members, m)
 	if t.leader == nil {
 		t.leader = m
@@ -425,7 +522,7 @@ func (s *Service) broadcast(t *team, reason Reason) {
 	for i, m := range t.members {
 		members[i] = Member{
 			ID: m.id, Name: m.profile.Name, Level: m.profile.Level, Weapon: m.profile.Weapon,
-			Ready: m.ready, Leader: m == t.leader,
+			Mode: m.mode, Ready: m.ready, Leader: m == t.leader,
 		}
 	}
 	// 傳送失敗會移除成員，先複製名單避免走訪中被修改。
@@ -438,7 +535,7 @@ func (s *Service) broadcast(t *team, reason Reason) {
 			Reason: reason,
 			Party: &Party{
 				Code: t.code, Public: t.public, Floor: t.floor, Floors: floors,
-				You: m.id, Members: members,
+				You: m.id, InBattle: t.battle, Members: members,
 			},
 		})
 	}

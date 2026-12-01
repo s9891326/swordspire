@@ -103,13 +103,15 @@ type Gateway struct {
 	mu     sync.Mutex // 保護 closed、online 與 conns.Add 的先後
 	closed bool
 	online map[int64]*connection // 每個帳號唯一有效的連線
-	conns  sync.WaitGroup
+	// conns 計算進行中的連線與戰鬥房間；房間只由進行中的連線建立。
+	conns sync.WaitGroup
 }
 
 // connection 是一個帳號的有效連線。
 type connection struct {
 	sessionID string
 	kick      context.CancelCauseFunc // 以指定原因中斷連線
+	session   *session
 }
 
 // New 建立閘道。
@@ -133,16 +135,27 @@ func (g *Gateway) Disconnect(sessionID string) {
 	}
 }
 
-// register 讓 c 成為帳號的有效連線，並中斷原本的連線。回傳這條連線的組隊身分。
-func (g *Gateway) register(accountID int64, c *connection) *party.Client {
+// register 讓 c 成為帳號的有效連線並取得組隊身分，同時中斷原本的連線。
+func (g *Gateway) register(accountID int64, c *connection) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if old := g.online[accountID]; old != nil {
 		old.kick(errReplaced)
 	}
-	g.online[accountID] = c
 	// 與連線的取代順序一致：最後登記的連線持有組隊身分。
-	return g.parties.Connect(accountID)
+	// 組隊身分在放進 online 前設定，之後不再更改。
+	c.session.party = g.parties.Connect(accountID)
+	g.online[accountID] = c
+}
+
+// session 回傳帳號目前持有組隊身分 client 的連線，已中斷或被取代時回傳 nil。
+func (g *Gateway) session(accountID int64, client *party.Client) *session {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if c := g.online[accountID]; c != nil && c.session.party == client {
+		return c.session
+	}
+	return nil
 }
 
 // unregister 移除 c；已被新連線取代時不動新連線。
@@ -154,7 +167,7 @@ func (g *Gateway) unregister(accountID int64, c *connection) {
 	}
 }
 
-// Close 中斷所有連線並等待它們的戰鬥房間結束，之後拒絕新連線。
+// Close 中斷所有連線並等待戰鬥房間結束，之後拒絕新連線。
 // http.Server.Shutdown 不處理 WebSocket 連線，關閉伺服器時需另外呼叫。
 func (g *Gateway) Close() {
 	g.mu.Lock()
@@ -196,7 +209,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ws.SetReadLimit(g.opts.ReadLimit)
 
 	ctx, cancel := context.WithCancel(r.Context())
-	s := &session{gateway: g, ws: ws, accountID: identity.Account.ID}
+	s := &session{gateway: g, ws: ws, accountID: identity.Account.ID, style: content.StyleMixed}
 	// 關閉閘道、被新連線取代或登出時，送出關閉原因並讓讀取返回。
 	kicked, kick := context.WithCancelCause(g.ctx)
 	closed := make(chan struct{})
@@ -206,8 +219,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = ws.Close(status, reason)
 	})
 
-	conn := &connection{sessionID: identity.SessionID, kick: kick}
-	s.party = g.register(identity.Account.ID, conn)
+	conn := &connection{sessionID: identity.SessionID, kick: kick, session: s}
+	s.ctx = ctx
+	g.register(identity.Account.ID, conn)
 	defer g.unregister(identity.Account.ID, conn)
 	// 登記後再驗證一次：兩次驗證之間登出時，Disconnect 可能還看不到這條連線。
 	if _, err := g.auth.Authenticate(ctx, token); errors.Is(err, account.ErrUnauthorized) {
@@ -228,6 +242,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = ws.CloseNow()
 	// 離開隊伍；ctx 已取消，轉送 goroutine 不會把 channel 關閉當成過慢。
 	g.parties.Disconnect(s.party)
+	s.close()
 	s.wg.Wait()
 }
 
@@ -242,18 +257,27 @@ func closeReason(cause error) (websocket.StatusCode, string) {
 	}
 }
 
-// session 是一條連線。room 與 sub 只由讀取 goroutine 使用。
+// session 是一條連線。
 type session struct {
 	gateway   *Gateway
 	ws        *websocket.Conn
+	ctx       context.Context // 連線中斷時取消；建立後不再更改
 	accountID int64
 	party     *party.Client
 	wg        sync.WaitGroup // 這條連線啟動的 goroutine
 
+	// mu 保護以下欄位：隊長出發時，其他成員的連線由隊長的讀取 goroutine 加入房間。
+	mu       sync.Mutex
+	closed   bool   // 連線正在結束，不再加入房間
+	style    string // 偏好的戰報風格
+	watching *watching
+}
+
+// watching 是一條連線正在觀看的戰鬥房間。
+type watching struct {
 	room *battle.Room
 	sub  *battle.Subscriber
-	stop context.CancelFunc // 結束目前的房間
-	// forwarded 在目前房間的訊息轉送結束時關閉。
+	// forwarded 在房間訊息轉送結束時關閉。
 	forwarded chan struct{}
 	// leaving 在主動離開房間前關閉，用來區分被房間移除。
 	leaving chan struct{}
@@ -309,7 +333,7 @@ func (s *session) handle(ctx context.Context, req request) error {
 		return s.startBattle(ctx, req)
 	case typeReportStyle:
 		return s.setStyle(ctx, req)
-	case typePartyCreate, typePartyJoin, typePartyLeave, typePartyReady, typePartyKick,
+	case typePartyCreate, typePartyJoin, typePartyLeave, typePartyReady, typePartyMode, typePartyKick,
 		typePartyTransfer, typePartyFloor, typePartyDepart, typePartyList:
 		return s.handleParty(ctx, req)
 	default:
@@ -328,12 +352,11 @@ func (s *session) startBattle(ctx context.Context, req request) error {
 	if _, ok := s.gateway.content.Styles[data.Style]; !ok {
 		return s.fail(ctx, req.Seq, codeInvalidData, "未知的戰報風格")
 	}
-	if s.room != nil {
-		select {
-		case <-s.room.Over():
-		default:
-			return s.fail(ctx, req.Seq, codeBattleInProgress, "戰鬥進行中")
-		}
+	if s.fighting() {
+		return s.fail(ctx, req.Seq, codeBattleInProgress, "戰鬥進行中")
+	}
+	if s.gateway.parties.Joined(s.party) {
+		return s.fail(ctx, req.Seq, codeInParty, "組隊中，請由隊長出發")
 	}
 
 	sheet, err := s.gateway.characters.Get(ctx, s.accountID)
@@ -345,43 +368,137 @@ func (s *session) startBattle(ctx context.Context, req request) error {
 		return s.fail(ctx, req.Seq, codeInternal, "無法開始戰鬥")
 	}
 
-	seed1, seed2 := rand.Uint64(), rand.Uint64()
-	hero := battle.Hero{
-		Name: sheet.Name, WeaponID: sheet.WeaponID, SkillIDs: sheet.SkillIDs,
-		HP: sheet.Stats.HP, SP: sheet.Stats.SP, Attack: sheet.Stats.Attack, Defense: sheet.Stats.Defense,
-		Strength: sheet.Stats.Strength, Agility: sheet.Stats.Agility,
-	}
-	rng := rand.New(rand.NewPCG(seed1, seed2))
-	room, err := battle.New(s.gateway.content, hero, rng, s.gateway.settle(s.accountID, sheet.WeaponID))
+	hero := s.gateway.hero(s.accountID, sheet)
+	room, seeds, err := s.gateway.newRoom([]battle.Hero{hero})
 	if err != nil {
 		slog.Error("建立戰鬥失敗", "error", err)
 		return s.fail(ctx, req.Seq, codeInternal, "無法開始戰鬥")
 	}
-	s.leaveRoom(ctx)
-
-	roomCtx, stop := context.WithCancel(ctx)
-	interval := s.gateway.opts.TickInterval
-	s.wg.Go(func() {
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-		room.Run(roomCtx, ticker.C)
-	})
-	sub, err := room.Join(ctx, data.Style)
-	if err != nil {
-		stop()
-		return fmt.Errorf("加入戰鬥房間: %w", err)
-	}
+	s.watch(room, battle.PlayerID(0), data.Style)
 	// 記下種子以便重現戰鬥。
-	slog.Info("開始戰鬥", "account", s.accountID, "hero", hero, "seed1", seed1, "seed2", seed2)
-
-	s.room, s.sub, s.stop = room, sub, stop
-	s.forwarded, s.leaving = make(chan struct{}), make(chan struct{})
-	forwarded, leaving := s.forwarded, s.leaving
-	s.wg.Go(func() {
-		defer close(forwarded)
-		s.forward(ctx, sub, leaving)
-	})
+	slog.Info("開始戰鬥", "account", s.accountID, "heroes", loggable([]battle.Hero{hero}), "seed1", seeds[0], "seed2", seeds[1])
+	s.gateway.run(room, nil)
 	return nil
+}
+
+// hero 是帳號角色進場時的設定。
+func (g *Gateway) hero(accountID int64, sheet account.Sheet) battle.Hero {
+	return battle.Hero{
+		Name: sheet.Name, WeaponID: sheet.WeaponID, SkillIDs: sheet.SkillIDs,
+		HP: sheet.Stats.HP, SP: sheet.Stats.SP, Attack: sheet.Stats.Attack, Defense: sheet.Stats.Defense,
+		Strength: sheet.Stats.Strength, Agility: sheet.Stats.Agility,
+		Settle: g.settle(accountID, sheet.WeaponID),
+	}
+}
+
+// loggable 回傳去掉結算函式的副本，供日誌記錄。
+func loggable(heroes []battle.Hero) []battle.Hero {
+	out := slices.Clone(heroes)
+	for i := range out {
+		out[i].Settle = nil
+	}
+	return out
+}
+
+// newRoom 以新的隨機種子建立戰鬥房間。
+func (g *Gateway) newRoom(heroes []battle.Hero) (*battle.Room, [2]uint64, error) {
+	seeds := [2]uint64{rand.Uint64(), rand.Uint64()}
+	room, err := battle.New(g.content, heroes, rand.New(rand.NewPCG(seeds[0], seeds[1])))
+	return room, seeds, err
+}
+
+// run 啟動房間；成員需先用 watch 訂閱。finished 非 nil 時在分出勝負或房間結束後呼叫一次。
+// 只能由進行中的連線呼叫。
+func (g *Gateway) run(room *battle.Room, finished func()) {
+	g.conns.Go(func() {
+		ticker := time.NewTicker(g.opts.TickInterval)
+		defer ticker.Stop()
+		room.Run(g.ctx, ticker.C)
+	})
+	if finished == nil {
+		return
+	}
+	g.conns.Go(func() {
+		select {
+		case <-room.Over():
+		case <-room.Done():
+		}
+		finished()
+	})
+}
+
+// watch 讓連線改看尚未啟動的 room；style 為空時用偏好的風格。連線正在結束時不加入。
+func (s *session) watch(room *battle.Room, player, style string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return
+	}
+	if style != "" {
+		s.style = style
+	}
+	var previous <-chan struct{}
+	if old := s.watching; old != nil {
+		close(old.leaving)
+		// 房間可能已經關閉，錯誤無需處理。
+		_ = old.room.Leave(s.ctx, old.sub)
+		previous = old.forwarded
+	}
+	w := &watching{
+		room: room, sub: room.Subscribe(player, s.style),
+		forwarded: make(chan struct{}), leaving: make(chan struct{}),
+	}
+	s.watching = w
+	s.wg.Go(func() {
+		defer close(w.forwarded)
+		// 等舊房間的訊息送完，避免新舊戰鬥的訊息交錯。
+		if previous != nil {
+			<-previous
+		}
+		s.forward(s.ctx, w.sub, w.leaving)
+	})
+}
+
+// close 離開房間，之後不再加入新房間。
+func (s *session) close() {
+	s.mu.Lock()
+	s.closed = true
+	w := s.watching
+	s.mu.Unlock()
+	if w != nil {
+		close(w.leaving)
+		// 連線的 context 已取消；房間不是進行中就是已關閉，會立即返回。
+		_ = w.room.Leave(context.Background(), w.sub)
+	}
+}
+
+// current 回傳正在觀看的房間，沒有時回傳 nil。
+func (s *session) current() *watching {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.watching
+}
+
+// fighting 回報觀看中的戰鬥是否尚未分出勝負。
+func (s *session) fighting() bool {
+	w := s.current()
+	if w == nil {
+		return false
+	}
+	select {
+	case <-w.room.Over():
+		return false
+	case <-w.room.Done():
+		return false
+	default:
+		return true
+	}
+}
+
+func (s *session) setPreference(style string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.style = style
 }
 
 // settle 把戰鬥結果存進帳號的角色。
@@ -418,26 +535,15 @@ func (s *session) setStyle(ctx context.Context, req request) error {
 	if _, ok := s.gateway.content.Styles[data.Style]; !ok {
 		return s.fail(ctx, req.Seq, codeInvalidData, "未知的戰報風格")
 	}
-	if s.room == nil {
+	w := s.current()
+	if w == nil {
 		return s.fail(ctx, req.Seq, codeNoBattle, "尚未開始戰鬥")
 	}
-	if err := s.room.SetStyle(ctx, s.sub, data.Style); err != nil {
+	s.setPreference(data.Style)
+	if err := w.room.SetStyle(ctx, w.sub, data.Style); err != nil && !errors.Is(err, battle.ErrClosed) {
 		return fmt.Errorf("切換戰報風格: %w", err)
 	}
 	return nil
-}
-
-// leaveRoom 結束目前的房間，並等它的訊息轉送完畢，避免新舊戰鬥的訊息交錯。
-func (s *session) leaveRoom(ctx context.Context) {
-	if s.room == nil {
-		return
-	}
-	close(s.leaving)
-	// 房間可能已經關閉，錯誤無需處理。
-	_ = s.room.Leave(ctx, s.sub)
-	<-s.forwarded
-	s.stop()
-	s.room, s.sub = nil, nil
 }
 
 // forward 把房間訊息寫給客戶端。寫入失敗或被房間移除時中斷連線。
@@ -452,6 +558,7 @@ func (s *session) forward(ctx context.Context, sub *battle.Subscriber, leaving <
 	select {
 	case <-leaving:
 	case <-ctx.Done():
+	case <-s.gateway.ctx.Done(): // 閘道關閉時房間一併結束
 	default:
 		_ = s.ws.Close(websocket.StatusPolicyViolation, "接收速度過慢")
 	}

@@ -47,7 +47,8 @@ func TestSettle(t *testing.T) {
 			}
 			hero := testHero(arena, "rapier")
 			hero.HP = tt.hp
-			room, err := New(arena, hero, rand.New(rand.NewPCG(1, 1)), settle)
+			hero.Settle = settle
+			room, err := New(arena, []Hero{hero}, rand.New(rand.NewPCG(1, 1)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -94,10 +95,11 @@ func TestNewCharacterCanWin(t *testing.T) {
 			hero := testHero(c, id)
 			hero.SkillIDs = w.SkillIDs[:1]
 			var result Result
-			r, err := New(c, hero, rand.New(rand.NewPCG(seed, 1)), func(_ context.Context, res Result) (Settlement, error) {
+			hero.Settle = func(_ context.Context, res Result) (Settlement, error) {
 				result = res
 				return Settlement{}, nil
-			})
+			}
+			r, err := New(c, []Hero{hero}, rand.New(rand.NewPCG(seed, 1)))
 			if err != nil {
 				t.Fatal(err)
 			}

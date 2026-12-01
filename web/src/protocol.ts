@@ -92,7 +92,11 @@ export interface Snapshot extends Update {
   style: string;
   styles: Option[];
   floor: number;
+  /** 自己角色的 ID。 */
+  you: string;
 }
+
+export type BattleMode = "attack" | "defend";
 
 /** party.state 中的隊伍，欄位定義以 internal/party/party.go 為準。 */
 export interface Party {
@@ -103,12 +107,22 @@ export interface Party {
   floors: number[];
   /** 自己的成員 ID。 */
   you: string;
-  members: { id: string; name: string; level: number; weapon: string; ready: boolean; leader: boolean }[];
+  /** 戰鬥中只能轉移隊長與離開。 */
+  in_battle: boolean;
+  members: {
+    id: string;
+    name: string;
+    level: number;
+    weapon: string;
+    mode: BattleMode;
+    ready: boolean;
+    leader: boolean;
+  }[];
 }
 
 export interface PartyState {
   party: Party | null;
-  reason?: "left" | "kicked" | "departed";
+  reason?: "left" | "kicked" | "departed" | "returned";
 }
 
 export interface PartySummary {

@@ -1,5 +1,6 @@
 // 組隊的顯示規則與文字：不碰 DOM 與網路，供單元測試。權限與準備狀態一律由伺服器判定。
 import type { Party, PartyState, PartySummary } from "./protocol.ts";
+import { modeName } from "./state.ts";
 
 export type Member = Party["members"][number];
 
@@ -11,32 +12,31 @@ export function isLeader(party: Party): boolean {
   return self(party)?.leader === true;
 }
 
-/** 隊長在全員準備後才能出發。 */
+/** 隊長在城鎮、全員準備且至少一人自動戰鬥時才能出發。 */
 export function canDepart(party: Party): boolean {
-  return isLeader(party) && party.members.every((m) => m.ready);
+  return (
+    isLeader(party) &&
+    !party.in_battle &&
+    party.members.every((m) => m.ready) &&
+    party.members.some((m) => m.mode === "attack")
+  );
 }
 
 export function memberText(m: Member): string {
-  const tags = [m.leader ? "隊長" : "", m.ready ? "已準備" : "未準備"].filter(Boolean);
+  const tags = [m.leader ? "隊長" : "", modeName(m.mode), m.ready ? "已準備" : "未準備"].filter(Boolean);
   return `${m.name}・等級 ${m.level}・${m.weapon}（${tags.join("、")}）`;
 }
 
 export function titleText(party: Party): string {
-  return `邀請碼 ${party.code}・${party.public ? "公開隊伍" : "私人隊伍"}`;
+  const title = `邀請碼 ${party.code}・${party.public ? "公開隊伍" : "私人隊伍"}`;
+  return party.in_battle ? `${title}・戰鬥中` : title;
 }
 
 export function summaryText(s: PartySummary): string {
   return `${s.leader} 的隊伍・起始第 ${s.floor} 層・${s.members}/${s.max} 人`;
 }
 
-/** 隊伍狀態改變時要顯示的提示；一般變更不提示。 */
+/** 隊伍狀態改變時要顯示的提示；出發與回城由戰鬥畫面呈現，不另外提示。 */
 export function reasonText(state: PartyState): string {
-  switch (state.reason) {
-    case "kicked":
-      return "你已被移出隊伍。";
-    case "departed":
-      return "隊伍出發！多人戰鬥尚未開放。";
-    default:
-      return "";
-  }
+  return state.reason === "kicked" ? "你已被移出隊伍。" : "";
 }

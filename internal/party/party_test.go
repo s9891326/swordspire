@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/s9891326/swordspire/internal/combat"
 )
 
 // sequence 依序產生可預期的邀請碼。
@@ -66,6 +68,12 @@ func group(t *testing.T, s *Service, n int, public bool) ([]*Client, string) {
 		must(t, s.Join(clients[i], profile(name), code))
 	}
 	return clients, code
+}
+
+// depart 出發並只回傳錯誤。
+func depart(s *Service, c *Client) error {
+	_, err := s.Depart(c)
+	return err
 }
 
 func leaderOf(p *Party) string {
@@ -174,7 +182,7 @@ func TestLeaderOnly(t *testing.T) {
 		"踢人":    func() error { return s.Kick(member, "p3") },
 		"轉移隊長":  func() error { return s.Transfer(member, "p3") },
 		"選起始層":  func() error { return s.SetFloor(member, 1) },
-		"出發":    func() error { return s.Depart(member) },
+		"出發":    func() error { _, err := s.Depart(member); return err },
 		"隊長踢自己": func() error { return s.Kick(clients[0], "p1") },
 		"踢不存在":  func() error { return s.Kick(clients[0], "p9") },
 		"轉給自己":  func() error { return s.Transfer(clients[0], "p1") },
@@ -191,7 +199,7 @@ func TestLeaderOnly(t *testing.T) {
 	outsider := s.Connect(50)
 	for _, err := range []error{
 		s.Leave(outsider), s.SetReady(outsider, true), s.Kick(outsider, "p1"),
-		s.Transfer(outsider, "p1"), s.SetFloor(outsider, 1), s.Depart(outsider),
+		s.Transfer(outsider, "p1"), s.SetFloor(outsider, 1), depart(s, outsider),
 	} {
 		if !errors.Is(err, ErrNotInParty) {
 			t.Errorf("隊伍外操作 = %v", err)
@@ -228,22 +236,114 @@ func TestReadyAndDepart(t *testing.T) {
 	leader := clients[0]
 
 	for i, c := range clients {
-		if err := s.Depart(leader); !errors.Is(err, ErrNotReady) {
+		if err := depart(s, leader); !errors.Is(err, ErrNotReady) {
 			t.Fatalf("%d 人準備時出發 = %v", i, err)
 		}
 		must(t, s.SetReady(c, true))
 	}
 	must(t, s.SetReady(clients[2], false))
-	if err := s.Depart(leader); !errors.Is(err, ErrNotReady) {
+	if err := depart(s, leader); !errors.Is(err, ErrNotReady) {
 		t.Fatalf("取消準備後出發 = %v", err)
 	}
 	must(t, s.SetReady(clients[2], true))
-	must(t, s.Depart(leader))
+	must(t, depart(s, leader))
 	for _, c := range clients {
 		got := latest(t, c)
 		if got.Reason != ReasonDeparted || slices.ContainsFunc(got.Party.Members, func(m Member) bool { return m.Ready }) {
 			t.Errorf("出發通知 = %+v", got)
 		}
+	}
+}
+
+func TestBattleModes(t *testing.T) {
+	s := NewService(nil)
+	clients, _ := group(t, s, 2, false)
+	leader, member := clients[0], clients[1]
+	if got := latest(t, leader).Party.Members; got[0].Mode != combat.ModeAttack || got[1].Mode != combat.ModeAttack {
+		t.Fatalf("預設模式 = %+v", got)
+	}
+	if err := s.SetMode(member, "idle"); !errors.Is(err, ErrBadMode) {
+		t.Errorf("未知模式 = %v", err)
+	}
+	if err := s.SetMode(s.Connect(9), combat.ModeDefend); !errors.Is(err, ErrNotInParty) {
+		t.Errorf("不在隊伍 = %v", err)
+	}
+	for _, c := range clients {
+		must(t, s.SetMode(c, combat.ModeDefend))
+		must(t, s.SetReady(c, true))
+	}
+	if err := depart(s, leader); !errors.Is(err, ErrNoAttacker) {
+		t.Fatalf("全員自動防禦 = %v", err)
+	}
+	must(t, s.SetMode(leader, combat.ModeAttack))
+	d, err := s.Depart(leader)
+	must(t, err)
+	want := []Departing{{leader, 1, combat.ModeAttack}, {member, 2, combat.ModeDefend}}
+	if !slices.Equal(d.Members, want) {
+		t.Errorf("出發成員 = %+v", d.Members)
+	}
+}
+
+func TestInBattle(t *testing.T) {
+	s := NewService(sequence("AAAAAA"))
+	clients, code := group(t, s, 3, true)
+	leader, member := clients[0], clients[1]
+	for _, c := range clients {
+		must(t, s.SetReady(c, true))
+	}
+	d, err := s.Depart(leader)
+	must(t, err)
+	if !latest(t, member).Party.InBattle {
+		t.Error("出發後應在戰鬥中")
+	}
+
+	outsider := s.Connect(9)
+	rejected := map[string]error{
+		"出發":  depart(s, leader),
+		"準備":  s.SetReady(member, true),
+		"改模式": s.SetMode(member, combat.ModeDefend),
+		"踢人":  s.Kick(leader, "p2"),
+		"選層":  s.SetFloor(leader, 1),
+		"加入":  s.Join(outsider, profile("外人"), code),
+	}
+	for name, err := range rejected {
+		if !errors.Is(err, ErrInBattle) {
+			t.Errorf("戰鬥中%s = %v", name, err)
+		}
+	}
+	if got := s.List(0); len(got) != 0 {
+		t.Errorf("戰鬥中不應列出：%v", got)
+	}
+	must(t, s.Transfer(leader, "p2"))
+	must(t, s.Leave(clients[2]))
+	latest(t, leader)
+
+	d.Finish()
+	got := latest(t, leader)
+	if got.Reason != ReasonReturned || got.Party.InBattle || len(got.Party.Members) != 2 {
+		t.Errorf("回城 = %+v", got)
+	}
+	d.Abort() // 只有第一次有作用
+	select {
+	case extra := <-leader.States():
+		t.Errorf("重複結束仍送出 %+v", extra)
+	default:
+	}
+	must(t, s.Join(outsider, profile("外人"), code))
+}
+
+// 戰鬥中全員離開後，結束戰鬥不再通知任何人。
+func TestFinishAfterDisband(t *testing.T) {
+	s := NewService(nil)
+	clients, _ := group(t, s, 1, false)
+	must(t, s.SetReady(clients[0], true))
+	d, err := s.Depart(clients[0])
+	must(t, err)
+	must(t, s.Leave(clients[0]))
+	latest(t, clients[0])
+	d.Finish()
+	if len(clients[0].ch) != 0 {
+		t.Error("已離開的成員不應收到通知")
 	}
 }
 
@@ -365,7 +465,9 @@ func TestConcurrentOperations(t *testing.T) {
 				_ = s.SetReady(c, n%2 == 0)
 				_ = s.Transfer(c, fmt.Sprintf("p%d", n%MaxMembers+1))
 				_ = s.SetFloor(c, 1)
-				_ = s.Depart(c)
+				if d, err := s.Depart(c); err == nil {
+					d.Finish()
+				}
 				_ = s.List(0)
 				if n%20 == i {
 					_ = s.Leave(c)

@@ -55,7 +55,8 @@ export function clearFighters(): void {
   byId("enemies").replaceChildren();
 }
 
-export function renderFighters(fighters: Fighter[]): void {
+/** you 是自己角色的 ID。 */
+export function renderFighters(fighters: Fighter[], you: string): void {
   for (const f of fighters) {
     let card = cards.get(f.id);
     if (!card) {
@@ -68,6 +69,7 @@ export function renderFighters(fighters: Fighter[]): void {
     card.mode.hidden = !f.mode;
     card.status.textContent = statusText(f);
     card.root.dataset.phase = f.phase;
+    card.root.toggleAttribute("data-self", f.id === you);
     setBar(card.hp, f.hp, f.max_hp);
     setBar(card.sp, f.sp, f.max_sp);
   }

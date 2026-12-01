@@ -49,6 +49,7 @@ const (
   auto: {sp_reserve: 15, agility_chance: 0.005, reaction_cap: 0.75, defend_parry_bonus: 0.15, defend_dodge_bonus: 0.15, defend_block_bonus: 0.2, defender_target_chance: 0.8}
   damage: {critical_chance: 0.1, critical_multiplier: 1.5, weakness_multiplier: 1.25, variance_min: 0.95, variance_max: 1.05}
   attributes: {agility_baseline: 10, speed_per_agility: 0.005, speed_cap: 0.3, critical_per_agility: 0.003, critical_cap: 0.3, strength_baseline: 4, break_per_strength: 0.5, break_cap: 20}
+  party_scaling: {hp_per_member: 0.5, haste_per_member: 0.1}
   opponent: wolf
 - id: character
   base: {hp: 100, sp: 50, attack: 10, defense: 2, strength: 5, agility: 6}
@@ -132,8 +133,9 @@ func TestLoad(t *testing.T) {
 				AgilityBaseline: 10, SpeedPerAgility: 0.005, SpeedCap: 0.3, CriticalPerAgility: 0.003, CriticalCap: 0.3,
 				StrengthBaseline: 4, BreakPerStrength: 0.5, BreakCap: 20,
 			},
-			OpponentID:  "wolf",
-			SPRegenIdle: 8, SPRegenBusy: 3, BreakDuration: 30, AIStaleTicks: 100, ParryThreat: 50,
+			OpponentID:   "wolf",
+			PartyScaling: PartyScaling{HPPerMember: 0.5, HastePerMember: 0.1},
+			SPRegenIdle:  8, SPRegenBusy: 3, BreakDuration: 30, AIStaleTicks: 100, ParryThreat: 50,
 			Dodge: Reaction{Windup: 1, Window: 6, Recovery: 4, SPCost: 15},
 			Parry: Reaction{Windup: 1, Window: 4, Recovery: 6, SPCost: 8},
 			Block: Block{Windup: 1, Recovery: 3, DamageMultiplier: 0.3, SPDrain: 6, SPPerHit: 10, BreakRecovery: 20},
@@ -253,6 +255,9 @@ func TestLoadErrors(t *testing.T) {
 		{"縮短上限為一", rules("speed_cap: 0.3", "speed_cap: 1"), []string{"[0].attributes.speed_cap: 必須小於 1"}},
 		{"破綻加成為負", rules("break_per_strength: 0.5", "break_per_strength: -1"), []string{"[0].attributes.break_per_strength"}},
 		{"遭遇怪物不存在", rules("opponent: wolf", "opponent: bear"), []string{`[0].opponent: 找不到怪物 "bear"`}},
+		{"缺人數縮放", rules("  party_scaling: {", "  scaling: {"), []string{"[0].party_scaling: 缺少必填欄位"}},
+		{"縮放為負", rules("hp_per_member: 0.5", "hp_per_member: -1"), []string{"[0].party_scaling.hp_per_member"}},
+		{"縮短過多", rules("haste_per_member: 0.1", "haste_per_member: 0.2"), []string{"[0].party_scaling.haste_per_member: 必須小於 0.2"}},
 		{"缺角色數值", rules("- id: character", "- id: other"), []string{`rules: 缺少 ID 為 "character"`}},
 		{"角色 HP 為零", rules("hp: 100", "hp: 0"), []string{"[1].base.hp"}},
 		{"升級經驗為零", rules("exp_base: 60", "exp_base: 0"), []string{"[1].level.exp_base"}},

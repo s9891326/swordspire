@@ -19,6 +19,7 @@ type Snapshot struct {
 	Style  string        `json:"style"`
 	Styles []StyleOption `json:"styles"` // 可選的風格
 	Floor  int           `json:"floor"`
+	You    string        `json:"you"` // 觀看者自己的角色 ID
 	Update
 }
 
@@ -29,7 +30,7 @@ type Update struct {
 	Victory  bool      `json:"victory"` // 只在 Ended 時有意義
 	Fighters []Fighter `json:"fighters"`
 	Lines    []Line    `json:"lines"`
-	// Settlement 在分出勝負後附上。
+	// Settlement 是觀看者自己角色的結算，分出勝負後附上。
 	Settlement *Settlement `json:"settlement,omitempty"`
 }
 

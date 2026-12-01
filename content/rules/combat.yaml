@@ -50,7 +50,11 @@
     strength_baseline: 4
     break_per_strength: 0.5 # 每點力量延長招架破綻的 tick
     break_cap: 20
-  # 爬塔循環實作前，單人戰鬥遭遇的怪物。
+  # 敵人依隊伍人數縮放，以超過 1 人的每位成員計。
+  party_scaling:
+    hp_per_member: 1.0 # HP 增加的比例
+    haste_per_member: 0.08 # 招式硬直與冷卻縮短的比例，需小於 0.2
+  # 爬塔循環實作前，戰鬥遭遇的怪物。
   opponent: gray_wolf
 - id: character
   # 1 級角色的能力值。
