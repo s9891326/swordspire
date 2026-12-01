@@ -36,7 +36,8 @@ npm --prefix web install
 ```powershell
 npm --prefix web run dev
 ```
-n測試與前端建置：
+
+測試與前端建置：
 
 ```powershell
 go test ./...
