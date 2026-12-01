@@ -199,12 +199,14 @@ func (b *Battle) parry(actor, target *fighter) []Event {
 	end := b.tick + b.rules.BreakDuration + target.BreakBonus
 	// 多人招架同一次攻擊時只有一次破綻，長度取最長者。
 	if actor.Phase == PhaseBroken {
+		actor.parriers = append(actor.parriers, target)
 		actor.PhaseEnd = max(actor.PhaseEnd, end)
 		return nil
 	}
 	actor.Phase = PhaseBroken
 	actor.PhaseEnd = end
 	actor.TargetID = ""
+	actor.brokenAt, actor.parriers, actor.switched = b.tick, []*fighter{target}, false
 	return []Event{{Tick: b.tick, Kind: EventBroken, ActorID: actor.ID, TargetID: target.ID}}
 }
 

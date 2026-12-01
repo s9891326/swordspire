@@ -13,6 +13,7 @@
     dodged: ["🛡 {actor} 迴避成功｜{target} {skill}"]
     parried: ["🛡 {actor} 招架成功｜{target} {skill}"]
     broken: ["⚠ {actor} 破綻"]
+    switched: ["⚔ {actor} 切換 ← {target}"]
     interrupted: ["⚔ {target} 打斷 → {actor} {skill}"]
     guard_released: ["🛡 {actor} 解除格擋"]
     guard_broken: ["⚠ {actor} 破防"]
@@ -25,3 +26,4 @@
     label_area: ["全體"]
     label_critical: ["（暴擊）"]
     label_weakness: ["（弱點）"]
+    label_switch: ["（切換）"]

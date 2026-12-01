@@ -23,9 +23,9 @@ type Style struct {
 // TemplateKeys 是戰報模板的所有鍵；label_ 開頭的是填進句子的詞彙。
 var TemplateKeys = []string{
 	"attack_start", "telegraph", "block_start",
-	"hit", "hit_blocked", "missed", "missed_area", "dodged", "parried", "broken", "interrupted",
+	"hit", "hit_blocked", "missed", "missed_area", "dodged", "parried", "broken", "switched", "interrupted",
 	"guard_released", "guard_broken", "defeated", "revived", "mode_changed", "victory", "wipe",
-	"label_basic_attack", "label_area", "label_critical", "label_weakness",
+	"label_basic_attack", "label_area", "label_critical", "label_weakness", "label_switch",
 }
 
 // Placeholders 是句型中可用的代換欄位，在句型裡寫成 {actor} 的形式。

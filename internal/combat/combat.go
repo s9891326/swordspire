@@ -38,6 +38,10 @@ type Rules struct {
 	AIStaleTicks Tick
 	// ParryThreat 是招架成功增加的仇恨。
 	ParryThreat int
+	// SwitchMultiplier 是招架者的隊友命中破綻中敵人的傷害倍率，至少 1。
+	SwitchMultiplier float64
+	// SwitchSP 是被接手的招架者回復的 SP。
+	SwitchSP int
 	// ReviveRatio 是過關後倒地的自動戰鬥角色起身時的 HP 比例，0 表示不起身。
 	ReviveRatio float64
 	// Auto 只影響自動戰鬥角色，以及怪物對自動防禦者的選擇。
@@ -53,13 +57,15 @@ func RulesFromContent(r content.CombatRules) Rules {
 		VarianceMin:        r.Damage.VarianceMin,
 		VarianceMax:        r.Damage.VarianceMax,
 
-		SPRegenIdle:   r.SPRegenIdle,
-		SPRegenBusy:   r.SPRegenBusy,
-		BreakDuration: Tick(r.BreakDuration),
-		AIStaleTicks:  Tick(r.AIStaleTicks),
-		ParryThreat:   r.ParryThreat,
-		ReviveRatio:   r.ReviveRatio,
-		Auto:          AutoRulesFromContent(r),
+		SPRegenIdle:      r.SPRegenIdle,
+		SPRegenBusy:      r.SPRegenBusy,
+		BreakDuration:    Tick(r.BreakDuration),
+		AIStaleTicks:     Tick(r.AIStaleTicks),
+		ParryThreat:      r.ParryThreat,
+		SwitchMultiplier: r.Switch.DamageMultiplier,
+		SwitchSP:         r.Switch.SPRestore,
+		ReviveRatio:      r.ReviveRatio,
+		Auto:             AutoRulesFromContent(r),
 	}
 }
 
@@ -138,6 +144,10 @@ type fighter struct {
 	// 尚未滿 1 點的格擋消耗；解除架勢後保留，避免反覆格擋規避消耗。
 	drainProgress int
 	parried       bool // 本 tick 招架成功
+	// 以下描述最近一次破綻，只在 PhaseBroken 時有意義。
+	brokenAt Tick       // 破綻開始的 tick
+	parriers []*fighter // 造成這次破綻的招架者
+	switched bool       // 這次破綻已有隊友接手
 	// 以下只用於怪物 AI。
 	usedAt map[string]Tick // 劍技 ID → 最近一次施放的 tick
 	threat map[string]int  // 敵人 ID → 仇恨
@@ -246,6 +256,8 @@ func (r Rules) validate() error {
 		return errors.New("破綻時間必須至少 1 tick")
 	case r.AIStaleTicks < 0 || r.ParryThreat < 0:
 		return errors.New("招式閒置時間與招架仇恨不可為負")
+	case !within(r.SwitchMultiplier, 1, math.MaxFloat64) || r.SwitchSP < 0:
+		return errors.New("切換倍率必須至少為 1，回復的 SP 不可為負")
 	case !within(r.ReviveRatio, 0, 1):
 		return errors.New("起身 HP 比例必須介於 0 到 1")
 	}

@@ -111,6 +111,8 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 		key, category = "guard_broken", n.setback(e.ActorID)
 	case combat.EventDefeated:
 		key, category = "defeated", n.setback(e.ActorID)
+	case combat.EventSwitched:
+		key = "switched"
 	case combat.EventGuardReleased:
 		key = "guard_released"
 	case combat.EventRevived:
@@ -150,6 +152,9 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 	}
 	if e.Weakness {
 		marks += n.label("label_weakness")
+	}
+	if e.Switch {
+		marks += n.label("label_switch")
 	}
 	return key, category, map[string]string{
 		"actor":     n.name(subject),

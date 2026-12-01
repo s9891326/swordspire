@@ -457,6 +457,7 @@ func autoFight(t *testing.T, c *content.Content, weapon string, seed uint64) []E
 	rules.BreakDuration = Tick(c.Rules.BreakDuration)
 	rules.AIStaleTicks, rules.ParryThreat = Tick(c.Rules.AIStaleTicks), c.Rules.ParryThreat
 	rules.Auto = AutoRulesFromContent(c.Rules)
+	rules.SwitchMultiplier, rules.SwitchSP = c.Rules.Switch.DamageMultiplier, c.Rules.Switch.SPRestore
 
 	base := Fighter{ID: "a", Team: "players", MaxHP: 300, MaxSP: 100, Attack: 20, Strength: 5, Defense: 5}
 	a, err := CharacterFromContent(base, c.Weapons[weapon], c.Skills, c.Rules, ModeAttack, 10)

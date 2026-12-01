@@ -7,6 +7,10 @@
   ai_stale_ticks: 100 # 怪物招式閒置這麼久，選招權重加倍（上限）
   revive_hp_ratio: 0.3 # 過關後倒地角色起身的 HP 比例
   break_duration: 30 # 攻擊被招架後的破綻時間
+  # 切換：招架者的隊友命中破綻中的敵人。
+  switch:
+    damage_multiplier: 1.5
+    sp_restore: 20 # 招架者回復的 SP
   dodge:
     windup: 1
     window: 6
