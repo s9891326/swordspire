@@ -1,6 +1,6 @@
 // Package party 管理組隊：建立與加入隊伍、公開列表、準備與隊長操作。
 //
-// 隊伍只存在記憶體中。所有操作由 Service 依序執行，成員透過 Client 收到一致順序的隊伍狀態。
+// 隊伍只存在記憶體中，戰鬥中斷線的成員保留位置供同帳號的新連線接回。所有操作由 Service 依序執行，成員透過 Client 收到一致順序的隊伍狀態。
 package party
 
 import (
@@ -106,6 +106,8 @@ type Member struct {
 	Mode   combat.Mode `json:"mode"` // 出發時使用的戰鬥模式
 	Ready  bool        `json:"ready"`
 	Leader bool        `json:"leader"`
+	// Offline 表示成員斷線中，位置保留到重連時限為止。
+	Offline bool `json:"offline"`
 }
 
 // Summary 是公開列表中的一個隊伍。
@@ -149,6 +151,7 @@ type team struct {
 	kicked  map[int64]bool
 	nextID  int
 	battle  bool // 出發後到戰鬥結束前
+	version int  // 每次廣播遞增
 }
 
 type member struct {
@@ -157,6 +160,7 @@ type member struct {
 	profile Profile
 	mode    combat.Mode
 	ready   bool
+	offline bool // 斷線中，不可再傳送給 client
 }
 
 // NewService 建立 Service。newCode 產生邀請碼，nil 時使用隨機邀請碼。
@@ -181,26 +185,59 @@ func randomCode() string {
 	return string(b)
 }
 
-// Connect 讓新連線成為帳號的有效身分。同帳號原本的身分失效並離開隊伍。
+// Connect 讓新連線成為帳號的有效身分，原本的身分失效。隊伍戰鬥中或位置保留中時
+// 由新連線接手原本的位置，否則離開原本的隊伍。
 func (s *Service) Connect(accountID int64) *Client {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.remove(accountID, "")
 	c := &Client{account: accountID, ch: make(chan State, clientBuffer)}
+	if t := s.joined[accountID]; t != nil {
+		if m := t.member(accountID); t.battle || m.offline {
+			s.clients[accountID] = c
+			m.client, m.offline = c, false
+			if t.leader.offline {
+				t.leader = m
+			}
+			s.broadcast(t, "")
+			return c
+		}
+		s.remove(accountID, "")
+	}
 	s.clients[accountID] = c
 	return c
 }
 
-// Disconnect 在連線中斷時呼叫：離開隊伍（隊長自動轉移）並關閉 c 的 channel。
+// Disconnect 在連線中斷時呼叫並關閉 c 的 channel。隊伍戰鬥中保留位置，否則離開隊伍；
+// 隊長斷線時身分轉移給在線成員。
 func (s *Service) Disconnect(c *Client) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.clients[c.account] == c {
-		s.remove(c.account, "")
-		delete(s.clients, c.account)
-	}
 	// 被取代或跟不上的 Client 已不在 clients 中，channel 仍需關閉。
 	closeClient(c)
+	if s.clients[c.account] == c {
+		delete(s.clients, c.account)
+		s.drop(c.account)
+	}
+}
+
+// Quit 在登出時呼叫：離開隊伍、不保留位置，並關閉 c 的 channel。
+func (s *Service) Quit(c *Client) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	closeClient(c)
+	if s.clients[c.account] == c {
+		delete(s.clients, c.account)
+		s.remove(c.account, "")
+	}
+}
+
+// Expire 移除斷線帳號保留中的位置；帳號在線或不在隊伍中時無作用。
+func (s *Service) Expire(accountID int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if t := s.joined[accountID]; t != nil && t.member(accountID).offline {
+		s.remove(accountID, "")
+	}
 }
 
 // Create 建立隊伍，建立者是隊長。
@@ -323,6 +360,9 @@ func (s *Service) Transfer(c *Client, memberID string) error {
 	if err != nil {
 		return err
 	}
+	if target.offline {
+		return ErrNoMember
+	}
 	t.leader = target
 	s.broadcast(t, "")
 	return nil
@@ -364,7 +404,6 @@ type Departure struct {
 
 // Departing 是一位出發的成員。
 type Departing struct {
-	Client    *Client
 	AccountID int64
 	Mode      combat.Mode
 }
@@ -410,7 +449,7 @@ func (s *Service) Depart(c *Client) (*Departure, error) {
 	}
 	d := &Departure{service: s, team: t}
 	for _, m := range t.members {
-		d.Members = append(d.Members, Departing{Client: m.client, AccountID: m.client.account, Mode: m.mode})
+		d.Members = append(d.Members, Departing{AccountID: m.client.account, Mode: m.mode})
 	}
 	t.battle = true
 	t.unready()
@@ -492,7 +531,25 @@ func (s *Service) add(t *team, c *Client, p Profile) {
 	s.broadcast(t, "")
 }
 
-// remove 讓帳號離開隊伍；reason 非空時通知本人。隊長離開時交給最早加入的成員。
+// drop 處理帳號失去連線：隊伍戰鬥中保留位置，否則離開隊伍。
+func (s *Service) drop(accountID int64) {
+	t := s.joined[accountID]
+	if t == nil {
+		return
+	}
+	if !t.battle {
+		s.remove(accountID, "")
+		return
+	}
+	m := t.member(accountID)
+	m.offline, m.ready = true, false
+	if t.leader == m {
+		t.leader = t.successor()
+	}
+	s.broadcast(t, "")
+}
+
+// remove 讓帳號離開隊伍；reason 非空時通知在線的本人。隊長離開時由接任者遞補。
 func (s *Service) remove(accountID int64, reason Reason) {
 	t := s.joined[accountID]
 	if t == nil {
@@ -502,7 +559,7 @@ func (s *Service) remove(accountID int64, reason Reason) {
 	i := slices.IndexFunc(t.members, func(m *member) bool { return m.client.account == accountID })
 	gone := t.members[i]
 	t.members = slices.Delete(t.members, i, i+1)
-	if reason != "" {
+	if reason != "" && !gone.offline {
 		s.send(gone.client, State{Reason: reason})
 	}
 	if len(t.members) == 0 {
@@ -510,26 +567,31 @@ func (s *Service) remove(accountID int64, reason Reason) {
 		return
 	}
 	if t.leader == gone {
-		t.leader = t.members[0]
+		t.leader = t.successor()
 	}
 	s.broadcast(t, "")
 }
 
-// broadcast 把隊伍狀態送給所有成員。
+// broadcast 把隊伍狀態送給所有在線成員。
 func (s *Service) broadcast(t *team, reason Reason) {
+	t.version++
+	version := t.version
 	floors := t.floors()
 	members := make([]Member, len(t.members))
 	for i, m := range t.members {
 		members[i] = Member{
 			ID: m.id, Name: m.profile.Name, Level: m.profile.Level, Weapon: m.profile.Weapon,
-			Mode: m.mode, Ready: m.ready, Leader: m == t.leader,
+			Mode: m.mode, Ready: m.ready, Leader: m == t.leader, Offline: m.offline,
 		}
 	}
-	// 傳送失敗會移除成員，先複製名單避免走訪中被修改。
+	// 傳送失敗會改動成員，先複製名單避免走訪中被修改。
 	for _, m := range slices.Clone(t.members) {
-		// 較早的傳送失敗已移除成員時，那次移除已廣播更新的狀態，這份過期的不再送。
-		if len(t.members) != len(members) {
+		// 較早的傳送失敗已廣播更新的狀態時，這份過期的不再送。
+		if t.version != version {
 			return
+		}
+		if m.offline {
+			continue
 		}
 		s.send(m.client, State{
 			Reason: reason,
@@ -541,14 +603,14 @@ func (s *Service) broadcast(t *team, reason Reason) {
 	}
 }
 
-// send 不阻塞：跟不上的客戶端直接移除。
+// send 不阻塞：跟不上的客戶端視為斷線。
 func (s *Service) send(c *Client, state State) {
 	select {
 	case c.ch <- state:
 	default:
 		closeClient(c)
 		delete(s.clients, c.account)
-		s.remove(c.account, "")
+		s.drop(c.account)
 	}
 }
 
@@ -558,6 +620,20 @@ func closeClient(c *Client) {
 		c.closed = true
 		close(c.ch)
 	}
+}
+
+// member 回傳帳號在隊伍中的成員資料；帳號需在隊伍中。
+func (t *team) member(accountID int64) *member {
+	i := slices.IndexFunc(t.members, func(m *member) bool { return m.client.account == accountID })
+	return t.members[i]
+}
+
+// successor 是接任隊長的成員：最早加入的在線成員，全員斷線時是最早加入的成員。
+func (t *team) successor() *member {
+	if i := slices.IndexFunc(t.members, func(m *member) bool { return !m.offline }); i >= 0 {
+		return t.members[i]
+	}
+	return t.members[0]
 }
 
 // floors 是全員都解鎖的起始層，由小到大。

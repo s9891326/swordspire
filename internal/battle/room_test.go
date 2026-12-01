@@ -251,46 +251,34 @@ func TestSlowSubscriberDropped(t *testing.T) {
 	if err := r.SetStyle(context.Background(), slow, content.StyleBrief); err != nil {
 		t.Errorf("被移除後 SetStyle = %v", err)
 	}
-	if err := r.Leave(context.Background(), slow); err != nil {
+	if _, err := r.Leave(context.Background(), slow); err != nil {
 		t.Errorf("被移除後 Leave = %v", err)
 	}
 }
 
 func TestRoomClose(t *testing.T) {
 	c := projectContent(t)
-	tests := map[string]func(*Room, *Subscriber, context.CancelFunc){
-		"最後一人離開": func(r *Room, s *Subscriber, _ context.CancelFunc) {
-			if err := r.Leave(context.Background(), s); err != nil {
-				t.Fatal(err)
-			}
-		},
-		"context 取消": func(_ *Room, _ *Subscriber, cancel context.CancelFunc) { cancel() },
+	r, err := New(c, []Hero{testHero(c, "rapier")}, rand.New(rand.NewPCG(1, 1)))
+	if err != nil {
+		t.Fatal(err)
 	}
-	for name, end := range tests {
-		t.Run(name, func(t *testing.T) {
-			r, err := New(c, []Hero{testHero(c, "rapier")}, rand.New(rand.NewPCG(1, 1)))
-			if err != nil {
-				t.Fatal(err)
-			}
-			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
-			go r.Run(ctx, nil)
-			s := join(t, r, content.StyleMixed)
-			snapshot(t, s)
-			end(r, s, cancel)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go r.Run(ctx, nil)
+	s := join(t, r, content.StyleMixed)
+	snapshot(t, s)
+	cancel()
 
-			select {
-			case <-r.done:
-			case <-time.After(waitLimit):
-				t.Fatal("房間沒有結束")
-			}
-			if _, ok := <-s.Messages(); ok {
-				t.Error("訂閱應已關閉")
-			}
-			if _, err := r.Join(context.Background(), PlayerID(0), content.StyleMixed); !errors.Is(err, ErrClosed) {
-				t.Errorf("關閉後 Join = %v", err)
-			}
-		})
+	select {
+	case <-r.done:
+	case <-time.After(waitLimit):
+		t.Fatal("房間沒有結束")
+	}
+	if _, ok := <-s.Messages(); ok {
+		t.Error("訂閱應已關閉")
+	}
+	if _, err := r.Join(context.Background(), PlayerID(0), content.StyleMixed); !errors.Is(err, ErrClosed) {
+		t.Errorf("關閉後 Join = %v", err)
 	}
 }
 

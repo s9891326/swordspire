@@ -23,7 +23,8 @@ export function canDepart(party: Party): boolean {
 }
 
 export function memberText(m: Member): string {
-  const tags = [m.leader ? "隊長" : "", modeName(m.mode), m.ready ? "已準備" : "未準備"].filter(Boolean);
+  const status = m.offline ? "離線" : m.ready ? "已準備" : "未準備";
+  const tags = [m.leader ? "隊長" : "", modeName(m.mode), status].filter(Boolean);
   return `${m.name}・等級 ${m.level}・${m.weapon}（${tags.join("、")}）`;
 }
 

@@ -148,6 +148,8 @@ function receive(message: ServerMessage): void {
     return;
   }
   const started = starting;
+  // 重新連線接回戰鬥時，伺服器直接送快照。
+  const resumed = battle === null;
   battle = applyMessage(battle, message);
   if (!battle) return;
   anchor = { tick: battle.tick, at: performance.now() };
@@ -158,7 +160,7 @@ function receive(message: ServerMessage): void {
   }
   starting = false;
   // 隊伍出發時成員沒有送出請求；房間從 tick 0 開始送快照。
-  const entering = started || message.data.tick === 0;
+  const entering = started || resumed || message.data.tick === 0;
   // 準備之後才改的風格，出發後補送給伺服器。
   if (entering && message.data.style !== styleSelect.value) {
     send("report.style", { style: styleSelect.value });
@@ -212,7 +214,6 @@ function connect(): void {
   ws.addEventListener("close", (event) => {
     // 主動放棄的連線不用處理。
     if (socket !== ws) return;
-    // 伺服器在連線中斷時回收房間，這場戰鬥無法接續。
     const lost = battle !== null && !battle.ended;
     const result = disconnect(event.code, lost);
     if (result.login) {
@@ -224,7 +225,7 @@ function connect(): void {
     byId("party-list").replaceChildren();
     starting = false;
     renderTelegraphs([]);
-    if (lost) showResult("戰鬥中斷");
+    if (lost) showResult("戰鬥連線中斷");
     notify(result.notice, true);
     updateControls();
   });

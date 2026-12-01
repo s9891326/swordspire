@@ -117,6 +117,7 @@ export interface Party {
     mode: BattleMode;
     ready: boolean;
     leader: boolean;
+  offline: boolean;
   }[];
 }
 

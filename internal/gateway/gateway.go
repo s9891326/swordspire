@@ -103,8 +103,15 @@ type Gateway struct {
 	mu     sync.Mutex // 保護 closed、online 與 conns.Add 的先後
 	closed bool
 	online map[int64]*connection // 每個帳號唯一有效的連線
+	trips  map[int64]trip        // 帳號最近一場仍存在的戰鬥，由 mu 保護
 	// conns 計算進行中的連線與戰鬥房間；房間只由進行中的連線建立。
 	conns sync.WaitGroup
+}
+
+// trip 是帳號參加的戰鬥，新連線據此接回。
+type trip struct {
+	room   *battle.Room
+	player string // 帳號的角色 ID
 }
 
 // connection 是一個帳號的有效連線。
@@ -121,6 +128,7 @@ func New(c *content.Content, auth Authenticator, characters Characters, opts Opt
 		content: c, auth: auth, characters: characters, opts: opts.withDefaults(), ctx: ctx, cancel: cancel,
 		parties: party.NewService(nil),
 		online:  make(map[int64]*connection),
+		trips:   make(map[int64]trip),
 	}
 }
 
@@ -136,7 +144,8 @@ func (g *Gateway) Disconnect(sessionID string) {
 }
 
 // register 讓 c 成為帳號的有效連線並取得組隊身分，同時中斷原本的連線。
-func (g *Gateway) register(accountID int64, c *connection) {
+// 回傳帳號可能可以接回的戰鬥。
+func (g *Gateway) register(accountID int64, c *connection) (trip, bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if old := g.online[accountID]; old != nil {
@@ -146,16 +155,30 @@ func (g *Gateway) register(accountID int64, c *connection) {
 	// 組隊身分在放進 online 前設定，之後不再更改。
 	c.session.party = g.parties.Connect(accountID)
 	g.online[accountID] = c
+	t, ok := g.trips[accountID]
+	return t, ok
 }
 
-// session 回傳帳號目前持有組隊身分 client 的連線，已中斷或被取代時回傳 nil。
-func (g *Gateway) session(accountID int64, client *party.Client) *session {
+// startTrip 記錄 accounts 依序以第 i 位角色進入 room，回傳各帳號目前的連線 (離線為 nil)。
+// 之後建立的連線由 register 取得這場戰鬥。需在房間啟動前呼叫。
+func (g *Gateway) startTrip(room *battle.Room, accounts []int64) []*session {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if c := g.online[accountID]; c != nil && c.session.party == client {
-		return c.session
+	sessions := make([]*session, len(accounts))
+	for i, id := range accounts {
+		g.trips[id] = trip{room: room, player: battle.PlayerID(i)}
+		if c := g.online[id]; c != nil {
+			sessions[i] = c.session
+		}
 	}
-	return nil
+	return sessions
+}
+
+// endTrips 清除已結束的房間。
+func (g *Gateway) endTrips(room *battle.Room) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	maps.DeleteFunc(g.trips, func(_ int64, t trip) bool { return t.room == room })
 }
 
 // unregister 移除 c；已被新連線取代時不動新連線。
@@ -221,7 +244,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	conn := &connection{sessionID: identity.SessionID, kick: kick, session: s}
 	s.ctx = ctx
-	g.register(identity.Account.ID, conn)
+	previous, resumable := g.register(identity.Account.ID, conn)
 	defer g.unregister(identity.Account.ID, conn)
 	// 登記後再驗證一次：兩次驗證之間登出時，Disconnect 可能還看不到這條連線。
 	if _, err := g.auth.Authenticate(ctx, token); errors.Is(err, account.ErrUnauthorized) {
@@ -230,6 +253,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	s.wg.Go(func() { s.keepAlive(ctx) })
 	s.wg.Go(func() { s.forwardParty(ctx) })
+	if resumable {
+		s.resume(previous)
+	}
 	err = s.read(ctx)
 	slog.Debug("WebSocket 連線結束", "account", identity.Account.ID, "error", err)
 
@@ -237,12 +263,21 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		<-closed
 	}
 	cancel()
+	loggedOut := errors.Is(context.Cause(kicked), errLoggedOut)
 	kick(nil) // 釋放 context
 	// 連線多半已中斷，這裡只確保資源釋放。
 	_ = ws.CloseNow()
-	// 離開隊伍；ctx 已取消，轉送 goroutine 不會把 channel 關閉當成過慢。
-	g.parties.Disconnect(s.party)
-	s.close()
+	// ctx 已取消，轉送 goroutine 不會把 channel 關閉當成過慢。
+	// 登出視為離開隊伍；其他中斷在戰鬥中保留位置。
+	if loggedOut {
+		g.parties.Quit(s.party)
+	} else {
+		g.parties.Disconnect(s.party)
+	}
+	// 房間沒有保留這個角色時，隊伍位置也不保留。
+	if !s.close() {
+		g.parties.Expire(s.accountID)
+	}
 	s.wg.Wait()
 }
 
@@ -374,7 +409,10 @@ func (s *session) startBattle(ctx context.Context, req request) error {
 		slog.Error("建立戰鬥失敗", "error", err)
 		return s.fail(ctx, req.Seq, codeInternal, "無法開始戰鬥")
 	}
-	s.watch(room, battle.PlayerID(0), data.Style)
+	// 讀取角色期間換了新連線時，由新連線觀看。
+	if current := s.gateway.startTrip(room, []int64{s.accountID})[0]; current != nil {
+		current.watch(room, battle.PlayerID(0), data.Style)
+	}
 	// 記下種子以便重現戰鬥。
 	slog.Info("開始戰鬥", "account", s.accountID, "heroes", loggable([]battle.Hero{hero}), "seed1", seeds[0], "seed2", seeds[1])
 	s.gateway.run(room, nil)
@@ -387,7 +425,8 @@ func (g *Gateway) hero(accountID int64, sheet account.Sheet) battle.Hero {
 		Name: sheet.Name, WeaponID: sheet.WeaponID, SkillIDs: sheet.SkillIDs,
 		HP: sheet.Stats.HP, SP: sheet.Stats.SP, Attack: sheet.Stats.Attack, Defense: sheet.Stats.Defense,
 		Strength: sheet.Stats.Strength, Agility: sheet.Stats.Agility,
-		Settle: g.settle(accountID, sheet.WeaponID),
+		Settle:  g.settle(accountID, sheet.WeaponID),
+		Abandon: func() { g.parties.Expire(accountID) },
 	}
 }
 
@@ -395,7 +434,7 @@ func (g *Gateway) hero(accountID int64, sheet account.Sheet) battle.Hero {
 func loggable(heroes []battle.Hero) []battle.Hero {
 	out := slices.Clone(heroes)
 	for i := range out {
-		out[i].Settle = nil
+		out[i].Settle, out[i].Abandon = nil, nil
 	}
 	return out
 }
@@ -414,6 +453,7 @@ func (g *Gateway) run(room *battle.Room, finished func()) {
 		ticker := time.NewTicker(g.opts.TickInterval)
 		defer ticker.Stop()
 		room.Run(g.ctx, ticker.C)
+		g.endTrips(room)
 	})
 	if finished == nil {
 		return
@@ -441,13 +481,30 @@ func (s *session) watch(room *battle.Room, player, style string) {
 	if old := s.watching; old != nil {
 		close(old.leaving)
 		// 房間可能已經關閉，錯誤無需處理。
-		_ = old.room.Leave(s.ctx, old.sub)
+		_, _ = old.room.Leave(s.ctx, old.sub)
 		previous = old.forwarded
 	}
-	w := &watching{
-		room: room, sub: room.Subscribe(player, s.style),
-		forwarded: make(chan struct{}), leaving: make(chan struct{}),
+	s.attach(room, room.Subscribe(player, s.style), previous)
+}
+
+// resume 讓新連線接回斷線前的戰鬥；無法接回時維持在大廳。
+func (s *session) resume(t trip) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.watching != nil { // 已加入剛出發的戰鬥
+		return
 	}
+	sub, err := t.room.Join(s.ctx, t.player, s.style)
+	if err != nil {
+		slog.Debug("沒有接回戰鬥", "account", s.accountID, "error", err)
+		return
+	}
+	s.attach(t.room, sub, nil)
+}
+
+// attach 開始轉送 sub 的訊息；previous 非 nil 時先等它關閉。需持有 s.mu。
+func (s *session) attach(room *battle.Room, sub *battle.Subscriber, previous <-chan struct{}) {
+	w := &watching{room: room, sub: sub, forwarded: make(chan struct{}), leaving: make(chan struct{})}
 	s.watching = w
 	s.wg.Go(func() {
 		defer close(w.forwarded)
@@ -459,17 +516,19 @@ func (s *session) watch(room *battle.Room, player, style string) {
 	})
 }
 
-// close 離開房間，之後不再加入新房間。
-func (s *session) close() {
+// close 離開房間，之後不再加入新房間。held 回報房間是否保留角色等待重連。
+func (s *session) close() (held bool) {
 	s.mu.Lock()
 	s.closed = true
 	w := s.watching
 	s.mu.Unlock()
-	if w != nil {
-		close(w.leaving)
-		// 連線的 context 已取消；房間不是進行中就是已關閉，會立即返回。
-		_ = w.room.Leave(context.Background(), w.sub)
+	if w == nil {
+		return false
 	}
+	close(w.leaving)
+	// 連線的 context 已取消；房間不是進行中就是已關閉，會立即返回。
+	held, _ = w.room.Leave(context.Background(), w.sub)
+	return held
 }
 
 // current 回傳正在觀看的房間，沒有時回傳 nil。

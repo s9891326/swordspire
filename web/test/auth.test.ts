@@ -10,6 +10,6 @@ test("被新連線取代時說明原因", () => {
   assert.deepEqual(disconnect(CLOSE_REPLACED, false), { login: false, notice: "這個帳號已在其他地方連線。" });
 });
 
-test("其他中斷在戰鬥中會提示戰鬥結束", () => {
-  assert.deepEqual(disconnect(1006, true), { login: false, notice: "與伺服器的連線中斷，這場戰鬥已結束。" });
+test("其他中斷在戰鬥中會提示可重新連線", () => {
+  assert.deepEqual(disconnect(1006, true), { login: false, notice: "與伺服器的連線中斷，限時內重新連線可回到戰鬥。" });
 });

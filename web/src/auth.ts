@@ -12,10 +12,10 @@ export interface Credentials {
 /** 中斷連線後要顯示的內容；login 代表回到登入畫面。 */
 export type Disconnect = { login: true } | { login: false; notice: string };
 
-export function disconnect(code: number, lostBattle: boolean): Disconnect {
+export function disconnect(code: number, inBattle: boolean): Disconnect {
   if (code === CLOSE_LOGGED_OUT) return { login: true };
   const reason = code === CLOSE_REPLACED ? "這個帳號已在其他地方連線" : "與伺服器的連線中斷";
-  return { login: false, notice: lostBattle ? `${reason}，這場戰鬥已結束。` : `${reason}。` };
+  return { login: false, notice: inBattle ? `${reason}，限時內重新連線可回到戰鬥。` : `${reason}。` };
 }
 
 /** 目前登入的帳號名稱；尚未登入回傳 null。 */
