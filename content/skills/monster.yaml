@@ -1,8 +1,26 @@
-# 招式清單。attack_type：slash（斬）、pierce（突）、blunt（打）。
+# 怪物招式。數值暫定，時間單位是 tick（100ms）。
+# attack_type：slash（斬）、pierce（突）、blunt（打）。
+
 - id: pounce_bite
   name: 撲咬
   attack_type: pierce
+  windup: 12
+  hits: 1
+  hit_interval: 1
+  multiplier: 1.4
+  sp_cost: 0
+  recovery: 10
+  cooldown: 60
+  interruptible: true
 
 - id: sweeping_claw
   name: 橫掃爪
   attack_type: slash
+  windup: 8
+  hits: 1
+  hit_interval: 1
+  multiplier: 1.0
+  sp_cost: 0
+  recovery: 8
+  cooldown: 30
+  interruptible: true

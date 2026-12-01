@@ -1,0 +1,4 @@
+# 戰鬥共用數值（暫定）。SP 回復量的單位是每秒（10 tick）點數。
+- id: combat
+  sp_regen_idle: 8
+  sp_regen_busy: 3

@@ -5,14 +5,18 @@ import "slices"
 // CommandKind 是指令種類。
 type CommandKind string
 
-// CommandBasicAttack 是普通攻擊。
-const CommandBasicAttack CommandKind = "basic_attack"
+// 指令種類。
+const (
+	CommandBasicAttack CommandKind = "basic_attack" // 普通攻擊，不耗 SP
+	CommandSkill       CommandKind = "skill"        // 劍技，需指定 SkillID
+)
 
 // Command 是參戰者的意圖。
 type Command struct {
 	ActorID  string
 	Kind     CommandKind
 	TargetID string
+	SkillID  string // 只用於 CommandSkill
 }
 
 // EventKind 是事件種類。
@@ -24,6 +28,7 @@ const (
 	EventCommandRejected EventKind = "command_rejected" // 指令被拒絕，見 Reason
 	EventHit             EventKind = "hit"              // 判定命中
 	EventMissed          EventKind = "missed"           // 判定時目標已被擊敗
+	EventInterrupted     EventKind = "interrupted"      // ActorID 的前搖被 TargetID 打斷
 	EventDefeated        EventKind = "defeated"         // ActorID 的 HP 歸零
 	EventReady           EventKind = "ready"            // 硬直結束，可行動
 )
@@ -35,9 +40,12 @@ type RejectReason string
 const (
 	RejectUnknownActor   RejectReason = "unknown_actor"
 	RejectUnknownCommand RejectReason = "unknown_command"
+	RejectUnknownSkill   RejectReason = "unknown_skill"  // 行動者沒有這個劍技
 	RejectDefeated       RejectReason = "defeated"       // 行動者已被擊敗
-	RejectBusy           RejectReason = "busy"           // 前搖或硬直中
+	RejectBusy           RejectReason = "busy"           // 前搖、判定或硬直中
 	RejectInvalidTarget  RejectReason = "invalid_target" // 不存在、隊友（含自己）或已被擊敗
+	RejectCooldown       RejectReason = "cooldown"       // 劍技冷卻中
+	RejectNoSP           RejectReason = "no_sp"          // SP 不足
 )
 
 // Event 是引擎輸出的結構化事件；與事件種類無關的欄位為零值。
@@ -47,6 +55,7 @@ type Event struct {
 	ActorID  string
 	TargetID string
 	Command  CommandKind
+	SkillID  string
 	Reason   RejectReason
 	Damage   int
 	Critical bool
@@ -59,7 +68,8 @@ type Event struct {
 //  1. 硬直到期者恢復可行動。
 //  2. 依傳入順序處理指令。
 //  3. 結算本 tick 到期的判定。同一 tick 的判定視為同時發生：
-//     攻擊者即使在本 tick 被擊敗，判定仍然成立。
+//     攻擊者即使在本 tick 被擊敗，判定仍然成立，到期的判定也不會被打斷。
+//  4. 依各人此時的階段回復 SP。
 func (b *Battle) Step(commands ...Command) []Event {
 	b.tick++
 	var events []Event
@@ -77,65 +87,125 @@ func (b *Battle) Step(commands ...Command) []Event {
 	type strike struct{ actor, target *fighter }
 	var due []strike
 	for _, f := range b.order {
-		if f.Phase == PhaseWindup && f.PhaseEnd <= b.tick {
+		if (f.Phase == PhaseWindup || f.Phase == PhaseActive) && f.PhaseEnd <= b.tick {
 			due = append(due, strike{actor: f, target: b.byID[f.TargetID]})
 		}
 	}
 	for _, s := range due {
 		events = append(events, b.resolve(s.actor, s.target)...)
 	}
+
+	for _, f := range b.order {
+		b.regen(f)
+	}
 	return events
 }
 
 func (b *Battle) accept(c Command) Event {
 	e := Event{Tick: b.tick, Kind: EventCommandRejected, ActorID: c.ActorID, TargetID: c.TargetID, Command: c.Kind}
+	if c.Kind == CommandSkill {
+		e.SkillID = c.SkillID
+	}
 	actor := b.byID[c.ActorID]
-	target := b.byID[c.TargetID]
 	switch {
 	case actor == nil:
 		e.Reason = RejectUnknownActor
+		return e
 	case actor.Phase == PhaseDefeated:
 		e.Reason = RejectDefeated
-	case c.Kind != CommandBasicAttack:
+		return e
+	}
+
+	var skill Skill // 普通攻擊沒有 SP 消耗與冷卻，維持零值
+	next := action{kind: c.Kind}
+	switch c.Kind {
+	case CommandBasicAttack:
+		next.attack = actor.BasicAttack
+	case CommandSkill:
+		i := slices.IndexFunc(actor.Skills, func(s Skill) bool { return s.ID == c.SkillID })
+		if i < 0 {
+			e.Reason = RejectUnknownSkill
+			return e
+		}
+		skill = actor.Skills[i]
+		next.skillID, next.attack = skill.ID, skill.Attack
+	default:
 		e.Reason = RejectUnknownCommand
+		return e
+	}
+
+	target := b.byID[c.TargetID]
+	switch {
 	case actor.Phase != PhaseReady:
 		e.Reason = RejectBusy
 	case target == nil || target.Team == actor.Team || target.Phase == PhaseDefeated:
 		e.Reason = RejectInvalidTarget
+	case b.tick < actor.readyAt[next.skillID]:
+		e.Reason = RejectCooldown
+	case actor.SP < skill.SPCost:
+		e.Reason = RejectNoSP
 	default:
 		e.Kind = EventActionStarted
+		// 代價在指令被接受時就付出，之後被打斷也不退還。
+		actor.SP -= skill.SPCost
+		if next.skillID != "" {
+			actor.readyAt[next.skillID] = b.tick + skill.Cooldown
+		}
+		next.hitsLeft = max(1, next.attack.Hits)
+		actor.action = next
 		actor.Phase = PhaseWindup
-		actor.PhaseEnd = b.tick + actor.BasicAttack.Windup
+		actor.PhaseEnd = b.tick + next.attack.Windup
 		actor.TargetID = target.ID
 	}
 	return e
 }
 
-// resolve 結算一次到期的判定。
+// resolve 結算一段到期的判定。
 func (b *Battle) resolve(actor, target *fighter) []Event {
-	e := Event{Tick: b.tick, Kind: EventMissed, ActorID: actor.ID, TargetID: target.ID, Command: CommandBasicAttack}
-	var events []Event
-
+	e := actor.event(b.tick, EventMissed, target.ID)
 	if target.HP > 0 {
 		b.hit(actor, target, &e)
 	}
-	events = append(events, e)
-	if e.Kind == EventHit && target.HP == 0 {
-		target.State = State{SP: target.SP, Phase: PhaseDefeated}
-		events = append(events, Event{Tick: b.tick, Kind: EventDefeated, ActorID: target.ID})
+	events := []Event{e}
+	if e.Kind == EventHit {
+		switch {
+		case target.HP == 0:
+			target.State = State{SP: target.SP, Phase: PhaseDefeated}
+			events = append(events, Event{Tick: b.tick, Kind: EventDefeated, ActorID: target.ID})
+		// 本 tick 就要判定的動作已不算前搖。
+		case target.Phase == PhaseWindup && target.PhaseEnd > b.tick && target.action.attack.Interruptible:
+			events = append(events, target.event(b.tick, EventInterrupted, actor.ID))
+			events = append(events, b.recover(target)...)
+		}
 	}
 
-	// 同一 tick 內已被擊敗的攻擊者不進入硬直。
+	// 同一 tick 內已被擊敗的攻擊者不再有後續階段。
 	if actor.Phase == PhaseDefeated {
 		return events
 	}
-	actor.Phase = PhaseRecovery
-	actor.PhaseEnd = b.tick + actor.BasicAttack.Recovery
-	actor.TargetID = ""
-	if actor.BasicAttack.Recovery == 0 {
-		events = append(events, b.ready(actor))
+	actor.action.hitsLeft--
+	if actor.action.hitsLeft > 0 && target.HP > 0 {
+		actor.Phase = PhaseActive
+		actor.PhaseEnd = b.tick + actor.action.attack.HitInterval
+		return events
 	}
-	return events
+	return append(events, b.recover(actor)...)
+}
+
+// recover 結束 f 目前的動作並進入硬直。
+func (b *Battle) recover(f *fighter) []Event {
+	f.Phase = PhaseRecovery
+	f.PhaseEnd = b.tick + f.action.attack.Recovery
+	f.TargetID = ""
+	if f.action.attack.Recovery == 0 {
+		return []Event{b.ready(f)}
+	}
+	return nil
+}
+
+// event 建立一個描述 f 目前動作的事件。
+func (f *fighter) event(tick Tick, kind EventKind, targetID string) Event {
+	return Event{Tick: tick, Kind: kind, ActorID: f.ID, TargetID: targetID, Command: f.action.kind, SkillID: f.action.skillID}
 }
 
 // hit 擲骰、扣血並填入命中事件。每次命中固定依序取兩個亂數：暴擊、浮動。
@@ -143,7 +213,7 @@ func (b *Battle) hit(actor, target *fighter, e *Event) {
 	in := DamageInput{
 		WeaponAttack: actor.Attack,
 		Strength:     actor.Strength,
-		Multiplier:   actor.BasicAttack.Multiplier,
+		Multiplier:   actor.action.attack.Multiplier,
 		Affinity:     1,
 		Break:        1,
 		Critical:     1,
@@ -154,7 +224,7 @@ func (b *Battle) hit(actor, target *fighter, e *Event) {
 		in.Critical = b.rules.CriticalMultiplier
 	}
 	in.Variance = b.rules.VarianceMin + float64(b.rng.Float64()*(b.rules.VarianceMax-b.rules.VarianceMin))
-	if slices.Contains(target.Weaknesses, actor.BasicAttack.Type) {
+	if slices.Contains(target.Weaknesses, actor.action.attack.Type) {
 		e.Weakness = true
 		in.Affinity = b.rules.WeaknessMultiplier
 	}

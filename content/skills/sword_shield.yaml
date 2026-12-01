@@ -1,0 +1,49 @@
+# 單手劍＋盾劍技（均衡）。數值暫定，時間單位是 tick（100ms）。
+
+- id: crescent_slash
+  name: 斜月斬
+  attack_type: slash
+  windup: 5
+  hits: 1
+  hit_interval: 1
+  multiplier: 1.6
+  sp_cost: 15
+  recovery: 6
+  cooldown: 40
+  interruptible: true
+
+- id: shield_rush
+  name: 盾衝
+  attack_type: blunt
+  windup: 3
+  hits: 1
+  hit_interval: 1
+  multiplier: 1.1
+  sp_cost: 12
+  recovery: 5
+  cooldown: 50
+  interruptible: false
+
+- id: twin_arc
+  name: 雙弧
+  attack_type: slash
+  windup: 6
+  hits: 2
+  hit_interval: 3
+  multiplier: 1.0
+  sp_cost: 22
+  recovery: 8
+  cooldown: 70
+  interruptible: true
+
+- id: headwind_slash
+  name: 逆風斬
+  attack_type: slash
+  windup: 10
+  hits: 1
+  hit_interval: 1
+  multiplier: 2.8
+  sp_cost: 35
+  recovery: 12
+  cooldown: 120
+  interruptible: true

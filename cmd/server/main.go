@@ -43,7 +43,8 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("載入遊戲內容 %s:\n%w", cfg.ContentDir, err)
 	}
 	slog.Info("遊戲內容載入完成",
-		"skills", len(gameContent.Skills), "items", len(gameContent.Items), "monsters", len(gameContent.Monsters))
+		"skills", len(gameContent.Skills), "weapons", len(gameContent.Weapons),
+		"items", len(gameContent.Items), "monsters", len(gameContent.Monsters))
 
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {

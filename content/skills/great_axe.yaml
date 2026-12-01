@@ -1,0 +1,49 @@
+# 雙手斧劍技（慢速、重擊）。數值暫定，時間單位是 tick（100ms）。
+
+- id: earth_splitter
+  name: 裂地劈
+  attack_type: slash
+  windup: 10
+  hits: 1
+  hit_interval: 1
+  multiplier: 2.4
+  sp_cost: 25
+  recovery: 10
+  cooldown: 60
+  interruptible: true
+
+- id: whirl_swing
+  name: 旋風掄
+  attack_type: slash
+  windup: 8
+  hits: 3
+  hit_interval: 4
+  multiplier: 1.0
+  sp_cost: 32
+  recovery: 12
+  cooldown: 100
+  interruptible: false
+
+- id: armor_crusher
+  name: 碎甲擊
+  attack_type: blunt
+  windup: 9
+  hits: 1
+  hit_interval: 1
+  multiplier: 2.0
+  sp_cost: 20
+  recovery: 9
+  cooldown: 70
+  interruptible: true
+
+- id: steel_cleave
+  name: 斷鋼
+  attack_type: slash
+  windup: 15
+  hits: 1
+  hit_interval: 1
+  multiplier: 4.0
+  sp_cost: 45
+  recovery: 16
+  cooldown: 150
+  interruptible: false

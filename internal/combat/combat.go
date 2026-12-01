@@ -29,14 +29,20 @@ type Rules struct {
 	WeaknessMultiplier float64 // 攻擊屬性命中弱點時的倍率，至少 1
 	VarianceMin        float64 // 傷害浮動下限
 	VarianceMax        float64 // 傷害浮動上限
+	// SP 回復量，單位是每 10 tick 回復的點數；可行動時用 Idle，其餘階段用 Busy。
+	SPRegenIdle int
+	SPRegenBusy int
 }
 
 // Attack 是一種攻擊動作的定義。
 type Attack struct {
-	Type       content.AttackType
-	Multiplier float64
-	Windup     Tick // 下指令到判定的時間，至少 1
-	Recovery   Tick // 判定後到可行動的時間
+	Type          content.AttackType
+	Multiplier    float64 // 每一段判定的倍率
+	Windup        Tick    // 下指令到第一段判定的時間，至少 1
+	Recovery      Tick    // 最後一段判定後到可行動的時間
+	Hits          int     // 判定次數，0 視為 1
+	HitInterval   Tick    // 相鄰兩段判定的間隔，多段時至少 1
+	Interruptible bool    // 前搖中受擊是否中斷
 }
 
 // Fighter 是參戰者進場時的設定。
@@ -50,15 +56,18 @@ type Fighter struct {
 	Defense     int
 	Weaknesses  []content.AttackType
 	BasicAttack Attack
+	Skills      []Skill
 }
 
 // Phase 是參戰者目前在動作生命週期中的階段。
 type Phase string
 
-// 動作生命週期：PhaseReady → PhaseWindup → 判定 → PhaseRecovery → PhaseReady。
+// 動作生命週期：PhaseReady → PhaseWindup → 判定 → PhaseRecovery → PhaseReady；
+// 多段判定時，兩段之間為 PhaseActive。
 const (
 	PhaseReady    Phase = "ready"
 	PhaseWindup   Phase = "windup"
+	PhaseActive   Phase = "active"
 	PhaseRecovery Phase = "recovery"
 	PhaseDefeated Phase = "defeated"
 )
@@ -68,15 +77,25 @@ type State struct {
 	HP    int
 	SP    int
 	Phase Phase
-	// PhaseEnd 是目前階段結束的 tick：前搖時為判定的 tick，硬直時為恢復行動的 tick；
-	// 其他階段為 0。
+	// PhaseEnd 是目前階段結束的 tick：前搖與判定中為下一段判定的 tick，
+	// 硬直時為恢復行動的 tick；其他階段為 0。
 	PhaseEnd Tick
-	TargetID string // 前搖中鎖定的目標
+	TargetID string // 前搖與判定中鎖定的目標
 }
 
 type fighter struct {
 	Fighter
 	State
+	action     action          // 最近一次被接受的動作
+	readyAt    map[string]Tick // 劍技 ID → 冷卻結束的 tick
+	spProgress int             // 尚未滿 1 點的 SP 回復量
+}
+
+type action struct {
+	kind     CommandKind
+	skillID  string
+	attack   Attack
+	hitsLeft int
 }
 
 // Battle 是一場戰鬥。
@@ -105,7 +124,12 @@ func New(rules Rules, fighters []Fighter, rng Random) (*Battle, error) {
 			return nil, fmt.Errorf("建立戰鬥：參戰者 ID %q 重複", f.ID)
 		}
 		f.Weaknesses = slices.Clone(f.Weaknesses)
-		entry := &fighter{Fighter: f, State: State{HP: f.MaxHP, SP: f.MaxSP, Phase: PhaseReady}}
+		f.Skills = slices.Clone(f.Skills)
+		entry := &fighter{
+			Fighter: f,
+			State:   State{HP: f.MaxHP, SP: f.MaxSP, Phase: PhaseReady},
+			readyAt: map[string]Tick{},
+		}
 		b.order = append(b.order, entry)
 		b.byID[f.ID] = entry
 	}
@@ -124,6 +148,15 @@ func (b *Battle) State(id string) (State, bool) {
 	return f.State, true
 }
 
+// CooldownEnd 回傳指定劍技冷卻結束的 tick；從未施放或找不到時為 0。
+func (b *Battle) CooldownEnd(fighterID, skillID string) Tick {
+	f, ok := b.byID[fighterID]
+	if !ok {
+		return 0
+	}
+	return f.readyAt[skillID]
+}
+
 func (r Rules) validate() error {
 	switch {
 	case !within(r.CriticalChance, 0, 1):
@@ -134,12 +167,13 @@ func (r Rules) validate() error {
 		return errors.New("弱點倍率必須至少為 1")
 	case !within(r.VarianceMax, 0, math.MaxFloat64) || !within(r.VarianceMin, 0, r.VarianceMax) || r.VarianceMin == 0:
 		return errors.New("傷害浮動必須滿足 0 < 下限 <= 上限")
+	case r.SPRegenBusy < 0 || r.SPRegenIdle < r.SPRegenBusy:
+		return errors.New("SP 回復量必須滿足 0 <= 行動中 <= 可行動")
 	}
 	return nil
 }
 
 func (f Fighter) validate() error {
-	a := f.BasicAttack
 	switch {
 	case f.ID == "":
 		return errors.New("缺少 ID")
@@ -149,12 +183,35 @@ func (f Fighter) validate() error {
 		return errors.New("HP 上限必須至少為 1")
 	case f.MaxSP < 0 || f.Attack < 0 || f.Strength < 0 || f.Defense < 0:
 		return errors.New("SP、攻擊力、力量、防禦不可為負")
+	}
+	if err := f.BasicAttack.validate(); err != nil {
+		return fmt.Errorf("普通攻擊：%w", err)
+	}
+	seen := map[string]bool{}
+	for _, s := range f.Skills {
+		if err := s.validate(); err != nil {
+			return fmt.Errorf("劍技 %q：%w", s.ID, err)
+		}
+		if seen[s.ID] {
+			return fmt.Errorf("劍技 %q 重複", s.ID)
+		}
+		seen[s.ID] = true
+	}
+	return nil
+}
+
+func (a Attack) validate() error {
+	switch {
 	case !within(a.Multiplier, 0, math.MaxFloat64) || a.Multiplier == 0:
-		return errors.New("普通攻擊倍率必須大於 0")
+		return errors.New("倍率必須大於 0")
 	case a.Windup < 1:
-		return errors.New("普通攻擊前搖必須至少 1 tick")
+		return errors.New("前搖必須至少 1 tick")
 	case a.Recovery < 0:
-		return errors.New("普通攻擊硬直不可為負")
+		return errors.New("硬直不可為負")
+	case a.Hits < 0:
+		return errors.New("判定次數不可為負")
+	case a.Hits > 1 && a.HitInterval < 1:
+		return errors.New("多段判定的間隔必須至少 1 tick")
 	}
 	return nil
 }

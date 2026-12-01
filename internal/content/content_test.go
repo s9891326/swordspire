@@ -12,9 +12,25 @@ const (
 	testSkills = `- id: bite
   name: 撲咬
   attack_type: pierce
+  windup: 5
+  hits: 1
+  hit_interval: 1
+  multiplier: 1.0
+  sp_cost: 0
+  recovery: 4
+  cooldown: 0
+  interruptible: true
 `
 	testItems = `- id: fang
   name: 狼牙
+`
+	testWeapons = `- id: fang_blade
+  name: 牙刃
+  skills: [bite]
+`
+	testRules = `- id: combat
+  sp_regen_idle: 8
+  sp_regen_busy: 3
 `
 	testMonster = `- id: wolf
   name: 灰狼
@@ -37,6 +53,8 @@ func testFS(overrides map[string]string) fstest.MapFS {
 		"skills/basic.yaml":   testSkills,
 		"items/material.yaml": testItems,
 		"monsters/wolf.yaml":  testMonster,
+		"weapons/basic.yaml":  testWeapons,
+		"rules/combat.yaml":   testRules,
 	}
 	for name, data := range overrides {
 		files[name] = data
@@ -54,8 +72,13 @@ func TestLoad(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	want := &Content{
-		Skills: map[string]Skill{"bite": {ID: "bite", Name: "撲咬", AttackType: Pierce}},
-		Items:  map[string]Item{"fang": {ID: "fang", Name: "狼牙"}},
+		Skills: map[string]Skill{"bite": {
+			ID: "bite", Name: "撲咬", AttackType: Pierce, Windup: 5, Hits: 1, HitInterval: 1,
+			Multiplier: 1, Recovery: 4, Interruptible: true,
+		}},
+		Weapons: map[string]Weapon{"fang_blade": {ID: "fang_blade", Name: "牙刃", SkillIDs: []string{"bite"}}},
+		Rules:   CombatRules{SPRegenIdle: 8, SPRegenBusy: 3},
+		Items:   map[string]Item{"fang": {ID: "fang", Name: "狼牙"}},
 		Monsters: map[string]Monster{"wolf": {
 			ID:         "wolf",
 			Name:       "灰狼",
@@ -99,11 +122,38 @@ func TestLoadErrors(t *testing.T) {
 		return map[string]string{monsterFile: strings.Replace(testMonster, old, new, 1)}
 	}
 
+	patch := func(file, data string) func(string, string) map[string]string {
+		return func(old, new string) map[string]string {
+			if !strings.Contains(data, old) {
+				t.Fatalf("測試資料沒有 %q", old)
+			}
+			return map[string]string{file: strings.Replace(data, old, new, 1)}
+		}
+	}
+	skill := patch("skills/basic.yaml", testSkills)
+	weapon := patch("weapons/basic.yaml", testWeapons)
+	rules := patch("rules/combat.yaml", testRules)
+
 	tests := []struct {
 		name  string
 		files map[string]string
 		want  []string
 	}{
+		{"招式缺時間", skill("  windup: 5\n", ""), []string{"[0].windup: 缺少必填欄位"}},
+		{"前搖為零", skill("windup: 5", "windup: 0"), []string{"[0].windup: 必須是不小於 1 的整數"}},
+		{"段數為零", skill("hits: 1", "hits: 0"), []string{"[0].hits"}},
+		{"間隔為零", skill("hit_interval: 1", "hit_interval: 0"), []string{"[0].hit_interval"}},
+		{"倍率為零", skill("multiplier: 1.0", "multiplier: 0"), []string{"[0].multiplier: 必須是大於 0 的數字"}},
+		{"倍率無限大", skill("multiplier: 1.0", "multiplier: .inf"), []string{"[0].multiplier"}},
+		{"SP 為負", skill("sp_cost: 0", "sp_cost: -1"), []string{"[0].sp_cost"}},
+		{"硬直為負", skill("recovery: 4", "recovery: -1"), []string{"[0].recovery"}},
+		{"冷卻為負", skill("cooldown: 0", "cooldown: -1"), []string{"[0].cooldown"}},
+		{"打斷非布林", skill("interruptible: true", "interruptible: 1"), []string{"[0].interruptible: 必須是 true 或 false"}},
+		{"武器招式不存在", weapon("[bite]", "[claw]"), []string{`weapons/basic.yaml:3: [0].skills[0]: 找不到招式 "claw"`}},
+		{"武器招式重複", weapon("[bite]", "[bite, bite]"), []string{`[0].skills[1]: 重複的招式 "bite"`}},
+		{"武器沒有招式", weapon("[bite]", "[]"), []string{"[0].skills: 至少需要一個招式"}},
+		{"行動中回復不較慢", rules("sp_regen_busy: 3", "sp_regen_busy: 8"), []string{"[0].sp_regen_busy: 必須小於 sp_regen_idle"}},
+		{"未知規則", rules("id: combat", "id: other"), []string{`[0].id: 未知的規則 "other"`, `rules: 缺少 ID 為 "combat"`}},
 		{"缺名稱", replace("  name: 灰狼\n", ""), []string{"monsters/wolf.yaml:1: [0].name: 缺少必填欄位"}},
 		{"缺數值", replace("    defense: 0\n", ""), []string{"monsters/wolf.yaml:4: [0].stats.defense: 缺少必填欄位"}},
 		{"缺弱點", replace("  weaknesses: [slash]\n", ""), []string{"[0].weaknesses: 缺少必填欄位"}},
@@ -190,5 +240,13 @@ func TestLoadProjectContent(t *testing.T) {
 	}
 	if len(c.Monsters) == 0 {
 		t.Error("content/ 沒有任何怪物")
+	}
+	if len(c.Weapons) != 3 {
+		t.Errorf("武器數 = %d，want 3", len(c.Weapons))
+	}
+	for id, w := range c.Weapons {
+		if len(w.SkillIDs) != 4 {
+			t.Errorf("%s 的劍技數 = %d，want 4", id, len(w.SkillIDs))
+		}
 	}
 }
