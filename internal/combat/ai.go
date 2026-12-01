@@ -68,7 +68,8 @@ func (f *fighter) addThreat(enemyID string, amount int) {
 }
 
 // decide 讓由 AI 控制且可行動的 f 選招與目標。沒有可施放的招式或沒有敵人時不下指令。
-// 有指令時先取一個亂數選招；單體攻擊有多名敵人仇恨同為最高時，再取一個亂數選目標。
+// 有指令時先取一個亂數選招；單體攻擊依序可能再取亂數決定是否打自動防禦者（見 aim）、
+// 在仇恨同為最高者中選目標。
 func (b *Battle) decide(f *fighter) (Command, bool) {
 	if len(f.Moves) == 0 || f.Phase != PhaseReady {
 		return Command{}, false
@@ -104,7 +105,7 @@ func (b *Battle) decide(f *fighter) (Command, bool) {
 
 	c := Command{ActorID: f.ID, Kind: CommandSkill, SkillID: usable[chosen].ID}
 	if !usable[chosen].Attack.Area {
-		c.TargetID = b.hated(f, enemies).ID
+		c.TargetID = b.aim(f, enemies).ID
 	}
 	return c, true
 }

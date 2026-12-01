@@ -45,6 +45,7 @@ const (
 	EventBroken          EventKind = "broken"           // ActorID 因被 TargetID 招架而進入破綻
 	EventGuardReleased   EventKind = "guard_released"   // ActorID 解除格擋
 	EventGuardBroken     EventKind = "guard_broken"     // ActorID 的 SP 歸零而破防
+	EventModeChanged     EventKind = "mode_changed"     // ActorID 臨時改為 Mode
 )
 
 // RejectReason 是指令被拒絕的原因。
@@ -81,17 +82,20 @@ type Event struct {
 	// 以下只用於攻擊的 EventActionStarted。
 	ImpactTick Tick   // 第一段判定的 tick
 	Telegraph  string // 預兆文字
+	Mode       Mode   // 只用於 EventModeChanged
 }
 
 // Step 推進一個 tick 並回傳這個 tick 發生的事件，依序處理：
 //
 //  1. 處理到期的階段：硬直與破綻結束、防禦架勢生效、防禦窗口關閉。
-//  2. 依傳入順序處理指令，接著依進場順序讓可行動的怪物 AI 下指令。
+//  2. 依傳入順序處理指令，接著依進場順序讓可行動的怪物 AI 下指令，
+//     再依進場順序讓自動戰鬥角色下指令。攻擊被接受時，被指向的自動戰鬥角色立即決定防禦。
 //  3. 結算本 tick 到期的判定。同一 tick 的判定視為同時發生：
 //     攻擊者即使在本 tick 被擊敗，判定仍然成立，到期的判定也不會被打斷；
 //     招架成功者擋下本 tick 對自己的所有判定。
 //     範圍攻擊打中此時所有存活的敵人。
-//  4. 依各人此時的階段回復 SP；格擋中改為消耗 SP，歸零即破防。
+//  4. 某隊未倒地者只剩自動防禦時，改為自動戰鬥。
+//  5. 依各人此時的階段回復 SP；格擋中改為消耗 SP，歸零即破防。
 func (b *Battle) Step(commands ...Command) []Event {
 	b.tick++
 	var events []Event
@@ -104,6 +108,11 @@ func (b *Battle) Step(commands ...Command) []Event {
 	}
 	for _, f := range b.order {
 		if c, ok := b.decide(f); ok {
+			events = append(events, b.accept(c)...)
+		}
+	}
+	for _, f := range b.order {
+		if c, ok := b.command(f); ok {
 			events = append(events, b.accept(c)...)
 		}
 	}
@@ -134,6 +143,8 @@ func (b *Battle) Step(commands ...Command) []Event {
 			events = append(events, b.recover(f)...)
 		}
 	}
+
+	events = append(events, b.switchModes()...)
 
 	for _, f := range b.order {
 		if f.guarding(CommandBlock) {
@@ -221,6 +232,8 @@ func (b *Battle) accept(c Command) []Event {
 		actor.TargetID = e.TargetID
 		e.ImpactTick = actor.PhaseEnd
 		e.Telegraph = skill.Telegraph
+		actor.seq++
+		b.react(actor)
 	}
 	return []Event{e}
 }

@@ -196,6 +196,21 @@ func (o *object) chance(key string) float64 {
 	return v
 }
 
+// ratio 讀取 0 到 1 的比例（含兩端）。
+func (o *object) ratio(key string) float64 {
+	e, ok := o.field(key)
+	if !ok {
+		return 0
+	}
+	n := e.resolved()
+	var v float64
+	if (n.Tag != "!!int" && n.Tag != "!!float") || n.Decode(&v) != nil || !(v >= 0 && v <= 1) {
+		e.fail("必須是 0 到 1 的數字")
+		return 0
+	}
+	return v
+}
+
 // positive 讀取大於 0 的有限數字。
 func (o *object) positive(key string) float64 {
 	e, ok := o.field(key)

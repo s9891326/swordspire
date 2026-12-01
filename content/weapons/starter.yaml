@@ -2,11 +2,17 @@
 - id: sword_shield
   name: 單手劍＋盾
   skills: [crescent_slash, shield_rush, twin_arc, headwind_slash]
+  basic_attack: {attack_type: slash, windup: 4, recovery: 4, multiplier: 1.0, interruptible: true}
+  defense_chance: {parry: 0.35, dodge: 0.25, block: 0.5}
 
 - id: rapier
   name: 細劍
   skills: [meteor_thrust, triple_thrust, shadow_step, heart_pierce]
+  basic_attack: {attack_type: pierce, windup: 3, recovery: 3, multiplier: 0.8, interruptible: true}
+  defense_chance: {parry: 0.2, dodge: 0.55, block: 0}
 
 - id: great_axe
   name: 雙手斧
   skills: [earth_splitter, whirl_swing, armor_crusher, steel_cleave]
+  basic_attack: {attack_type: slash, windup: 7, recovery: 7, multiplier: 1.5, interruptible: true}
+  defense_chance: {parry: 0.2, dodge: 0.25, block: 0.4}

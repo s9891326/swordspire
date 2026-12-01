@@ -33,6 +33,36 @@ type Weapon struct {
 	ID       string
 	Name     string
 	SkillIDs []string
+	// BasicAttack 是普通攻擊：單段、單體、可招架可格擋。
+	BasicAttack   BasicAttack
+	DefenseChance DefenseChance
+}
+
+// BasicAttack 是武器的普通攻擊。時間單位是 tick。
+type BasicAttack struct {
+	AttackType    AttackType
+	Windup        int
+	Recovery      int
+	Multiplier    float64
+	Interruptible bool
+}
+
+// DefenseChance 是自動防禦判定的基礎成功率，0 表示不使用該動作。
+type DefenseChance struct {
+	Parry float64
+	Dodge float64
+	Block float64
+}
+
+// AutoRules 是自動戰鬥共用的數值，機率介於 0 到 1。
+type AutoRules struct {
+	SPReserve            int     // 施放劍技後保留給防禦的 SP
+	AgilityChance        float64 // 每點敏捷增加的招架與迴避機率
+	ReactionCap          float64 // 招架與迴避機率各自的上限
+	DefendParryBonus     float64 // 以下三項是自動防禦模式增加的機率
+	DefendDodgeBonus     float64
+	DefendBlockBonus     float64
+	DefenderTargetChance float64 // 怪物單體攻擊指向自動防禦者的機率
 }
 
 // CombatRules 是整場戰鬥共用的數值。
@@ -49,6 +79,7 @@ type CombatRules struct {
 	Dodge       Reaction
 	Parry       Reaction
 	Block       Block
+	Auto        AutoRules
 }
 
 // Reaction 是迴避或招架的數值。時間單位是 tick。
@@ -109,6 +140,20 @@ func parseWeapon(o *object, id string, c *Content) Weapon {
 		}
 		w.SkillIDs = append(w.SkillIDs, s)
 	}
+	if b := o.object("basic_attack"); b != nil {
+		w.BasicAttack = BasicAttack{
+			AttackType:    b.attackType("attack_type"),
+			Windup:        b.integer("windup", 1),
+			Recovery:      b.integer("recovery", 0),
+			Multiplier:    b.positive("multiplier"),
+			Interruptible: b.boolean("interruptible"),
+		}
+		b.done()
+	}
+	if d := o.object("defense_chance"); d != nil {
+		w.DefenseChance = DefenseChance{Parry: d.ratio("parry"), Dodge: d.ratio("dodge"), Block: d.ratio("block")}
+		d.done()
+	}
 	return w
 }
 
@@ -120,6 +165,7 @@ func parseCombatRules(o *object) CombatRules {
 	r.Dodge = parseReaction(o, "dodge")
 	r.Parry = parseReaction(o, "parry")
 	r.Block = parseBlock(o, "block")
+	r.Auto = parseAutoRules(o, "auto")
 	// 需求：招架窗口比迴避窄。
 	if r.Dodge.Window > 0 && r.Parry.Window >= r.Dodge.Window {
 		o.failField("parry", "window 必須小於 dodge 的 window")
@@ -129,6 +175,23 @@ func parseCombatRules(o *object) CombatRules {
 		o.failField("sp_regen_busy", "必須小於 sp_regen_idle")
 	}
 	return r
+}
+
+func parseAutoRules(parent *object, key string) AutoRules {
+	o := parent.object(key)
+	if o == nil {
+		return AutoRules{}
+	}
+	defer o.done()
+	return AutoRules{
+		SPReserve:            o.integer("sp_reserve", 0),
+		AgilityChance:        o.ratio("agility_chance"),
+		ReactionCap:          o.ratio("reaction_cap"),
+		DefendParryBonus:     o.ratio("defend_parry_bonus"),
+		DefendDodgeBonus:     o.ratio("defend_dodge_bonus"),
+		DefendBlockBonus:     o.ratio("defend_block_bonus"),
+		DefenderTargetChance: o.ratio("defender_target_chance"),
+	}
 }
 
 func parseReaction(parent *object, key string) Reaction {
