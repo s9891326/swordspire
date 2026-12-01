@@ -11,13 +11,25 @@
       <h1>劍塔紀元</h1>
       <span id="floor" hidden></span>
       <label>戰報風格 <select id="style" disabled></select></label>
+      <span id="user" hidden>
+        <span id="username"></span>
+        <button id="logout" type="button">登出</button>
+      </span>
     </header>
     <p id="notice" role="alert" hidden>
       <span id="notice-text"></span>
       <button id="retry" type="button" hidden>重新連線</button>
     </p>
     <main>
-      <section id="lobby">
+      <section id="auth" hidden>
+        <form id="auth-form">
+          <label>帳號 <input id="auth-username" autocomplete="username" required /></label>
+          <label>密碼 <input id="auth-password" type="password" autocomplete="current-password" required /></label>
+          <button type="submit" value="login">登入</button>
+          <button type="submit" value="register">註冊</button>
+        </form>
+      </section>
+      <section id="lobby" hidden>
         <form id="start-form">
           <label>武器 <select id="weapon" disabled></select></label>
           <button id="start" type="submit" disabled>出戰</button>

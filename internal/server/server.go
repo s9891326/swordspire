@@ -13,12 +13,14 @@ import (
 
 const readHeaderTimeout = 5 * time.Second
 
-// NewHandler 建立 HTTP 路由；ws 處理 WebSocket 連線，battleOptions 回傳開戰選項。
-func NewHandler(ws, battleOptions http.Handler) http.Handler {
+// NewHandler 建立 HTTP 路由；ws 處理 WebSocket 連線，battleOptions 回傳開戰選項，
+// accounts 處理其餘的 /api 路徑。
+func NewHandler(ws, battleOptions, accounts http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handleHealth)
 	mux.Handle("GET /ws", ws)
 	mux.Handle("GET /api/battle/options", battleOptions)
+	mux.Handle("/api/", accounts)
 	return mux
 }
 

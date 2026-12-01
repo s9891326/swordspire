@@ -46,6 +46,7 @@ header h1 {
 }
 
 select,
+input,
 button {
   font: inherit;
   color: inherit;
@@ -79,9 +80,11 @@ main,
   gap: 0.75rem;
 }
 
-#start-form {
+#start-form,
+#auth-form {
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 1rem;
   padding: 3rem 0;
 }

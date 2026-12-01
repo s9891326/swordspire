@@ -12,6 +12,9 @@ const (
 	EnvAddr       = "SWORDSPIRE_ADDR"
 	EnvLogLevel   = "SWORDSPIRE_LOG_LEVEL"
 	EnvContentDir = "SWORDSPIRE_CONTENT_DIR"
+	// EnvDatabaseURL 是 PostgreSQL 連線字串，必填。
+	EnvDatabaseURL  = "SWORDSPIRE_DATABASE_URL"
+	EnvCookieSecure = "SWORDSPIRE_COOKIE_SECURE"
 
 	defaultAddr       = "127.0.0.1:8080"
 	defaultContentDir = "content"
@@ -22,11 +25,28 @@ type Config struct {
 	Addr       string
 	LogLevel   slog.Level
 	ContentDir string // 遊戲內容目錄
+	// DatabaseURL 含密碼，不可寫進日誌。
+	DatabaseURL  string
+	CookieSecure bool // 登入 cookie 是否加上 Secure
 }
 
 // Load 透過 getenv 讀取設定；未設定或空字串時使用預設值。
 func Load(getenv func(string) string) (Config, error) {
-	cfg := Config{Addr: defaultAddr, LogLevel: slog.LevelInfo, ContentDir: defaultContentDir}
+	cfg := Config{
+		Addr: defaultAddr, LogLevel: slog.LevelInfo, ContentDir: defaultContentDir,
+		DatabaseURL: getenv(EnvDatabaseURL), CookieSecure: true,
+	}
+	if cfg.DatabaseURL == "" {
+		return Config{}, fmt.Errorf("必須設定 %s（PostgreSQL 連線字串）", EnvDatabaseURL)
+	}
+
+	if v := getenv(EnvCookieSecure); v != "" {
+		secure, err := strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("%s=%q 格式錯誤（可用 true、false）: %w", EnvCookieSecure, v, err)
+		}
+		cfg.CookieSecure = secure
+	}
 
 	if v := getenv(EnvContentDir); v != "" {
 		cfg.ContentDir = v

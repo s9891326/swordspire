@@ -7,7 +7,8 @@
 | 後端 | Go | goroutine 適合「一場戰鬥一個房間」的模型 |
 | 即時通訊 | WebSocket（`github.com/coder/websocket`） | 雙向、瀏覽器原生支援 |
 | 帳號等 API | `net/http` | 需求簡單，先不引入框架 |
-| 資料庫 | PostgreSQL | 製作與交易需要可靠的 transaction |
+| 資料庫 | PostgreSQL（`github.com/jackc/pgx/v5`） | 製作與交易需要可靠的 transaction；標準庫沒有驅動，migration 自行實作（見 [database.md](database.md)） |
+| 密碼雜湊 | argon2id（`golang.org/x/crypto`） | ACC-01；標準庫沒有 argon2 與 bcrypt |
 | 前端 | TypeScript + Vite | 文字介面不需要遊戲引擎 |
 | 遊戲內容 | YAML（`go.yaml.in/yaml/v3`） | 可讀、可版控、啟動時驗證 |
 
@@ -53,6 +54,10 @@ migrations/          資料庫 migration
 
 - `GET /healthz`：健康檢查。
 - `GET /api/battle/options`：開戰前的選項。`weapons` 與 `styles` 每項含 `id`、`name`；`tick_ms` 是一個 tick 的毫秒數。
+- `POST /api/register`、`POST /api/login`：內文是 JSON `username`、`password`（`Content-Type` 必須是 `application/json`）；成功回 `username`（註冊 201、登入 200 並設定 session cookie）。註冊不自動登入。
+- `POST /api/logout`：讓目前的 session 失效、清除 cookie，回 204。
+- `GET /api/session`：回目前登入的 `username`，未登入回 401。
+- 帳號 API 的錯誤是 `code` 與 `message`；`code` 有 `invalid_input`（400、415）、`username_taken`（409）、`bad_credentials`、`unauthorized`（401）、`internal`（500）。
 
 ## 核心原則
 
@@ -80,7 +85,8 @@ migrations/          資料庫 migration
 
 目前已實作 `battle.start`、`report.style`、`battle.snapshot`、`battle.events`、`error`。
 
-- 端點是 `GET /ws`，只接受同來源的瀏覽器連線與文字訊息。
+- 端點是 `GET /ws`，只接受同來源的瀏覽器連線與文字訊息。需帶有效的 session cookie，否則回 401。
+- 同一帳號只保留最新的連線。伺服器主動中斷時的關閉碼：`4001` 被新連線取代、`4002` 已登出、`1001` 伺服器關閉。
 - 客戶端訊息的 `seq` 是客戶端遞增的正整數；外層與 `data` 都拒絕未知欄位。伺服器訊息只有 `error` 帶 `seq`（格式錯誤到讀不出 `seq` 時省略）。
 - `error` 的 `data` 是 `code` 與 `message`；`code` 有 `bad_message`、`unknown_type`、`invalid_data`、`rate_limited`、`battle_in_progress`、`no_battle`、`internal`。
 - `battle.snapshot`：`style`、`styles`（可選風格）、`floor`、`tick`、`ended`、`victory`、`fighters`、`lines`（目前為止的全部戰報）。

@@ -12,13 +12,19 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/s9891326/swordspire/internal/account"
 	"github.com/s9891326/swordspire/internal/config"
 	"github.com/s9891326/swordspire/internal/content"
 	"github.com/s9891326/swordspire/internal/gateway"
 	"github.com/s9891326/swordspire/internal/server"
+	"github.com/s9891326/swordspire/internal/storage"
+	"github.com/s9891326/swordspire/migrations"
 )
 
-const shutdownTimeout = 10 * time.Second
+const (
+	shutdownTimeout = 10 * time.Second
+	startupTimeout  = 30 * time.Second // 連線資料庫與 migration
+)
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -49,19 +55,47 @@ func run(ctx context.Context) error {
 		"items", len(gameContent.Items), "monsters", len(gameContent.Monsters),
 		"styles", len(gameContent.Styles))
 
+	store, err := openStore(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return fmt.Errorf("監聽 %s: %w", cfg.Addr, err)
 	}
 	slog.Info("伺服器啟動", "addr", ln.Addr().String())
 
-	ws := gateway.New(gameContent, gateway.Options{})
+	handler, ws := newHandler(gameContent, account.NewService(store, account.Options{}), cfg.CookieSecure)
 	// HTTP 關閉流程不處理 WebSocket 連線，由閘道自行中斷。
 	defer ws.Close()
 
-	if err := server.Run(ctx, ln, server.NewHandler(ws, http.HandlerFunc(ws.ServeCatalog)), shutdownTimeout); err != nil {
+	if err := server.Run(ctx, ln, handler, shutdownTimeout); err != nil {
 		return err
 	}
 	slog.Info("伺服器已關閉")
 	return nil
+}
+
+// openStore 連線資料庫並升級到最新版本，在接受連線前完成。
+func openStore(ctx context.Context, url string) (*storage.Store, error) {
+	ctx, cancel := context.WithTimeout(ctx, startupTimeout)
+	defer cancel()
+	store, err := storage.Open(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	if err := store.Migrate(ctx, migrations.Files); err != nil {
+		store.Close()
+		return nil, err
+	}
+	return store, nil
+}
+
+// newHandler 組裝 HTTP 路由與 WebSocket 閘道。
+func newHandler(c *content.Content, accounts *account.Service, cookieSecure bool) (http.Handler, *gateway.Gateway) {
+	ws := gateway.New(c, accounts, gateway.Options{})
+	api := account.NewHandler(accounts, account.HandlerOptions{SecureCookie: cookieSecure, OnLogout: ws.Disconnect})
+	return server.NewHandler(ws, http.HandlerFunc(ws.ServeCatalog), api), ws
 }

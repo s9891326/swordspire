@@ -16,9 +16,28 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
+	"github.com/s9891326/swordspire/internal/account"
 	"github.com/s9891326/swordspire/internal/battle"
 	"github.com/s9891326/swordspire/internal/content"
 )
+
+// 伺服器主動中斷連線時使用的應用程式關閉碼，客戶端據此顯示原因。
+const (
+	// StatusReplaced 表示同一帳號有了新連線。
+	StatusReplaced websocket.StatusCode = 4001
+	// StatusLoggedOut 表示這次登入已登出。
+	StatusLoggedOut websocket.StatusCode = 4002
+)
+
+var (
+	errReplaced  = errors.New("已在其他地方連線")
+	errLoggedOut = errors.New("已登出")
+)
+
+// Authenticator 驗證 session token；無效時回傳 account.ErrUnauthorized。
+type Authenticator interface {
+	Authenticate(ctx context.Context, token string) (account.Identity, error)
+}
 
 // Options 是閘道的連線限制，零值欄位使用預設值。
 type Options struct {
@@ -64,20 +83,61 @@ func (o Options) withDefaults() Options {
 // Gateway 是 WebSocket 端點。
 type Gateway struct {
 	content *content.Content
+	auth    Authenticator
 	opts    Options
 
 	ctx    context.Context // Close 時取消
 	cancel context.CancelFunc
 
-	mu     sync.Mutex // 保護 closed 與 conns.Add 的先後
+	mu     sync.Mutex // 保護 closed、online 與 conns.Add 的先後
 	closed bool
+	online map[int64]*connection // 每個帳號唯一有效的連線
 	conns  sync.WaitGroup
 }
 
+// connection 是一個帳號的有效連線。
+type connection struct {
+	sessionID string
+	kick      context.CancelCauseFunc // 以指定原因中斷連線
+}
+
 // New 建立閘道。
-func New(c *content.Content, opts Options) *Gateway {
+func New(c *content.Content, auth Authenticator, opts Options) *Gateway {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Gateway{content: c, opts: opts.withDefaults(), ctx: ctx, cancel: cancel}
+	return &Gateway{
+		content: c, auth: auth, opts: opts.withDefaults(), ctx: ctx, cancel: cancel,
+		online: make(map[int64]*connection),
+	}
+}
+
+// Disconnect 中斷用指定登入建立的連線，在登出時呼叫。
+func (g *Gateway) Disconnect(sessionID string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, c := range g.online {
+		if c.sessionID == sessionID {
+			c.kick(errLoggedOut)
+		}
+	}
+}
+
+// register 讓 c 成為帳號的有效連線，並中斷原本的連線。
+func (g *Gateway) register(accountID int64, c *connection) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if old := g.online[accountID]; old != nil {
+		old.kick(errReplaced)
+	}
+	g.online[accountID] = c
+}
+
+// unregister 移除 c；已被新連線取代時不動新連線。
+func (g *Gateway) unregister(accountID int64, c *connection) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.online[accountID] == c {
+		delete(g.online, accountID)
+	}
 }
 
 // Close 中斷所有連線並等待它們的戰鬥房間結束，之後拒絕新連線。
@@ -90,7 +150,7 @@ func (g *Gateway) Close() {
 	g.conns.Wait()
 }
 
-// ServeHTTP 接受 WebSocket 連線並服務到它中斷為止。跨來源的瀏覽器連線會被拒絕。
+// ServeHTTP 接受已登入的 WebSocket 連線並服務到它中斷為止。跨來源的瀏覽器連線會被拒絕。
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	g.mu.Lock()
 	if g.closed {
@@ -102,6 +162,18 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	g.mu.Unlock()
 	defer g.conns.Done()
 
+	token := account.Token(r)
+	identity, err := g.auth.Authenticate(r.Context(), token)
+	if errors.Is(err, account.ErrUnauthorized) {
+		http.Error(w, err.Error(), http.StatusUnauthorized)
+		return
+	}
+	if err != nil {
+		slog.Error("驗證 WebSocket 連線失敗", "error", err)
+		http.Error(w, "伺服器發生錯誤", http.StatusInternalServerError)
+		return
+	}
+
 	ws, err := websocket.Accept(w, r, nil)
 	if err != nil { // Accept 已寫出錯誤回應
 		slog.Debug("拒絕 WebSocket 連線", "error", err)
@@ -111,24 +183,46 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithCancel(r.Context())
 	s := &session{gateway: g, ws: ws}
-	// 關閉閘道時送出關閉原因並讓讀取返回。
+	// 關閉閘道、被新連線取代或登出時，送出關閉原因並讓讀取返回。
+	kicked, kick := context.WithCancelCause(g.ctx)
 	closed := make(chan struct{})
-	stop := context.AfterFunc(g.ctx, func() {
+	stop := context.AfterFunc(kicked, func() {
 		defer close(closed)
-		_ = ws.Close(websocket.StatusGoingAway, "伺服器關閉")
+		status, reason := closeReason(context.Cause(kicked))
+		_ = ws.Close(status, reason)
 	})
+
+	conn := &connection{sessionID: identity.SessionID, kick: kick}
+	g.register(identity.Account.ID, conn)
+	defer g.unregister(identity.Account.ID, conn)
+	// 登記後再驗證一次：兩次驗證之間登出時，Disconnect 可能還看不到這條連線。
+	if _, err := g.auth.Authenticate(ctx, token); errors.Is(err, account.ErrUnauthorized) {
+		kick(errLoggedOut)
+	}
 
 	s.wg.Go(func() { s.keepAlive(ctx) })
 	err = s.read(ctx)
-	slog.Debug("WebSocket 連線結束", "error", err)
+	slog.Debug("WebSocket 連線結束", "account", identity.Account.ID, "error", err)
 
 	if !stop() {
 		<-closed
 	}
 	cancel()
+	kick(nil) // 釋放 context
 	// 連線多半已中斷，這裡只確保資源釋放。
 	_ = ws.CloseNow()
 	s.wg.Wait()
+}
+
+func closeReason(cause error) (websocket.StatusCode, string) {
+	switch {
+	case errors.Is(cause, errReplaced):
+		return StatusReplaced, errReplaced.Error()
+	case errors.Is(cause, errLoggedOut):
+		return StatusLoggedOut, errLoggedOut.Error()
+	default:
+		return websocket.StatusGoingAway, "伺服器關閉"
+	}
 }
 
 // session 是一條連線。room 與 sub 只由讀取 goroutine 使用。

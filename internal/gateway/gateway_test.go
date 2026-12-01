@@ -13,6 +13,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/s9891326/swordspire/internal/account"
 	"github.com/s9891326/swordspire/internal/battle"
 	"github.com/s9891326/swordspire/internal/content"
 )
@@ -43,7 +44,7 @@ func serve(t *testing.T, opts Options) (*Gateway, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := New(c, opts)
+	g := New(c, newFakeAuth(), opts)
 	srv := httptest.NewServer(g)
 	t.Cleanup(func() {
 		g.Close()
@@ -54,9 +55,14 @@ func serve(t *testing.T, opts Options) (*Gateway, string) {
 
 func dial(t *testing.T, url string) *client {
 	t.Helper()
+	return dialAs(t, url, newToken())
+}
+
+func dialAs(t *testing.T, url, token string) *client {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), waitLimit)
 	t.Cleanup(cancel)
-	conn, _, err := websocket.Dial(ctx, url, nil)
+	conn, _, err := websocket.Dial(ctx, url, withToken(token))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +269,7 @@ func TestCrossOriginRejected(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), waitLimit)
 	defer cancel()
 	conn, resp, err := websocket.Dial(ctx, url, &websocket.DialOptions{
-		HTTPHeader: http.Header{"Origin": {"https://evil.example"}},
+		HTTPHeader: http.Header{"Origin": {"https://evil.example"}, "Cookie": {account.CookieName + "=" + newToken()}},
 	})
 	if err == nil {
 		_ = conn.CloseNow()
@@ -312,7 +318,7 @@ func TestClose(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), waitLimit)
 	defer cancel()
-	conn, resp, err := websocket.Dial(ctx, url, nil)
+	conn, resp, err := websocket.Dial(ctx, url, withToken(newToken()))
 	if err == nil {
 		_ = conn.CloseNow()
 		t.Fatal("關閉後應拒絕新連線")
@@ -327,7 +333,7 @@ func TestKeepAliveDisconnectsDeadClient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := New(c, Options{PingInterval: 10 * time.Millisecond, WriteTimeout: 50 * time.Millisecond})
+	g := New(c, newFakeAuth(), Options{PingInterval: 10 * time.Millisecond, WriteTimeout: 50 * time.Millisecond})
 	defer g.Close()
 	ended := make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

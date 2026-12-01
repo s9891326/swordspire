@@ -13,11 +13,23 @@
 
 ## 狀態
 
-開發中（M1 單人戰鬥）。目前可在網頁上選武器，觀看角色自動對戰一隻怪。
+開發中（M1 單人戰鬥）。目前可在網頁上註冊登入、選武器，觀看角色自動對戰一隻怪。
 
 ## 啟動與測試
 
-需要 Go 1.27 與 Node.js 24 以上。先啟動伺服器：
+需要 Go 1.27、Node.js 24 以上與 Docker（或自備 PostgreSQL）。先啟動資料庫：
+
+```powershell
+docker compose up -d --wait
+```
+
+設定資料庫連線字串（目前的終端機有效）：
+
+```powershell
+$env:SWORDSPIRE_DATABASE_URL = "postgres://swordspire:swordspire@127.0.0.1:5432/swordspire?sslmode=disable"
+```
+
+再啟動伺服器（會自動升級資料庫結構，備份方式見[資料庫](docs/database.md)）：
 
 ```powershell
 go run ./cmd/server
@@ -65,6 +77,7 @@ npm --prefix web run build
 | [非功能需求](docs/requirements/07-non-functional.md) | 效能、安全、測試、維運 |
 | [系統架構](docs/architecture.md) | 技術選型、模組、通訊協定 |
 | [開發路線與 Issue 清單](docs/roadmap.md) | 里程碑、待開 issue、相依關係 |
+| [資料庫](docs/database.md) | 本機資料庫、migration、備份與還原 |
 
 ## 技術
 
