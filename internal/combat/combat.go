@@ -32,6 +32,8 @@ type Rules struct {
 	// SP 回復量，單位是每 10 tick 回復的點數；可行動時用 Idle，其餘階段用 Busy。
 	SPRegenIdle int
 	SPRegenBusy int
+	// BreakDuration 是攻擊被招架後的破綻時間，至少 1。
+	BreakDuration Tick
 }
 
 // Attack 是一種攻擊動作的定義。
@@ -57,19 +59,24 @@ type Fighter struct {
 	Weaknesses  []content.AttackType
 	BasicAttack Attack
 	Skills      []Skill
+	Defenses    Defenses
 }
 
 // Phase 是參戰者目前在動作生命週期中的階段。
 type Phase string
 
-// 動作生命週期：PhaseReady → PhaseWindup → 判定 → PhaseRecovery → PhaseReady；
+// 攻擊的生命週期：PhaseReady → PhaseWindup → 判定 → PhaseRecovery → PhaseReady；
 // 多段判定時，兩段之間為 PhaseActive。
+// 防禦的生命週期：PhaseReady → PhaseWindup → PhaseGuard → PhaseRecovery → PhaseReady。
+// 攻擊被招架時進入 PhaseBroken（破綻），時間到後回到 PhaseReady。
 const (
 	PhaseReady    Phase = "ready"
 	PhaseWindup   Phase = "windup"
 	PhaseActive   Phase = "active"
 	PhaseRecovery Phase = "recovery"
 	PhaseDefeated Phase = "defeated"
+	PhaseGuard    Phase = "guard"
+	PhaseBroken   Phase = "broken"
 )
 
 // State 是參戰者目前的狀態。
@@ -77,10 +84,11 @@ type State struct {
 	HP    int
 	SP    int
 	Phase Phase
-	// PhaseEnd 是目前階段結束的 tick：前搖與判定中為下一段判定的 tick，
-	// 硬直時為恢復行動的 tick；其他階段為 0。
+	// PhaseEnd 是目前階段結束的 tick：攻擊的前搖與判定中為下一段判定的 tick，
+	// 防禦前搖為架勢生效的 tick，迴避與招架架勢為窗口關閉的 tick，
+	// 硬直與破綻時為結束的 tick；其他階段（含格擋架勢）為 0。
 	PhaseEnd Tick
-	TargetID string // 前搖與判定中鎖定的目標
+	TargetID string // 攻擊的前搖與判定中鎖定的目標
 }
 
 type fighter struct {
@@ -89,13 +97,18 @@ type fighter struct {
 	action     action          // 最近一次被接受的動作
 	readyAt    map[string]Tick // 劍技 ID → 冷卻結束的 tick
 	spProgress int             // 尚未滿 1 點的 SP 回復量
+	// 尚未滿 1 點的格擋消耗；解除架勢後保留，避免反覆格擋規避消耗。
+	drainProgress int
+	parried       bool // 本 tick 招架成功
 }
 
 type action struct {
 	kind     CommandKind
 	skillID  string
-	attack   Attack
+	attack   Attack // 只用於攻擊
 	hitsLeft int
+	window   Tick // 只用於迴避與招架
+	recovery Tick
 }
 
 // Battle 是一場戰鬥。
@@ -125,6 +138,7 @@ func New(rules Rules, fighters []Fighter, rng Random) (*Battle, error) {
 		}
 		f.Weaknesses = slices.Clone(f.Weaknesses)
 		f.Skills = slices.Clone(f.Skills)
+		f.Defenses = f.Defenses.clone()
 		entry := &fighter{
 			Fighter: f,
 			State:   State{HP: f.MaxHP, SP: f.MaxSP, Phase: PhaseReady},
@@ -169,6 +183,8 @@ func (r Rules) validate() error {
 		return errors.New("傷害浮動必須滿足 0 < 下限 <= 上限")
 	case r.SPRegenBusy < 0 || r.SPRegenIdle < r.SPRegenBusy:
 		return errors.New("SP 回復量必須滿足 0 <= 行動中 <= 可行動")
+	case r.BreakDuration < 1:
+		return errors.New("破綻時間必須至少 1 tick")
 	}
 	return nil
 }
@@ -197,7 +213,7 @@ func (f Fighter) validate() error {
 		}
 		seen[s.ID] = true
 	}
-	return nil
+	return f.Defenses.validate()
 }
 
 func (a Attack) validate() error {

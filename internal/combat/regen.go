@@ -1,6 +1,6 @@
 package combat
 
-// spRegenPeriod 是 Rules 中 SP 回復量對應的 tick 數。
+// spRegenPeriod 是每秒 SP 回復量與格擋消耗量對應的 tick 數。
 const spRegenPeriod = 10
 
 // regen 回復一個 tick 的 SP。不足 1 點的部分累積到之後的 tick；SP 全滿時不累積。

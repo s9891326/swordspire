@@ -31,6 +31,10 @@ const (
 	testRules = `- id: combat
   sp_regen_idle: 8
   sp_regen_busy: 3
+  break_duration: 30
+  dodge: {windup: 1, window: 6, recovery: 4, sp_cost: 15}
+  parry: {windup: 1, window: 4, recovery: 6, sp_cost: 8}
+  block: {windup: 1, recovery: 3, damage_multiplier: 0.3, sp_drain: 6, sp_per_hit: 10, break_recovery: 20}
 `
 	testMonster = `- id: wolf
   name: 灰狼
@@ -77,8 +81,13 @@ func TestLoad(t *testing.T) {
 			Multiplier: 1, Recovery: 4, Interruptible: true,
 		}},
 		Weapons: map[string]Weapon{"fang_blade": {ID: "fang_blade", Name: "牙刃", SkillIDs: []string{"bite"}}},
-		Rules:   CombatRules{SPRegenIdle: 8, SPRegenBusy: 3},
-		Items:   map[string]Item{"fang": {ID: "fang", Name: "狼牙"}},
+		Rules: CombatRules{
+			SPRegenIdle: 8, SPRegenBusy: 3, BreakDuration: 30,
+			Dodge: Reaction{Windup: 1, Window: 6, Recovery: 4, SPCost: 15},
+			Parry: Reaction{Windup: 1, Window: 4, Recovery: 6, SPCost: 8},
+			Block: Block{Windup: 1, Recovery: 3, DamageMultiplier: 0.3, SPDrain: 6, SPPerHit: 10, BreakRecovery: 20},
+		},
+		Items: map[string]Item{"fang": {ID: "fang", Name: "狼牙"}},
 		Monsters: map[string]Monster{"wolf": {
 			ID:         "wolf",
 			Name:       "灰狼",
@@ -153,6 +162,12 @@ func TestLoadErrors(t *testing.T) {
 		{"武器招式重複", weapon("[bite]", "[bite, bite]"), []string{`[0].skills[1]: 重複的招式 "bite"`}},
 		{"武器沒有招式", weapon("[bite]", "[]"), []string{"[0].skills: 至少需要一個招式"}},
 		{"行動中回復不較慢", rules("sp_regen_busy: 3", "sp_regen_busy: 8"), []string{"[0].sp_regen_busy: 必須小於 sp_regen_idle"}},
+		{"招架窗口不較窄", rules("window: 4", "window: 6"), []string{"[0].parry: window 必須小於 dodge 的 window"}},
+		{"迴避窗口為零", rules("window: 6", "window: 0"), []string{"[0].dodge.window"}},
+		{"缺招架", rules("  parry: {windup: 1, window: 4, recovery: 6, sp_cost: 8}\n", ""), []string{"[0].parry: 缺少必填欄位"}},
+		{"格擋沒有減傷", rules("damage_multiplier: 0.3", "damage_multiplier: 1"), []string{"[0].block.damage_multiplier: 必須小於 1"}},
+		{"格擋不耗 SP", rules("sp_drain: 6", "sp_drain: 0"), []string{"[0].block.sp_drain"}},
+		{"防禦欄位打錯", rules("sp_cost: 15", "sp_cost: 15, sp: 1"), []string{"[0].dodge.sp: 未知的欄位"}},
 		{"未知規則", rules("id: combat", "id: other"), []string{`[0].id: 未知的規則 "other"`, `rules: 缺少 ID 為 "combat"`}},
 		{"缺名稱", replace("  name: 灰狼\n", ""), []string{"monsters/wolf.yaml:1: [0].name: 缺少必填欄位"}},
 		{"缺數值", replace("    defense: 0\n", ""), []string{"monsters/wolf.yaml:4: [0].stats.defense: 缺少必填欄位"}},
