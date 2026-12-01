@@ -19,6 +19,7 @@ function party(you: string, ready: boolean[]): Party {
       mode: "attack" as const,
       ready: r,
       leader: i === 0,
+      offline: false,
     })),
   };
 }

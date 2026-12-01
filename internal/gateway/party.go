@@ -151,9 +151,13 @@ func (s *session) depart(ctx context.Context, req request) error {
 		slog.Error("建立戰鬥失敗", "error", err)
 		return s.fail(ctx, req.Seq, codeInternal, "無法開始戰鬥")
 	}
-	// 出發後斷線或換新連線的成員不訂閱房間，角色仍參戰並結算。
+	accounts := make([]int64, len(departure.Members))
 	for i, m := range departure.Members {
-		if member := s.gateway.session(m.AccountID, m.Client); member != nil {
+		accounts[i] = m.AccountID
+	}
+	// 離線的成員不訂閱房間，角色仍參戰並結算。
+	for i, member := range s.gateway.startTrip(room, accounts) {
+		if member != nil {
 			member.watch(room, battle.PlayerID(i), "")
 		}
 	}

@@ -101,10 +101,11 @@ migrations/          資料庫 migration
 - `battle.snapshot`：`style`、`styles`（可選風格）、`floor`、`you`（自己的角色 ID）、`tick`、`ended`、`victory`、`fighters`、`lines`（目前為止的全部戰報）；分出勝負後附 `settlement`。
 - `battle.events`：`tick`、`ended`、`victory`、`fighters`、`lines`（這個 tick 新增的戰報）；狀態與戰報都沒變的 tick 不送。分出勝負的那一批附自己角色的 `settlement`（是否保存成功、這場的經驗 / 晶幣 / 素材 / 熟練度、等級與屬性點變化、解鎖的劍技）。
 - `fighters` 每項含 ID、名稱、隊伍、HP / SP 與上限、階段、模式；攻擊前搖與判定中附 `action`（招式、預兆、目標、下一段判定 tick）。欄位定義見 `internal/battle/message.go`。
-- 一條連線同時只觀看一場戰鬥，分出勝負後才能再開；房間沒有任何觀看者時回收（重連由 PTY-05 加入）。
+- 一條連線同時只觀看一場戰鬥，分出勝負後才能再開。房間不因沒有觀看者而停止；分出勝負後，沒有觀看者且沒有角色還在重連時限內才回收。
+- 重連：閘道記錄每個帳號最近一場仍存在的戰鬥，新連線建立時向房間要求接回，成功即收到 `battle.snapshot`，客戶端不需送訊息。時限由房間以 tick 計算，超過時通知組隊系統移除保留的位置。
 - 隊長出發時，全隊連線在房間啟動前訂閱同一個房間，各自收到 `battle.snapshot`，之後依相同順序收到 `battle.events`。`party.state` 與戰鬥訊息由不同 goroutine 送出，兩者之間沒有固定順序。
 - 沒有 `data` 欄位的組隊操作（`party.leave`、`party.depart`）仍需帶空物件。成功的組隊操作不另外回應，結果由 `party.state` 送給受影響的成員。
-- `party.state`：`party`（不在隊伍時為 null）、`reason`（`left`、`kicked`、`departed`、`returned`，一般變更省略）。`party` 含 `code`、`public`、`floor`、`floors`（可選起始層）、`you`（自己的成員 ID）、`in_battle`、`members`（`id`、`name`、`level`、`weapon`、`mode`、`ready`、`leader`）。
+- `party.state`：`party`（不在隊伍時為 null）、`reason`（`left`、`kicked`、`departed`、`returned`，一般變更省略）。`party` 含 `code`、`public`、`floor`、`floors`（可選起始層）、`you`（自己的成員 ID）、`in_battle`、`members`（`id`、`name`、`level`、`weapon`、`mode`、`ready`、`leader`、`offline`）。
 - `party.list` 回應：`floor`、`parties`（`code`、`floor`、`leader`、`members`、`max`）。
 - 組隊狀態由 `party.Service` 以單一鎖依序修改，成員看到一致的順序；跟不上進度的連線會被中斷。
 

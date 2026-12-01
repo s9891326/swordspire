@@ -278,7 +278,7 @@ func TestBattleModes(t *testing.T) {
 	must(t, s.SetMode(leader, combat.ModeAttack))
 	d, err := s.Depart(leader)
 	must(t, err)
-	want := []Departing{{leader, 1, combat.ModeAttack}, {member, 2, combat.ModeDefend}}
+	want := []Departing{{1, combat.ModeAttack}, {2, combat.ModeDefend}}
 	if !slices.Equal(d.Members, want) {
 		t.Errorf("出發成員 = %+v", d.Members)
 	}

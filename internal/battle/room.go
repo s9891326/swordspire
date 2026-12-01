@@ -37,6 +37,8 @@ const (
 var (
 	// ErrClosed 表示房間已關閉。
 	ErrClosed = errors.New("戰鬥房間已關閉")
+	// ErrGone 表示角色無法接回這場戰鬥。
+	ErrGone = errors.New("無法接回這場戰鬥")
 	// ErrUnknownWeapon 表示沒有這種武器。
 	ErrUnknownWeapon = errors.New("未知的武器")
 )
@@ -57,6 +59,8 @@ type Hero struct {
 	SkillIDs []string    // 可使用的劍技，需屬於這把武器
 	Mode     combat.Mode // 出發時選擇的戰鬥模式，空值是自動戰鬥
 	Settle   Settle      // nil 時不保存這位角色的結果
+	// Abandon 在角色超過重連時限時由房間 goroutine 呼叫，不可呼叫這個房間的方法；可為 nil。
+	Abandon func()
 }
 
 // Result 是一場戰鬥結束時玩家角色的結果。
@@ -88,6 +92,7 @@ type Room struct {
 	actors   map[string]narrate.Actor
 	players  []string          // 角色 ID，依進場順序
 	settles  map[string]Settle // 角色 ID → 結算函式
+	abandons map[string]func() // 角色 ID → 超過重連時限時的通知
 	opponent content.Monster
 	rng      *rand.Rand // 只由 Run 的 goroutine 使用
 
@@ -103,8 +108,9 @@ type Room struct {
 	events   []combat.Event // 整場戰鬥的事件，供重播戰報
 	last     []Fighter      // 上次廣播的參戰者狀態
 	subs     map[*Subscriber]bool
-	joined   bool           // 曾有人訂閱
-	hits     map[string]int // 角色 ID → 命中的段數
+	// away 是沒有訂閱者的角色剩餘的重連 tick 數，0 代表時限已過；尚未訂閱的角色也算。
+	away map[string]int
+	hits map[string]int // 角色 ID → 命中的段數
 	// settlements 在分出勝負並結算後設定，以角色 ID 索引。
 	settlements map[string]*Settlement
 }
@@ -119,6 +125,8 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand) (*Room, error) {
 		content:     c,
 		actors:      map[string]narrate.Actor{},
 		settles:     map[string]Settle{},
+		abandons:    map[string]func(){},
+		away:        map[string]int{},
 		rng:         rng,
 		commands:    make(chan func()),
 		over:        make(chan struct{}),
@@ -153,6 +161,8 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand) (*Room, error) {
 		r.players = append(r.players, id)
 		r.modes[id] = mode
 		r.settles[id] = hero.Settle
+		r.abandons[id] = hero.Abandon
+		r.away[id] = c.Rules.ReconnectTicks
 		r.actors[id] = narrate.Actor{Name: hero.Name, Team: playerTeam, MaxHP: player.MaxHP, BasicMotion: weapon.BasicAttack.Motion}
 	}
 	def, ok := c.Monsters[c.Rules.OpponentID]
@@ -174,8 +184,9 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand) (*Room, error) {
 	return r, nil
 }
 
-// Run 推進戰鬥：每收到一個 ticks 值推進一個 tick，分出勝負後不再推進。
-// ctx 取消、曾有人訂閱而現在沒有訂閱者，或沒人訂閱過的戰鬥分出勝負時返回。Run 只能呼叫一次。
+// Run 推進戰鬥：每收到一個 ticks 值推進一個 tick，分出勝負後戰鬥不再推進，只計算重連時限。
+// 沒有人觀看的戰鬥照常進行。ctx 取消，或分出勝負後沒有訂閱者、也沒有角色還能接回時返回。
+// Run 只能呼叫一次。
 func (r *Room) Run(ctx context.Context, ticks <-chan time.Time) {
 	defer func() {
 		for s := range r.subs {
@@ -183,22 +194,40 @@ func (r *Room) Run(ctx context.Context, ticks <-chan time.Time) {
 		}
 		close(r.done)
 	}()
-	for !r.joined || len(r.subs) > 0 {
+	for !r.ended() || len(r.subs) > 0 || r.awaiting() {
 		select {
 		case <-ctx.Done():
 			return
 		case command := <-r.commands:
 			command()
 		case <-ticks:
-			if _, ended := r.battle.Outcome(); ended {
-				ticks = nil
-				continue
+			r.expire()
+			if !r.ended() {
+				r.step(ctx)
 			}
-			r.step(ctx)
-			// 出發時全員都已斷線的房間：結算完就結束。
-			if _, ended := r.battle.Outcome(); ended && !r.joined {
-				return
-			}
+		}
+	}
+}
+
+func (r *Room) ended() bool {
+	_, ended := r.battle.Outcome()
+	return ended
+}
+
+// awaiting 回報是否還有角色在重連時限內。
+func (r *Room) awaiting() bool {
+	return slices.ContainsFunc(r.players, func(id string) bool { return r.away[id] > 0 })
+}
+
+// expire 讓斷線角色的重連時限經過一個 tick。
+func (r *Room) expire() {
+	for _, id := range r.players {
+		if r.away[id] == 0 {
+			continue
+		}
+		r.away[id]--
+		if abandon := r.abandons[id]; r.away[id] == 0 && abandon != nil {
+			abandon()
 		}
 	}
 }
@@ -217,12 +246,24 @@ func (r *Room) Subscribe(player, style string) *Subscriber {
 	return s
 }
 
-// Join 訂閱進行中的房間。player 是觀看者的角色 ID，決定快照中的自己與附上的結算。
-// 第一則訊息是 battle.snapshot；style 不存在時使用混合風格。
+// Join 訂閱進行中的房間，也用於斷線的角色接回。player 是觀看者的角色 ID，決定快照中的自己
+// 與附上的結算。第一則訊息是 battle.snapshot；style 不存在時使用混合風格。
+//
+// 角色超過重連時限，或戰鬥已分出勝負而角色沒有在分出勝負前斷線時回傳 ErrGone。
 func (r *Room) Join(ctx context.Context, player, style string) (*Subscriber, error) {
 	s := newSubscriber(player)
-	if err := r.do(ctx, func() { r.add(s, style) }); err != nil {
+	var joined bool
+	err := r.call(ctx, func() {
+		remaining, away := r.away[player]
+		if joined = remaining > 0 || (!away && !r.ended()); joined {
+			r.add(s, style)
+		}
+	})
+	if err != nil {
 		return nil, err
+	}
+	if !joined {
+		return nil, ErrGone
 	}
 	return s, nil
 }
@@ -232,7 +273,7 @@ func newSubscriber(player string) *Subscriber {
 }
 
 func (r *Room) add(s *Subscriber, style string) {
-	r.joined = true
+	delete(r.away, s.player)
 	r.subs[s] = true
 	r.sendSnapshot(s, style)
 }
@@ -246,13 +287,28 @@ func (r *Room) SetStyle(ctx context.Context, s *Subscriber, style string) error 
 	})
 }
 
-// Leave 取消訂閱。
-func (r *Room) Leave(ctx context.Context, s *Subscriber) error {
-	return r.do(ctx, func() {
+// Leave 取消訂閱。held 回報角色是否因此 (或先前被移除時) 進入重連時限，之後可再 Join。
+func (r *Room) Leave(ctx context.Context, s *Subscriber) (held bool, err error) {
+	err = r.call(ctx, func() {
 		if r.subs[s] {
 			r.drop(s)
 		}
+		held = r.away[s.player] > 0
 	})
+	return held, err
+}
+
+// call 讓房間 goroutine 執行 command 並等它完成。
+func (r *Room) call(ctx context.Context, command func()) error {
+	finished := make(chan struct{})
+	if err := r.do(ctx, func() {
+		defer close(finished)
+		command()
+	}); err != nil {
+		return err
+	}
+	<-finished
+	return nil
 }
 
 // do 把 command 交給房間 goroutine 執行；回傳 nil 代表房間已收下。
@@ -362,9 +418,19 @@ func (r *Room) send(s *Subscriber, m Message) {
 	}
 }
 
+// drop 移除訂閱者。戰鬥中角色失去最後一個訂閱者時開始計算重連時限。
 func (r *Room) drop(s *Subscriber) {
 	delete(r.subs, s)
 	close(s.ch)
+	if r.ended() {
+		return
+	}
+	for other := range r.subs {
+		if other.player == s.player {
+			return
+		}
+	}
+	r.away[s.player] = r.content.Rules.ReconnectTicks
 }
 
 // update 組出給角色 player 的觀看者的更新。

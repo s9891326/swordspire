@@ -43,6 +43,7 @@ const (
   revive_hp_ratio: 0.3
   ai_stale_ticks: 100
   parry_threat: 50
+  reconnect_ticks: 600
   switch: {damage_multiplier: 1.5, sp_restore: 20}
   dodge: {windup: 1, window: 6, recovery: 4, sp_cost: 15}
   parry: {windup: 1, window: 4, recovery: 6, sp_cost: 8}
@@ -136,7 +137,7 @@ func TestLoad(t *testing.T) {
 			},
 			OpponentID:   "wolf",
 			PartyScaling: PartyScaling{HPPerMember: 0.5, HastePerMember: 0.1},
-			SPRegenIdle:  8, SPRegenBusy: 3, BreakDuration: 30, AIStaleTicks: 100, ParryThreat: 50,
+			SPRegenIdle:  8, SPRegenBusy: 3, BreakDuration: 30, AIStaleTicks: 100, ParryThreat: 50, ReconnectTicks: 600,
 			Switch: SwitchRules{DamageMultiplier: 1.5, SPRestore: 20},
 			Dodge:  Reaction{Windup: 1, Window: 6, Recovery: 4, SPCost: 15},
 			Parry:  Reaction{Windup: 1, Window: 4, Recovery: 6, SPCost: 8},
@@ -260,6 +261,7 @@ func TestLoadErrors(t *testing.T) {
 		{"缺切換數值", rules("  switch: {", "  swap: {"), []string{"[0].switch: 缺少必填欄位"}},
 		{"切換倍率小於一", rules("damage_multiplier: 1.5, sp_restore", "damage_multiplier: 0.5, sp_restore"), []string{"[0].switch.damage_multiplier: 必須至少為 1"}},
 		{"切換回復為負", rules("sp_restore: 20", "sp_restore: -1"), []string{"[0].switch.sp_restore"}},
+		{"重連時限為零", rules("reconnect_ticks: 600", "reconnect_ticks: 0"), []string{"[0].reconnect_ticks"}},
 		{"缺人數縮放", rules("  party_scaling: {", "  scaling: {"), []string{"[0].party_scaling: 缺少必填欄位"}},
 		{"縮放為負", rules("hp_per_member: 0.5", "hp_per_member: -1"), []string{"[0].party_scaling.hp_per_member"}},
 		{"縮短過多", rules("haste_per_member: 0.1", "haste_per_member: 0.2"), []string{"[0].party_scaling.haste_per_member: 必須小於 0.2"}},
