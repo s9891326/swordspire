@@ -48,7 +48,7 @@ gh pr list --state open --json number,title,headRefName,isDraft
 
 ## 5. CI 與合併
 
-- 合併由 `.github/workflows/ci.yml` 在所有檢查通過後自動 squash 合併並刪分支。不要自己執行 `gh pr merge`。
+- 合併由 `.github/workflows/ci.yml` 在所有檢查通過後自動 squash 合併並刪分支。所有檢查通過而 PR 仍未合併時，可以自行執行 `gh pr merge --squash --delete-branch`；檢查未跑完或失敗時不可合併。
 - 在 App 綁定 PR 並開啟 Auto-fix。不要輪詢 CI。
 - CI 失敗：修正、本機重跑檢查、push。
 - 收到合併完成的通知時：關閉仍開啟的 issue、看板設 Done、切回 `main` 並 pull。沒收到就留給下次的第 1 步。
@@ -63,7 +63,7 @@ gh pr list --state open --json number,title,headRefName,isDraft
 - CI 修了 3 次仍失敗
 - `ci.yml` 不存在，或沒有自動合併的 job
 
-不可用刪測試、跳過檢查、放寬 CI 的方式讓它通過；不可繞過 CI 手動合併。
+不可用刪測試、跳過檢查、放寬 CI 的方式讓它通過。
 
 ## 回報
 
