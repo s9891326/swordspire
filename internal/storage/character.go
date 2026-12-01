@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -17,12 +18,22 @@ const (
 	characterNameKey    = "characters_name_key"
 )
 
-// CreateCharacter 新增剛建立的角色（沒有熟練度與素材）。
+// CreateCharacter 新增剛建立的角色與它的起始道具、裝備（沒有熟練度）。
 // 帳號已有角色時回傳 account.ErrCharacterExists，名稱已存在時回傳 account.ErrNameTaken。
 func (s *Store) CreateCharacter(ctx context.Context, accountID int64, c account.Character) error {
-	_, err := s.pool.Exec(ctx,
-		`INSERT INTO characters (account_id, name, weapon_id, level) VALUES ($1, $2, $3, $4)`,
-		accountID, c.Name, c.WeaponID, c.Level)
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var id int64
+		if err := tx.QueryRow(ctx,
+			`INSERT INTO characters (account_id, name, weapon_id, level) VALUES ($1, $2, $3, $4) RETURNING id`,
+			accountID, c.Name, c.WeaponID, c.Level).Scan(&id); err != nil {
+			return err
+		}
+		if err := writeItems(ctx, tx, id, c.Items); err != nil {
+			return err
+		}
+		// 複製後寫入，不改呼叫端的資料。
+		return writeEquipment(ctx, tx, id, slices.Clone(c.Equipment))
+	})
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
 		switch pgErr.ConstraintName {
@@ -45,7 +56,7 @@ func (s *Store) CreateCharacter(ctx context.Context, accountID int64, c account.
 // Character 取得帳號的角色；沒有時回傳 account.ErrNoCharacter。
 func (s *Store) Character(ctx context.Context, accountID int64) (account.Character, error) {
 	var c account.Character
-	// 以同一個唯讀 transaction 讀三張表，避免讀到結算到一半的狀態。
+	// 以同一個唯讀 transaction 讀各張表，避免讀到結算到一半的狀態。
 	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 	err := pgx.BeginTxFunc(ctx, s.pool, opts, func(tx pgx.Tx) error {
 		var err error
@@ -59,7 +70,7 @@ func (s *Store) Character(ctx context.Context, accountID int64) (account.Charact
 }
 
 // UpdateCharacter 在單一 transaction 中鎖定角色、套用 change 並保存。
-// 名稱與武器不會被修改，素材只增不減。
+// 名稱不會被修改；數量歸零的道具移除，裝備只新增與修改。
 func (s *Store) UpdateCharacter(ctx context.Context, accountID int64, change func(*account.Character) error) (account.Character, error) {
 	var c account.Character
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -73,8 +84,8 @@ func (s *Store) UpdateCharacter(ctx context.Context, accountID int64, change fun
 		}
 		if _, err := tx.Exec(ctx,
 			`UPDATE characters SET level = $2, exp = $3, unspent_points = $4,
-			 strength_points = $5, agility_points = $6, coins = $7 WHERE id = $1`,
-			id, c.Level, c.Exp, c.UnspentPoints, c.StrengthPoints, c.AgilityPoints, c.Coins); err != nil {
+			 strength_points = $5, agility_points = $6, coins = $7, weapon_id = $8 WHERE id = $1`,
+			id, c.Level, c.Exp, c.UnspentPoints, c.StrengthPoints, c.AgilityPoints, c.Coins, c.WeaponID); err != nil {
 			return err
 		}
 		for weapon, points := range c.Proficiency {
@@ -85,20 +96,93 @@ func (s *Store) UpdateCharacter(ctx context.Context, accountID int64, change fun
 				return err
 			}
 		}
-		for item, quantity := range c.Items {
-			if _, err := tx.Exec(ctx,
-				`INSERT INTO character_items (character_id, item_id, quantity) VALUES ($1, $2, $3)
-				 ON CONFLICT (character_id, item_id) DO UPDATE SET quantity = excluded.quantity`,
-				id, item, quantity); err != nil {
-				return err
-			}
+		if err := writeItems(ctx, tx, id, c.Items); err != nil {
+			return err
 		}
-		return nil
+		return writeEquipment(ctx, tx, id, c.Equipment)
 	})
 	if err != nil {
 		return account.Character{}, fmt.Errorf("更新角色: %w", err)
 	}
 	return c, nil
+}
+
+// writeItems 保存道具數量，移除歸零的道具。
+func writeItems(ctx context.Context, tx pgx.Tx, characterID int64, items map[string]int) error {
+	for item, quantity := range items {
+		query := `INSERT INTO character_items (character_id, item_id, quantity) VALUES ($1, $2, $3)
+			 ON CONFLICT (character_id, item_id) DO UPDATE SET quantity = excluded.quantity`
+		args := []any{characterID, item, quantity}
+		if quantity == 0 {
+			query, args = `DELETE FROM character_items WHERE character_id = $1 AND item_id = $2`, args[:2]
+		}
+		if _, err := tx.Exec(ctx, query, args...); err != nil {
+			return err
+		}
+	}
+	for item, quantity := range items {
+		if quantity == 0 {
+			delete(items, item)
+		}
+	}
+	return nil
+}
+
+// writeEquipment 保存裝備，並把新裝備的編號填回 equipment。
+func writeEquipment(ctx context.Context, tx pgx.Tx, characterID int64, equipment []account.Equipment) error {
+	// 先清空所有欄位，交換裝備時才不會暫時違反唯一限制。
+	if _, err := tx.Exec(ctx, `UPDATE character_equipment SET slot = NULL WHERE character_id = $1`, characterID); err != nil {
+		return err
+	}
+	for i := range equipment {
+		e := &equipment[i]
+		args := []any{characterID, e.ItemID, string(e.Slot), e.Attack, e.Defense, e.Strength, e.Agility,
+			e.Enhance, e.Durability, e.MaxDurability}
+		if e.ID == 0 {
+			if err := tx.QueryRow(ctx,
+				`INSERT INTO character_equipment
+				 (character_id, item_id, slot, attack, defense, strength, agility, enhance, durability, max_durability)
+				 VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+				args...).Scan(&e.ID); err != nil {
+				return err
+			}
+			continue
+		}
+		tag, err := tx.Exec(ctx,
+			`UPDATE character_equipment SET item_id = $2, slot = NULLIF($3, ''), attack = $4, defense = $5,
+			 strength = $6, agility = $7, enhance = $8, durability = $9, max_durability = $10
+			 WHERE character_id = $1 AND id = $11`,
+			append(args, e.ID)...)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return fmt.Errorf("裝備 %d 不屬於這個角色", e.ID)
+		}
+	}
+	return nil
+}
+
+// readEquipment 依取得順序讀取角色的裝備。
+func readEquipment(ctx context.Context, tx pgx.Tx, characterID int64) ([]account.Equipment, error) {
+	rows, err := tx.Query(ctx,
+		`SELECT id, item_id, COALESCE(slot, ''), attack, defense, strength, agility, enhance, durability, max_durability
+		 FROM character_equipment WHERE character_id = $1 ORDER BY id`, characterID)
+	if err != nil {
+		return nil, err
+	}
+	var out []account.Equipment
+	var e account.Equipment
+	var slot string
+	if _, err := pgx.ForEachRow(rows, []any{&e.ID, &e.ItemID, &slot, &e.Attack, &e.Defense, &e.Strength, &e.Agility,
+		&e.Enhance, &e.Durability, &e.MaxDurability}, func() error {
+		e.Slot = account.Slot(slot)
+		out = append(out, e)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // readCharacter 讀取帳號的角色與它的資料表編號；lock 是附在角色查詢後的鎖定子句。
@@ -121,6 +205,9 @@ func readCharacter(ctx context.Context, tx pgx.Tx, accountID int64, lock string)
 	}
 	if c.Items, err = readCounts(ctx, tx,
 		`SELECT item_id, quantity FROM character_items WHERE character_id = $1`, id); err != nil {
+		return 0, account.Character{}, err
+	}
+	if c.Equipment, err = readEquipment(ctx, tx, id); err != nil {
 		return 0, account.Character{}, err
 	}
 	return id, c, nil

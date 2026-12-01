@@ -204,3 +204,36 @@ func fight(t *testing.T, c *content.Content, w content.Weapon, seed uint64) ([]c
 	t.Fatalf("%s 種子 %d：6000 tick 內沒有分出勝負", w.ID, seed)
 	return nil, nil
 }
+
+func TestItemLines(t *testing.T) {
+	c, err := content.Load(os.DirFS("../../content"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	actors := map[string]Actor{
+		"p1": {Name: "小雪", Team: "players", MaxHP: 200},
+		"p2": {Name: "阿岳", Team: "players", MaxHP: 150},
+	}
+	events := []combat.Event{
+		{Kind: combat.EventActionStarted, Command: combat.CommandItem, ActorID: "p1", TargetID: "p2", ItemID: "revive_crystal", ImpactTick: 15},
+		{Kind: combat.EventItemUsed, Command: combat.CommandItem, ActorID: "p1", TargetID: "p2", ItemID: "revive_crystal", Healed: 45, TargetHP: 45},
+		{Kind: combat.EventItemUsed, Command: combat.CommandItem, ActorID: "p1", TargetID: "p1", ItemID: "healing_potion", Healed: 80, TargetHP: 120},
+		{Kind: combat.EventInterrupted, Command: combat.CommandItem, ActorID: "p1", TargetID: "p2", ItemID: "healing_potion"},
+	}
+	for _, style := range []string{content.StyleMixed, content.StyleBrief} {
+		lines := New(c, style, "players", actors).Narrate(events)
+		if len(lines) != len(events) {
+			t.Fatalf("%s 行數 = %d", style, len(lines))
+		}
+		for i, want := range [][]string{{"復活水晶", "阿岳"}, {"復活水晶", "45/150"}, {"回復藥水", "+80", "120/200"}, {"回復藥水"}} {
+			for _, w := range want {
+				if !strings.Contains(lines[i].Text, w) {
+					t.Errorf("%s 第 %d 行 %q 缺少 %q", style, i, lines[i].Text, w)
+				}
+			}
+			if strings.Contains(lines[i].Text, "{") {
+				t.Errorf("未代換：%q", lines[i].Text)
+			}
+		}
+	}
+}

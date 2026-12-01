@@ -1,0 +1,35 @@
+# 裝備。slot 可用 main_hand、off_hand、body、accessory；主手與副手要指定武器。
+- id: iron_sword
+  name: 鐵製單手劍
+  kind: equipment
+  equipment: {slot: main_hand, weapon: sword_shield, attack: 8, defense: 0, strength: 0, agility: 0, durability: 100}
+
+- id: wooden_shield
+  name: 鑲鐵木盾
+  kind: equipment
+  equipment: {slot: off_hand, weapon: sword_shield, attack: 0, defense: 2, strength: 0, agility: 0, durability: 100}
+
+- id: iron_rapier
+  name: 鐵製細劍
+  kind: equipment
+  equipment: {slot: main_hand, weapon: rapier, attack: 8, defense: 0, strength: 0, agility: 0, durability: 80}
+
+- id: iron_great_axe
+  name: 鐵製雙手斧
+  kind: equipment
+  equipment: {slot: main_hand, weapon: great_axe, attack: 8, defense: 0, strength: 0, agility: 0, durability: 120}
+
+- id: padded_armor
+  name: 鋪棉護衣
+  kind: equipment
+  equipment: {slot: body, attack: 0, defense: 2, strength: 0, agility: 0, durability: 100}
+
+- id: leather_armor
+  name: 硬皮胸甲
+  kind: equipment
+  equipment: {slot: body, attack: 0, defense: 4, strength: 0, agility: 0, durability: 100}
+
+- id: fang_charm
+  name: 狼牙護符
+  kind: equipment
+  equipment: {slot: accessory, attack: 0, defense: 0, strength: 2, agility: 0, durability: 60}

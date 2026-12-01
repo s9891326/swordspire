@@ -12,6 +12,24 @@ export interface Catalog {
   tick_ms: number;
 }
 
+export type Slot = "main_hand" | "off_hand" | "body" | "accessory_1" | "accessory_2";
+
+/** 角色持有的一件裝備。 */
+export interface Equipment {
+  id: number;
+  item: Option;
+  kind: "main_hand" | "off_hand" | "body" | "accessory";
+  /** 空字串代表在背包。 */
+  slot: Slot | "";
+  attack: number;
+  defense: number;
+  strength: number;
+  agility: number;
+  enhance: number;
+  durability: number;
+  max_durability: number;
+}
+
 /** /api/character 的回應，欄位定義以 internal/account/character_http.go 為準。 */
 export interface Character {
   name: string;
@@ -28,7 +46,8 @@ export interface Character {
   strength: number;
   agility: number;
   coins: number;
-  items: (Option & { quantity: number })[];
+  items: (Option & { kind: "material" | "consumable"; quantity: number })[];
+  equipment: Equipment[];
   proficiency: number;
   skills: (Option & { unlock_at: number; unlocked: boolean })[];
 }
@@ -81,6 +100,8 @@ export interface Settlement {
   exp: number;
   coins: number;
   items: { name: string; quantity: number }[];
+  /** 這場消耗的道具。 */
+  used: { name: string; quantity: number }[];
   proficiency: number;
   level: number;
   levels_gained: number;

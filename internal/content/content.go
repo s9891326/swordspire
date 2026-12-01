@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -24,12 +25,6 @@ const (
 )
 
 var attackTypes = []AttackType{Slash, Pierce, Blunt}
-
-// Item 是一種道具。
-type Item struct {
-	ID   string
-	Name string
-}
 
 // Monster 是一種怪物。
 type Monster struct {
@@ -111,7 +106,7 @@ func Load(fsys fs.FS) (*Content, error) {
 		c.Skills[id] = parseSkill(o, id)
 	})
 	l.each(dirItems, func(o *object, id string) {
-		c.Items[id] = Item{ID: id, Name: o.str("name")}
+		c.Items[id] = parseItem(o, id)
 	})
 	l.each(dirMonsters, func(o *object, id string) {
 		c.Monsters[id] = parseMonster(o, id, c)
@@ -119,6 +114,7 @@ func Load(fsys fs.FS) (*Content, error) {
 	l.each(dirWeapons, func(o *object, id string) {
 		c.Weapons[id] = parseWeapon(o, id, c)
 	})
+	l.checkEquipmentWeapons(c)
 	hasRules, hasCharacter := false, false
 	l.each(dirRules, func(o *object, id string) {
 		switch id {
@@ -127,7 +123,7 @@ func Load(fsys fs.FS) (*Content, error) {
 			c.Rules = parseCombatRules(o, c)
 		case characterRulesID:
 			hasCharacter = true
-			c.Character = parseCharacterRules(o)
+			c.Character = parseCharacterRules(o, c)
 		case "": // ID 本身的錯誤已回報
 		default:
 			o.failField("id", "未知的規則 %q（只接受 %s、%s）", id, combatRulesID, characterRulesID)
@@ -215,6 +211,19 @@ type loader struct {
 	fsys    fs.FS
 	errs    []error
 	defined map[string]string // "分類/ID" → 定義位置
+}
+
+// checkEquipmentWeapons 檢查手持裝備參照的武器；道具比武器先讀，所以事後檢查。
+func (l *loader) checkEquipmentWeapons(c *Content) {
+	for _, id := range slices.Sorted(maps.Keys(c.Items)) {
+		e := c.Items[id].Equipment
+		if e == nil || e.WeaponID == "" {
+			continue
+		}
+		if _, ok := c.Weapons[e.WeaponID]; !ok {
+			l.errs = append(l.errs, fmt.Errorf("%s: 道具 %q 的 equipment.weapon: 找不到武器 %q", l.defined[dirItems+"/"+id], id, e.WeaponID))
+		}
+	}
 }
 
 // checkRoot 拒絕未知的項目，避免目錄名稱打錯時內容被默默忽略。

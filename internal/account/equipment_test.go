@@ -1,0 +1,119 @@
+package account
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+)
+
+// slotsOf 依裝備欄回傳穿著的道具 ID。
+func slotsOf(sheet Sheet) map[Slot]string {
+	out := map[Slot]string{}
+	for _, e := range sheet.Equipment {
+		if e.Slot != SlotNone {
+			out[e.Slot] = e.ItemID
+		}
+	}
+	return out
+}
+
+func TestStarterAndEquip(t *testing.T) {
+	ctx := context.Background()
+	s, _, _ := newCharacters(t)
+	sheet, err := s.Create(ctx, 1, "小雪", "sword_shield")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sheet.Stats.Attack != 8 || sheet.Stats.Defense != 4 || sheet.Items["healing_potion"] != 3 || sheet.Items["revive_crystal"] != 1 {
+		t.Fatalf("起始角色 = %+v", sheet)
+	}
+
+	// 取得飾品兩件與另一把武器；裝備是各自獨立的實例。
+	if _, err := s.Settle(ctx, 1, Gain{WeaponID: "sword_shield", Items: map[string]int{"fang_charm": 2, "iron_rapier": 1}}); err != nil {
+		t.Fatal(err)
+	}
+	sheet, err = s.Get(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, stacked := sheet.Items["fang_charm"]; stacked {
+		t.Fatal("裝備不可堆疊")
+	}
+	ids := func(itemID string) []int64 {
+		var out []int64
+		for _, e := range sheet.Equipment {
+			if e.ItemID == itemID {
+				out = append(out, e.ID)
+			}
+		}
+		return out
+	}
+	charms := ids("fang_charm")
+	if len(charms) != 2 || charms[0] == charms[1] {
+		t.Fatalf("飾品 = %v", charms)
+	}
+	rapier, shield, armor := ids("iron_rapier")[0], ids("wooden_shield")[0], ids("padded_armor")[0]
+
+	apply := func(id int64, slot Slot) {
+		t.Helper()
+		if sheet, err = s.Equip(ctx, 1, id, slot); err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply(charms[0], SlotAccessory1)
+	apply(charms[1], SlotAccessory2)
+	if sheet.Stats.Strength != 8 {
+		t.Errorf("兩件護符後力量 = %d", sheet.Stats.Strength)
+	}
+	apply(charms[0], SlotAccessory2) // 移欄位，原本的退回背包
+	if got := slotsOf(sheet); got[SlotAccessory1] != "" || sheet.Stats.Strength != 6 {
+		t.Errorf("移動後 = %v，力量 %d", got, sheet.Stats.Strength)
+	}
+	apply(armor, SlotNone)
+	if sheet.Stats.Defense != 2 {
+		t.Errorf("卸下護衣後防禦 = %d", sheet.Stats.Defense)
+	}
+	apply(rapier, SlotMainHand)
+	if got := slotsOf(sheet); sheet.WeaponID != "rapier" || got[SlotOffHand] != "" || sheet.Stats.Defense != 0 ||
+		!slices.Equal(sheet.SkillIDs, []string{"meteor_thrust"}) {
+		t.Errorf("換細劍後 = %v %+v", got, sheet)
+	}
+
+	rejected := []struct {
+		name string
+		id   int64
+		slot Slot
+	}{
+		{"沒有這件", 999, SlotBody},
+		{"部位不符", armor, SlotAccessory1},
+		{"副手不合武器", shield, SlotOffHand},
+		{"主手不能卸下", rapier, SlotNone},
+		{"未知欄位", armor, Slot("head")},
+	}
+	for _, tt := range rejected {
+		var input *InputError
+		if _, err := s.Equip(ctx, 1, tt.id, tt.slot); !errors.As(err, &input) {
+			t.Errorf("%s：err = %v", tt.name, err)
+		}
+	}
+}
+
+func TestSettleConsumesItems(t *testing.T) {
+	ctx := context.Background()
+	s, _, _ := newCharacters(t)
+	if _, err := s.Create(ctx, 1, "小雪", "rapier"); err != nil {
+		t.Fatal(err)
+	}
+	// 用量超過持有量時歸零，不變成負數。
+	if _, err := s.Settle(ctx, 1, Gain{WeaponID: "rapier", Used: map[string]int{"healing_potion": 2, "revive_crystal": 5}}); err != nil {
+		t.Fatal(err)
+	}
+	sheet, err := s.Get(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := sheet.Items["revive_crystal"]; ok || sheet.Items["healing_potion"] != 1 {
+		t.Errorf("道具 = %v", sheet.Items)
+	}
+}

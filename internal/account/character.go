@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"unicode/utf8"
 
 	"github.com/s9891326/swordspire/internal/content"
@@ -41,7 +43,8 @@ type Character struct {
 
 	Coins       int
 	Proficiency map[string]int // 武器 ID → 熟練度
-	Items       map[string]int // 道具 ID → 數量
+	Items       map[string]int // 素材與消耗品的道具 ID → 數量
+	Equipment   []Equipment    // 持有的裝備，含穿在身上的
 }
 
 // CharacterStore 保存角色。
@@ -51,7 +54,7 @@ type CharacterStore interface {
 	// Character 取得帳號的角色；沒有時回傳 ErrNoCharacter。
 	Character(ctx context.Context, accountID int64) (Character, error)
 	// UpdateCharacter 在單一 transaction 中鎖定角色、套用 change 並保存，回傳保存後的狀態。
-	// change 回傳錯誤時不保存。
+	// change 回傳錯誤時不保存。數量歸零的道具移除；裝備只新增與修改。
 	UpdateCharacter(ctx context.Context, accountID int64, change func(*Character) error) (Character, error)
 }
 
@@ -80,6 +83,7 @@ type Gain struct {
 	Coins       int
 	Items       map[string]int
 	Proficiency int
+	Used        map[string]int // 戰鬥中消耗掉的道具
 }
 
 // Progress 是套用 Gain 後的變化。
@@ -110,11 +114,19 @@ func (s *Characters) Create(ctx context.Context, accountID int64, name, weaponID
 	if _, ok := s.content.Weapons[weaponID]; !ok {
 		return Sheet{}, &InputError{Message: "沒有這種武器"}
 	}
-	c := Character{Name: name, WeaponID: weaponID, Level: 1, Proficiency: map[string]int{}, Items: map[string]int{}}
+	c := Character{
+		Name: name, WeaponID: weaponID, Level: 1,
+		Proficiency: map[string]int{}, Items: map[string]int{},
+		Equipment: s.starter(s.content.Weapons[weaponID]),
+	}
+	for _, stack := range s.content.Character.StarterItems {
+		c.Items[stack.ItemID] = stack.Quantity
+	}
 	if err := s.store.CreateCharacter(ctx, accountID, c); err != nil {
 		return Sheet{}, fmt.Errorf("建立角色: %w", err)
 	}
-	return s.sheet(c)
+	// 重新讀取以取得裝備的編號。
+	return s.Get(ctx, accountID)
 }
 
 // Get 回傳帳號的角色；沒有時回傳 ErrNoCharacter。
@@ -147,7 +159,7 @@ func (s *Characters) Allocate(ctx context.Context, accountID int64, strength, ag
 	return s.sheet(c)
 }
 
-// Settle 把一場戰鬥的收穫存進角色：經驗與升級、晶幣、素材、武器熟練度。
+// Settle 把一場戰鬥的結果存進角色：經驗與升級、晶幣、道具與裝備、消耗品、武器熟練度。
 // 呼叫端需確保同一場戰鬥只結算一次。
 func (s *Characters) Settle(ctx context.Context, accountID int64, g Gain) (Progress, error) {
 	var p Progress
@@ -183,8 +195,22 @@ func (s *Characters) apply(c *Character, g Gain) Progress {
 	if c.Items == nil {
 		c.Items = map[string]int{}
 	}
-	for id, n := range g.Items {
-		c.Items[id] += n
+	// 依固定順序處理，裝備掉落的保存順序不隨 map 走訪改變。
+	for _, id := range slices.Sorted(maps.Keys(g.Items)) {
+		def := s.content.Items[id].Equipment
+		if def == nil {
+			c.Items[id] += g.Items[id]
+			continue
+		}
+		for range g.Items[id] {
+			c.Equipment = append(c.Equipment, newEquipment(id, *def))
+		}
+	}
+	// 扣除不低於 0：同時進行的另一場戰鬥可能已經用掉。
+	for id, n := range g.Used {
+		if have, ok := c.Items[id]; ok {
+			c.Items[id] = max(0, have-n)
+		}
 	}
 
 	if c.Proficiency == nil {
@@ -225,12 +251,20 @@ func (s *Characters) sheet(c Character) (Sheet, error) {
 		Stats: Stats{
 			HP:       rules.Base.HP + rules.PerLevel.HP*gained,
 			SP:       rules.Base.SP + rules.PerLevel.SP*gained,
-			Attack:   rules.Base.Attack,
-			Defense:  rules.Base.Defense,
 			Strength: rules.Base.Strength + c.StrengthPoints,
 			Agility:  rules.Base.Agility + c.AgilityPoints,
 		},
 		ExpNext: s.expNext(c.Level),
+	}
+	// 攻擊力與防禦由身上的裝備提供。
+	for _, e := range c.Equipment {
+		if e.Slot == SlotNone {
+			continue
+		}
+		sheet.Stats.Attack += e.Attack
+		sheet.Stats.Defense += e.Defense
+		sheet.Stats.Strength += e.Strength
+		sheet.Stats.Agility += e.Agility
 	}
 	for i, id := range w.SkillIDs {
 		if c.Proficiency[c.WeaponID] >= w.UnlockAt[i] {

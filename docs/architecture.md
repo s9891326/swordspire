@@ -60,6 +60,7 @@ migrations/          資料庫 migration
 - `GET /api/character`：目前帳號的角色（能力值、等級、經驗、屬性點、晶幣、素材、熟練度與劍技解鎖狀態）；沒有角色回 404 `no_character`。
 - `POST /api/character`：JSON `name`、`weapon`，建立角色，成功回 201 與角色。
 - `POST /api/character/attributes`：JSON `strength`、`agility`（可省略其一），分配屬性點，回更新後的角色。
+- `POST /api/character/equipment`：JSON `equipment_id`、`slot`（`main_hand`、`off_hand`、`body`、`accessory_1`、`accessory_2`，空字串代表卸下），回更新後的角色。角色回應的 `equipment` 列出每件裝備。
 - 角色 API 需登入，錯誤格式同帳號 API，另有 `no_character`（404）、`character_exists`、`name_taken`（409）。欄位定義見 `internal/account/character_http.go`。
 - 帳號 API 的錯誤是 `code` 與 `message`；`code` 有 `invalid_input`（400、415）、`username_taken`（409）、`bad_credentials`、`unauthorized`（401）、`internal`（500）。
 
@@ -100,7 +101,7 @@ migrations/          資料庫 migration
 - 客戶端訊息的 `seq` 是客戶端遞增的正整數；外層與 `data` 都拒絕未知欄位。伺服器訊息只有 `error` 帶 `seq`（格式錯誤到讀不出 `seq` 時省略）。
 - `error` 的 `data` 是 `code` 與 `message`；`code` 有 `bad_message`、`unknown_type`、`invalid_data`、`rate_limited`、`battle_in_progress`、`no_battle`、`no_character`、`internal`，以及組隊的 `in_party`、`not_in_party`、`party_not_found`、`party_full`、`party_kicked`、`not_leader`、`not_ready`、`floor_locked`、`no_member`、`no_attacker`。
 - `battle.snapshot`：`style`、`styles`（可選風格）、`floor`、`you`（自己的角色 ID）、`tick`、`ended`、`victory`、`fighters`、`lines`（目前為止的全部戰報）；分出勝負後附 `settlement`。
-- `battle.events`：`tick`、`ended`、`victory`、`fighters`、`lines`（這個 tick 新增的戰報）；狀態與戰報都沒變的 tick 不送。分出勝負的那一批附自己角色的 `settlement`（是否保存成功、這場的經驗 / 晶幣 / 素材 / 熟練度、等級與屬性點變化、解鎖的劍技）。
+- `battle.events`：`tick`、`ended`、`victory`、`fighters`、`lines`（這個 tick 新增的戰報）；狀態與戰報都沒變的 tick 不送。分出勝負的那一批附自己角色的 `settlement`（是否保存成功、這場的經驗 / 晶幣 / 掉落 / 消耗道具 / 熟練度、等級與屬性點變化、解鎖的劍技）。
 - `fighters` 每項含 ID、名稱、隊伍、HP / SP 與上限、階段、模式；攻擊前搖與判定中附 `action`（招式、預兆、目標、下一段判定 tick）。欄位定義見 `internal/battle/message.go`。
 - 一條連線同時只觀看一場戰鬥，分出勝負後才能再開。房間不因沒有觀看者而停止；分出勝負後，沒有觀看者且沒有角色還在重連時限內才回收。
 - 重連：閘道記錄每個帳號最近一場仍存在的戰鬥，新連線建立時向房間要求接回，成功即收到 `battle.snapshot`，客戶端不需送訊息。時限由房間以 tick 計算，超過時通知組隊系統移除保留的位置。

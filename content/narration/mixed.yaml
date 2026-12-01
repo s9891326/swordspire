@@ -1,5 +1,5 @@
 # 「混合」戰報風格（預設）。每種事件至少 3 種句型，依該事件出現次數輪用。
-# 代換欄位：{actor} {target} {skill} {motion} {damage} {hp} {max_hp} {telegraph} {marks}
+# 代換欄位：{actor} {target} {skill} {motion} {damage} {heal} {hp} {max_hp} {telegraph} {marks}
 # 以招架、迴避為主詞的事件，{actor} 是防守方、{target} 是出招方。
 - id: mixed
   name: 混合
@@ -64,6 +64,18 @@
       - "⚠ {actor}身子一晃，重重倒了下去 [{actor} 倒地]"
       - "⚠ {actor}再也撐不住，頹然伏倒在地 [{actor} 倒地]"
       - "⚠ {actor}膝蓋一軟，失去了戰鬥的力氣 [{actor} 倒地]"
+    item_start:
+      - "✚ {actor}伸手探向腰間，取出{skill}要用在{target}身上 [{skill}]"
+      - "✚ {actor}抓緊空檔掏出{skill}，目標是{target} [{skill}]"
+      - "✚ {actor}壓低身子摸出{skill}，準備施用於{target} [{skill}]"
+    item_heal:
+      - "✚ {actor}仰頭灌下{skill}，傷口的血漸漸止住 [{skill} +{heal}｜{target} HP {hp}/{max_hp}]"
+      - "✚ {actor}一口飲盡{skill}，蒼白的臉色恢復了幾分 [{skill} +{heal}｜{target} HP {hp}/{max_hp}]"
+      - "✚ {skill}下肚，{actor}重新站穩了腳步 [{skill} +{heal}｜{target} HP {hp}/{max_hp}]"
+    item_revive:
+      - "✚ {actor}捏碎{skill}，柔和的光芒裹住{target}，把人從昏迷中拉了回來 [{skill}｜{target} HP {hp}/{max_hp}]"
+      - "✚ {skill}在{actor}掌中碎裂，{target}猛然睜眼、撐起身子 [{skill}｜{target} HP {hp}/{max_hp}]"
+      - "✚ {actor}將{skill}按在{target}胸口，微光流轉，倒下的人重新握住兵器 [{skill}｜{target} HP {hp}/{max_hp}]"
     revived:
       - "◆ {actor}撐著地面慢慢站了起來 [起身｜{actor} HP {hp}/{max_hp}]"
       - "◆ {actor}晃了晃腦袋，重新握緊兵器 [起身｜{actor} HP {hp}/{max_hp}]"

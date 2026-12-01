@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"strconv"
@@ -56,9 +57,10 @@ type Hero struct {
 	Strength int
 	Agility  int
 	Defense  int
-	SkillIDs []string    // 可使用的劍技，需屬於這把武器
-	Mode     combat.Mode // 出發時選擇的戰鬥模式，空值是自動戰鬥
-	Settle   Settle      // nil 時不保存這位角色的結果
+	SkillIDs []string       // 可使用的劍技，需屬於這把武器
+	Mode     combat.Mode    // 出發時選擇的戰鬥模式，空值是自動戰鬥
+	Items    map[string]int // 帶進戰鬥的道具 ID → 數量；戰鬥中用不到的道具忽略
+	Settle   Settle         // nil 時不保存這位角色的結果
 	// Abandon 在角色超過重連時限時由房間 goroutine 呼叫，不可呼叫這個房間的方法；可為 nil。
 	Abandon func()
 }
@@ -66,8 +68,9 @@ type Hero struct {
 // Result 是一場戰鬥結束時玩家角色的結果。
 type Result struct {
 	Victory bool
-	Reward  combat.Reward // 全滅時是零值
-	Hits    int           // 角色命中的段數，用於武器熟練度
+	Reward  combat.Reward  // 全滅時是零值
+	Hits    int            // 角色命中的段數，用於武器熟練度
+	Used    map[string]int // 消耗掉的道具 ID → 數量，勝敗都要扣除
 }
 
 // Settle 保存一位角色的戰鬥結果並回報變化。每場每位角色最多呼叫一次；
@@ -110,7 +113,8 @@ type Room struct {
 	subs     map[*Subscriber]bool
 	// away 是沒有訂閱者的角色剩餘的重連 tick 數，0 代表時限已過；尚未訂閱的角色也算。
 	away map[string]int
-	hits map[string]int // 角色 ID → 命中的段數
+	hits map[string]int            // 角色 ID → 命中的段數
+	used map[string]map[string]int // 角色 ID → 道具 ID → 消耗數量
 	// settlements 在分出勝負並結算後設定，以角色 ID 索引。
 	settlements map[string]*Settlement
 }
@@ -135,6 +139,7 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand) (*Room, error) {
 		acts:        map[string]Act{},
 		subs:        map[*Subscriber]bool{},
 		hits:        map[string]int{},
+		used:        map[string]map[string]int{},
 		settlements: map[string]*Settlement{},
 	}
 	for i, hero := range heroes {
@@ -156,6 +161,11 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand) (*Room, error) {
 		player, err := combat.CharacterFromContent(base, weapon, c.Skills, c.Rules, mode, hero.Agility)
 		if err != nil {
 			return nil, fmt.Errorf("建立戰鬥房間: %w", err)
+		}
+		for _, itemID := range slices.Sorted(maps.Keys(hero.Items)) {
+			if item, ok := combat.ItemFromContent(c.Items[itemID], hero.Items[itemID]); ok {
+				player.Items = append(player.Items, item)
+			}
 		}
 		r.fighters = append(r.fighters, player)
 		r.players = append(r.players, id)
@@ -329,13 +339,18 @@ func (r *Room) step(ctx context.Context) {
 	for _, e := range events {
 		switch e.Kind {
 		case combat.EventActionStarted:
-			if e.ImpactTick == 0 { // 只有攻擊帶判定時間；防禦的前搖不顯示招式
+			if e.ImpactTick == 0 { // 只有攻擊與道具帶生效時間；防禦的前搖不顯示招式
 				delete(r.acts, e.ActorID)
 				continue
 			}
-			r.acts[e.ActorID] = Act{SkillID: e.SkillID, Name: r.actionName(e.SkillID), Telegraph: e.Telegraph, TargetID: e.TargetID}
+			r.acts[e.ActorID] = Act{SkillID: e.SkillID, Name: r.actionName(e.SkillID, e.ItemID), Telegraph: e.Telegraph, TargetID: e.TargetID}
 		case combat.EventHit:
 			r.hits[e.ActorID]++
+		case combat.EventItemUsed:
+			if r.used[e.ActorID] == nil {
+				r.used[e.ActorID] = map[string]int{}
+			}
+			r.used[e.ActorID][e.ItemID]++
 		case combat.EventModeChanged:
 			r.modes[e.ActorID] = e.Mode
 		}
@@ -369,7 +384,7 @@ func (r *Room) finish(ctx context.Context, victory bool) {
 		if settle == nil {
 			continue
 		}
-		result := Result{Victory: victory, Hits: r.hits[id]}
+		result := Result{Victory: victory, Hits: r.hits[id], Used: r.used[id]}
 		if victory {
 			// 擲骰留在房間 goroutine 依角色順序進行，結果可由種子重現。
 			result.Reward = combat.RollReward([]content.Monster{r.opponent}, r.rng)
@@ -470,7 +485,10 @@ func (r *Room) states() []Fighter {
 	return out
 }
 
-func (r *Room) actionName(skillID string) string {
+func (r *Room) actionName(skillID, itemID string) string {
+	if item, ok := r.content.Items[itemID]; ok {
+		return item.Name
+	}
 	if s, ok := r.content.Skills[skillID]; ok {
 		return s.Name
 	}

@@ -1,7 +1,7 @@
 import "./style.css";
 import { currentUser, disconnect, logout, submitCredentials } from "./auth.ts";
 import { bindChat, clearChat, receiveChat, showChat } from "./chat.ts";
-import { allocate, createCharacter, fetchCharacter, settlementLines } from "./character.ts";
+import { allocate, createCharacter, equip, fetchCharacter, settlementLines } from "./character.ts";
 import { byId, make } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
 import { appendLines, clearLines, replaceLines } from "./log.ts";
@@ -84,7 +84,7 @@ function showCharacter(next: Character | null): void {
   character = next;
   byId("create-form").hidden = next !== null;
   byId("sheet").hidden = next === null;
-  if (next) renderSheet(next);
+  if (next) renderSheet(next, (id, slot) => void save(() => equip(id, slot)));
   updateControls();
 }
 

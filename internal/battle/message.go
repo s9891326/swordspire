@@ -40,6 +40,7 @@ type Settlement struct {
 	Exp          int        `json:"exp"`
 	Coins        int        `json:"coins"`
 	Items        []ItemGain `json:"items"`
+	Used         []ItemGain `json:"used"`        // 這場消耗的道具
 	Proficiency  int        `json:"proficiency"` // 這場增加的熟練度
 	Level        int        `json:"level"`       // 結算後的等級
 	LevelsGained int        `json:"levels_gained"`

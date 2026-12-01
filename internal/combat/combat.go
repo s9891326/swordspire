@@ -96,6 +96,8 @@ type Fighter struct {
 	BasicAttack Attack
 	Skills      []Skill
 	Defenses    Defenses
+	// Items 是帶進戰鬥的消耗品；自動戰鬥角色依順序使用。
+	Items []Item
 	// CriticalBonus 加在共用暴擊率上，0 到 1。
 	CriticalBonus float64
 	// BreakBonus 是招架成功時延長敵人破綻的時間。
@@ -138,9 +140,10 @@ type State struct {
 type fighter struct {
 	Fighter
 	State
-	action     action          // 最近一次被接受的動作
-	readyAt    map[string]Tick // 劍技 ID → 冷卻結束的 tick
-	spProgress int             // 尚未滿 1 點的 SP 回復量
+	action      action          // 最近一次被接受的動作
+	readyAt     map[string]Tick // 劍技 ID → 冷卻結束的 tick
+	itemReadyAt map[string]Tick // 道具 ID → 冷卻結束的 tick
+	spProgress  int             // 尚未滿 1 點的 SP 回復量
 	// 尚未滿 1 點的格擋消耗；解除架勢後保留，避免反覆格擋規避消耗。
 	drainProgress int
 	parried       bool // 本 tick 招架成功
@@ -161,7 +164,8 @@ type fighter struct {
 type action struct {
 	kind     CommandKind
 	skillID  string
-	attack   Attack // 只用於攻擊
+	itemID   string // 只用於使用道具
+	attack   Attack // 只用於攻擊；使用道具時只有可打斷的標記
 	hitsLeft int
 	window   Tick // 只用於迴避與招架
 	recovery Tick
@@ -199,13 +203,15 @@ func New(rules Rules, fighters []Fighter, rng Random) (*Battle, error) {
 		f.Skills = slices.Clone(f.Skills)
 		f.Defenses = f.Defenses.clone()
 		f.Moves = slices.Clone(f.Moves)
+		f.Items = slices.Clone(f.Items)
 		f.Auto = clonePointer(f.Auto)
 		entry := &fighter{
-			Fighter: f,
-			State:   State{HP: f.MaxHP, SP: f.MaxSP, Phase: PhaseReady},
-			readyAt: map[string]Tick{},
-			usedAt:  map[string]Tick{},
-			threat:  map[string]int{},
+			Fighter:     f,
+			State:       State{HP: f.MaxHP, SP: f.MaxSP, Phase: PhaseReady},
+			readyAt:     map[string]Tick{},
+			itemReadyAt: map[string]Tick{},
+			usedAt:      map[string]Tick{},
+			threat:      map[string]int{},
 		}
 		if f.Auto != nil {
 			entry.mode = f.Auto.Mode
@@ -293,6 +299,16 @@ func (f Fighter) validate() error {
 			return fmt.Errorf("劍技 %q 重複", s.ID)
 		}
 		seen[s.ID] = true
+	}
+	items := map[string]bool{}
+	for _, i := range f.Items {
+		if err := i.validate(); err != nil {
+			return fmt.Errorf("道具 %q：%w", i.ID, err)
+		}
+		if items[i.ID] {
+			return fmt.Errorf("道具 %q 重複", i.ID)
+		}
+		items[i.ID] = true
 	}
 	if err := validateMoves(f.Moves, seen); err != nil {
 		return err

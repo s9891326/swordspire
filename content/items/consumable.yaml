@@ -1,0 +1,16 @@
+# 消耗品。時間單位是 tick（100ms）；ratio 是佔最大 HP 的比例。
+- id: healing_potion
+  name: 回復藥水
+  kind: consumable
+  consumable: {effect: heal, ratio: 0.4, windup: 5, recovery: 3, cooldown: 80}
+
+- id: revive_crystal
+  name: 復活水晶
+  kind: consumable
+  consumable: {effect: revive, ratio: 0.3, windup: 15, recovery: 5, cooldown: 100}
+
+# 中毒狀態實作前（CBT-13）只能持有，戰鬥中不會使用。
+- id: antidote
+  name: 解毒藥
+  kind: consumable
+  consumable: {effect: cure_poison, windup: 5, recovery: 3, cooldown: 80}
