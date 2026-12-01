@@ -86,13 +86,14 @@ migrations/          資料庫 migration
 | C→S / S→C | `party.list` | 查詢公開隊伍（可省略的 `floor` 篩選）；回應用同一個 type |
 | S→C | `party.state` | 自己的隊伍狀態 |
 | C→S | `run.mode` / `run.continue` / `run.return` | 整備點改戰鬥模式、繼續、回城 |
-| C→S | `chat.send` | 聊天 |
+| C→S | `chat.send` | 隊伍聊天（`text`） |
+| S→C | `chat.messages` | 隊伍聊天訊息 |
 | S→C | `run.intermission` | 整備點狀態與本趟收穫 |
 | S→C | `battle.snapshot` | 完整狀態（進場、重連） |
 | S→C | `battle.events` | 每個 tick 的事件批次 |
 | S→C | `error` | 錯誤碼與訊息，附原請求 `seq` |
 
-目前已實作 `battle.start`、`report.style`、`party.*`、`battle.snapshot`、`battle.events`、`error`。
+目前已實作 `battle.start`、`report.style`、`party.*`、`chat.send`、`chat.messages`、`battle.snapshot`、`battle.events`、`error`。
 
 - 端點是 `GET /ws`，只接受同來源的瀏覽器連線與文字訊息。需帶有效的 session cookie，否則回 401。
 - 同一帳號只保留最新的連線。伺服器主動中斷時的關閉碼：`4001` 被新連線取代、`4002` 已登出、`1001` 伺服器關閉。
@@ -107,6 +108,7 @@ migrations/          資料庫 migration
 - 沒有 `data` 欄位的組隊操作（`party.leave`、`party.depart`）仍需帶空物件。成功的組隊操作不另外回應，結果由 `party.state` 送給受影響的成員。
 - `party.state`：`party`（不在隊伍時為 null）、`reason`（`left`、`kicked`、`departed`、`returned`，一般變更省略）。`party` 含 `code`、`public`、`floor`、`floors`（可選起始層）、`you`（自己的成員 ID）、`in_battle`、`members`（`id`、`name`、`level`、`weapon`、`mode`、`ready`、`leader`、`offline`）。
 - `party.list` 回應：`floor`、`parties`（`code`、`floor`、`leader`、`members`、`max`）。
+- `chat.messages`：`history`（true 是加入或重連時的近期訊息，取代客戶端手上的內容）、`messages`（`seq`、`member_id`、`name`、`text`，由舊到新）。聊天與 `party.state` 走同一個佇列，彼此順序固定；發言被拒絕時回 `error`（`not_in_party` 或 `invalid_data`）。
 - 組隊狀態由 `party.Service` 以單一鎖依序修改，成員看到一致的順序；跟不上進度的連線會被中斷。
 
 ## 尚未決定

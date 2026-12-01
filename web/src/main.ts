@@ -1,5 +1,6 @@
 import "./style.css";
 import { currentUser, disconnect, logout, submitCredentials } from "./auth.ts";
+import { bindChat, clearChat, receiveChat, showChat } from "./chat.ts";
 import { allocate, createCharacter, fetchCharacter, settlementLines } from "./character.ts";
 import { byId, make } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
@@ -61,6 +62,7 @@ function updateControls(): void {
   // 開戰回應前不能換風格，避免第一個快照與選擇不一致。
   styleSelect.disabled = !catalog || starting;
   renderParty(party, connected(), send);
+  showChat(party !== null, connected());
 }
 
 function show(screen: "auth" | "lobby" | "battle"): void {
@@ -135,7 +137,13 @@ function receive(message: ServerMessage): void {
     updateControls();
     return;
   }
+  if (message.type === "chat.messages") {
+    receiveChat(message.data);
+    return;
+  }
   if (message.type === "party.state") {
+    // 離開或換隊伍時清掉前一隊的聊天。
+    if (message.data.party?.code !== party?.code) clearChat();
     party = message.data.party;
     // 離開隊伍後舊的公開列表可能已過期。
     if (party) byId("party-list").replaceChildren();
@@ -188,6 +196,7 @@ function showLogin(): void {
   old?.close();
   battle = null;
   party = null;
+  clearChat();
   byId("party-list").replaceChildren();
   showCharacter(null);
   byId<HTMLInputElement>("create-name").value = "";
@@ -222,6 +231,7 @@ function connect(): void {
     }
     battle = null;
     party = null;
+    clearChat();
     byId("party-list").replaceChildren();
     starting = false;
     renderTelegraphs([]);
@@ -329,6 +339,7 @@ byId("again").addEventListener("click", () => {
 });
 retryButton.addEventListener("click", () => void boot());
 bindParty(send, () => party, () => styleSelect.value);
+bindChat(send);
 
 // 倒數的更新頻率與伺服器 tick 相同。
 setInterval(tickCountdowns, 100);

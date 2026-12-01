@@ -48,7 +48,7 @@
 | T14 | 多人戰鬥同步、仇恨、人數縮放 | PTY-04、07、09 | T13 | [#30](https://github.com/s9891326/swordspire/issues/30) ✅ |
 | T15 | 切換機制 | CBT-07 | T14 | [#32](https://github.com/s9891326/swordspire/issues/32) ✅ |
 | T16 | 斷線重連 | PTY-05 | T14 | [#34](https://github.com/s9891326/swordspire/issues/34) ✅ |
-| T17 | 隊伍聊天與獨立掉落 | PTY-06、08 | T14 | |
+| T17 | 隊伍聊天與獨立掉落 | PTY-06、08 | T14 | [#36](https://github.com/s9891326/swordspire/issues/36) ✅ |
 
 ### M3 爬塔與 BOSS（MVP）
 

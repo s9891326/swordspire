@@ -102,6 +102,13 @@
           <button id="again" type="button">回到大廳</button>
         </div>
       </section>
+      <section id="chat" aria-label="隊伍聊天" hidden>
+        <div id="chat-log" role="log" aria-label="聊天訊息" tabindex="0"></div>
+        <form id="chat-form">
+          <input id="chat-text" aria-label="聊天內容" autocomplete="off" maxlength="200" placeholder="對隊伍說話" />
+          <button id="chat-send" type="submit">送出</button>
+        </form>
+      </section>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

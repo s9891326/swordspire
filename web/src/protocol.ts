@@ -134,7 +134,23 @@ export interface PartySummary {
   max: number;
 }
 
+/** chat.messages，欄位定義以 internal/party/chat.go 為準。 */
+export interface Chat {
+  /** true 是隊伍的近期訊息，取代手上的內容；false 是新訊息。 */
+  history: boolean;
+  messages: ChatMessage[];
+}
+
+export interface ChatMessage {
+  seq: number;
+  member_id: string;
+  name: string;
+  /** 未跳脫的純文字，只能以 textContent 顯示。 */
+  text: string;
+}
+
 export type ServerMessage =
+  | { type: "chat.messages"; data: Chat }
   | { type: "party.state"; data: PartyState }
   | { type: "party.list"; data: { floor: number; parties: PartySummary[] } }
   | { type: "battle.snapshot"; data: Snapshot }
