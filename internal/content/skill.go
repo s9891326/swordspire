@@ -29,6 +29,29 @@ type CombatRules struct {
 	// SP 回復量，單位是每 10 tick（1 秒）回復的點數。
 	SPRegenIdle int
 	SPRegenBusy int
+	// BreakDuration 是攻擊被招架後的破綻時間。
+	BreakDuration int
+	Dodge         Reaction
+	Parry         Reaction
+	Block         Block
+}
+
+// Reaction 是迴避或招架的數值。時間單位是 tick。
+type Reaction struct {
+	Windup   int // 下指令到窗口開啟
+	Window   int // 窗口長度
+	Recovery int
+	SPCost   int
+}
+
+// Block 是格擋的數值。時間單位是 tick。
+type Block struct {
+	Windup           int
+	Recovery         int     // 主動解除後的硬直
+	DamageMultiplier float64 // 格擋時承受傷害的倍率
+	SPDrain          int     // 每 10 tick 消耗的 SP
+	SPPerHit         int     // 每擋下一段判定額外消耗的 SP
+	BreakRecovery    int     // 破防後的硬直
 }
 
 // combatRulesID 是 rules 目錄中戰鬥數值的固定 ID。
@@ -73,9 +96,51 @@ func parseWeapon(o *object, id string, c *Content) Weapon {
 
 func parseCombatRules(o *object) CombatRules {
 	r := CombatRules{SPRegenIdle: o.integer("sp_regen_idle", 1), SPRegenBusy: o.integer("sp_regen_busy", 0)}
+	r.BreakDuration = o.integer("break_duration", 1)
+	r.Dodge = parseReaction(o, "dodge")
+	r.Parry = parseReaction(o, "parry")
+	r.Block = parseBlock(o, "block")
+	// 需求：招架窗口比迴避窄。
+	if r.Dodge.Window > 0 && r.Parry.Window >= r.Dodge.Window {
+		o.failField("parry", "window 必須小於 dodge 的 window")
+	}
 	// 需求：未行動時回復較快。idle 為 0 表示該欄讀取失敗，已回報過。
 	if r.SPRegenIdle > 0 && r.SPRegenBusy >= r.SPRegenIdle {
 		o.failField("sp_regen_busy", "必須小於 sp_regen_idle")
 	}
 	return r
+}
+
+func parseReaction(parent *object, key string) Reaction {
+	o := parent.object(key)
+	if o == nil {
+		return Reaction{}
+	}
+	defer o.done()
+	return Reaction{
+		Windup:   o.integer("windup", 1),
+		Window:   o.integer("window", 1),
+		Recovery: o.integer("recovery", 0),
+		SPCost:   o.integer("sp_cost", 0),
+	}
+}
+
+func parseBlock(parent *object, key string) Block {
+	o := parent.object(key)
+	if o == nil {
+		return Block{}
+	}
+	defer o.done()
+	b := Block{
+		Windup:           o.integer("windup", 1),
+		Recovery:         o.integer("recovery", 0),
+		DamageMultiplier: o.positive("damage_multiplier"),
+		SPDrain:          o.integer("sp_drain", 1),
+		SPPerHit:         o.integer("sp_per_hit", 0),
+		BreakRecovery:    o.integer("break_recovery", 1),
+	}
+	if b.DamageMultiplier >= 1 {
+		o.failField("damage_multiplier", "必須小於 1")
+	}
+	return b
 }

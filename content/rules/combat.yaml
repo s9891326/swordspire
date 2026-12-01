@@ -2,3 +2,22 @@
 - id: combat
   sp_regen_idle: 8
   sp_regen_busy: 3
+  # 以下時間單位是 tick（100ms）。
+  break_duration: 30 # 攻擊被招架後的破綻時間
+  dodge:
+    windup: 1
+    window: 6
+    recovery: 4
+    sp_cost: 15
+  parry:
+    windup: 1
+    window: 4
+    recovery: 6
+    sp_cost: 8
+  block:
+    windup: 1
+    recovery: 3
+    damage_multiplier: 0.3
+    sp_drain: 6 # 每秒消耗
+    sp_per_hit: 10
+    break_recovery: 20
