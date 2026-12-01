@@ -38,6 +38,8 @@ type Rules struct {
 	AIStaleTicks Tick
 	// ParryThreat 是招架成功增加的仇恨。
 	ParryThreat int
+	// Auto 只影響自動戰鬥角色，以及怪物對自動防禦者的選擇。
+	Auto AutoRules
 }
 
 // Attack 是一種攻擊動作的定義。
@@ -69,6 +71,8 @@ type Fighter struct {
 	Defenses    Defenses
 	// Moves 非空時由引擎的怪物 AI 在可行動時下指令，這種參戰者可以沒有普通攻擊。
 	Moves []Move
+	// Auto 非 nil 時由引擎依戰鬥模式下指令，不可與 Moves 並用。
+	Auto *Auto
 }
 
 // Phase 是參戰者目前在動作生命週期中的階段。
@@ -112,6 +116,11 @@ type fighter struct {
 	// 以下只用於怪物 AI。
 	usedAt map[string]Tick // 劍技 ID → 最近一次施放的 tick
 	threat map[string]int  // 敵人 ID → 仇恨
+	// 以下只用於自動戰鬥。
+	mode    Mode       // 目前生效的戰鬥模式，非自動戰鬥角色為空
+	pending []pending  // 已決定、等待下指令的防禦
+	holding []incoming // 目前格擋架勢要擋的攻擊
+	seq     int        // 已被接受的攻擊次數，用來辨認某一次攻擊
 }
 
 type action struct {
@@ -152,6 +161,7 @@ func New(rules Rules, fighters []Fighter, rng Random) (*Battle, error) {
 		f.Skills = slices.Clone(f.Skills)
 		f.Defenses = f.Defenses.clone()
 		f.Moves = slices.Clone(f.Moves)
+		f.Auto = clonePointer(f.Auto)
 		entry := &fighter{
 			Fighter: f,
 			State:   State{HP: f.MaxHP, SP: f.MaxSP, Phase: PhaseReady},
@@ -159,8 +169,14 @@ func New(rules Rules, fighters []Fighter, rng Random) (*Battle, error) {
 			usedAt:  map[string]Tick{},
 			threat:  map[string]int{},
 		}
+		if f.Auto != nil {
+			entry.mode = f.Auto.Mode
+		}
 		b.order = append(b.order, entry)
 		b.byID[f.ID] = entry
+	}
+	if err := validateModes(fighters); err != nil {
+		return nil, fmt.Errorf("建立戰鬥：%w", err)
 	}
 	return b, nil
 }
@@ -203,7 +219,7 @@ func (r Rules) validate() error {
 	case r.AIStaleTicks < 0 || r.ParryThreat < 0:
 		return errors.New("招式閒置時間與招架仇恨不可為負")
 	}
-	return nil
+	return r.Auto.validate()
 }
 
 func (f Fighter) validate() error {
@@ -234,6 +250,14 @@ func (f Fighter) validate() error {
 	}
 	if err := validateMoves(f.Moves, seen); err != nil {
 		return err
+	}
+	if f.Auto != nil {
+		if len(f.Moves) > 0 {
+			return errors.New("怪物招式與自動戰鬥不可並用")
+		}
+		if err := f.Auto.validate(); err != nil {
+			return err
+		}
 	}
 	return f.Defenses.validate()
 }

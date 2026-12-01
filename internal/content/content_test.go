@@ -30,6 +30,8 @@ const (
 	testWeapons = `- id: fang_blade
   name: 牙刃
   skills: [bite]
+  basic_attack: {attack_type: slash, windup: 4, recovery: 3, multiplier: 1.0, interruptible: true}
+  defense_chance: {parry: 0.35, dodge: 0.25, block: 0}
 `
 	testRules = `- id: combat
   sp_regen_idle: 8
@@ -40,6 +42,7 @@ const (
   dodge: {windup: 1, window: 6, recovery: 4, sp_cost: 15}
   parry: {windup: 1, window: 4, recovery: 6, sp_cost: 8}
   block: {windup: 1, recovery: 3, damage_multiplier: 0.3, sp_drain: 6, sp_per_hit: 10, break_recovery: 20}
+  auto: {sp_reserve: 15, agility_chance: 0.005, reaction_cap: 0.75, defend_parry_bonus: 0.15, defend_dodge_bonus: 0.15, defend_block_bonus: 0.2, defender_target_chance: 0.8}
 `
 	testMonster = `- id: wolf
   name: 灰狼
@@ -87,12 +90,19 @@ func TestLoad(t *testing.T) {
 			Multiplier: 1, Recovery: 4, Interruptible: true,
 			Parryable: true, Blockable: true, Target: Single,
 		}},
-		Weapons: map[string]Weapon{"fang_blade": {ID: "fang_blade", Name: "牙刃", SkillIDs: []string{"bite"}}},
+		Weapons: map[string]Weapon{"fang_blade": {ID: "fang_blade", Name: "牙刃", SkillIDs: []string{"bite"},
+			BasicAttack:   BasicAttack{AttackType: Slash, Windup: 4, Recovery: 3, Multiplier: 1, Interruptible: true},
+			DefenseChance: DefenseChance{Parry: 0.35, Dodge: 0.25},
+		}},
 		Rules: CombatRules{
 			SPRegenIdle: 8, SPRegenBusy: 3, BreakDuration: 30, AIStaleTicks: 100, ParryThreat: 50,
 			Dodge: Reaction{Windup: 1, Window: 6, Recovery: 4, SPCost: 15},
 			Parry: Reaction{Windup: 1, Window: 4, Recovery: 6, SPCost: 8},
 			Block: Block{Windup: 1, Recovery: 3, DamageMultiplier: 0.3, SPDrain: 6, SPPerHit: 10, BreakRecovery: 20},
+			Auto: AutoRules{
+				SPReserve: 15, AgilityChance: 0.005, ReactionCap: 0.75,
+				DefendParryBonus: 0.15, DefendDodgeBonus: 0.15, DefendBlockBonus: 0.2, DefenderTargetChance: 0.8,
+			},
 		},
 		Items: map[string]Item{"fang": {ID: "fang", Name: "狼牙"}},
 		Monsters: map[string]Monster{"wolf": {
@@ -168,6 +178,13 @@ func TestLoadErrors(t *testing.T) {
 		{"武器招式不存在", weapon("[bite]", "[claw]"), []string{`weapons/basic.yaml:3: [0].skills[0]: 找不到招式 "claw"`}},
 		{"武器招式重複", weapon("[bite]", "[bite, bite]"), []string{`[0].skills[1]: 重複的招式 "bite"`}},
 		{"武器沒有招式", weapon("[bite]", "[]"), []string{"[0].skills: 至少需要一個招式"}},
+		{"缺普通攻擊", weapon("  basic_attack: {attack_type: slash, windup: 4, recovery: 3, multiplier: 1.0, interruptible: true}\n", ""), []string{"[0].basic_attack: 缺少必填欄位"}},
+		{"普通攻擊前搖為零", weapon("windup: 4", "windup: 0"), []string{"[0].basic_attack.windup"}},
+		{"缺防禦機率", weapon("  defense_chance: {parry: 0.35, dodge: 0.25, block: 0}\n", ""), []string{"[0].defense_chance: 缺少必填欄位"}},
+		{"防禦機率超過一", weapon("parry: 0.35", "parry: 1.1"), []string{"[0].defense_chance.parry: 必須是 0 到 1 的數字"}},
+		{"防禦機率為負", weapon("block: 0", "block: -0.1"), []string{"[0].defense_chance.block"}},
+		{"缺自動戰鬥數值", rules("  auto: {", "  automatic: {"), []string{"[0].auto: 缺少必填欄位"}},
+		{"保留 SP 為負", rules("sp_reserve: 15", "sp_reserve: -1"), []string{"[0].auto.sp_reserve"}},
 		{"行動中回復不較慢", rules("sp_regen_busy: 3", "sp_regen_busy: 8"), []string{"[0].sp_regen_busy: 必須小於 sp_regen_idle"}},
 		{"招架窗口不較窄", rules("window: 4", "window: 6"), []string{"[0].parry: window 必須小於 dodge 的 window"}},
 		{"迴避窗口為零", rules("window: 6", "window: 0"), []string{"[0].dodge.window"}},
