@@ -59,7 +59,7 @@ gh pr list --state open --json number,title,headRefName,isDraft
 
 - 驗收條件做不到或無法驗證
 - 需要未核准的第三方套件
-- 需求矛盾，或有需要使用者決定的設計
+- 需求矛盾，或有需要使用者決定的設計（遊戲規劃、規則與數值依 `CLAUDE.md` 自行定義，不停下來）
 - CI 修了 3 次仍失敗
 - `ci.yml` 不存在，或沒有自動合併的 job
 
