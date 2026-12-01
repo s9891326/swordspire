@@ -1,4 +1,5 @@
 # 怪物招式。數值暫定，時間單位是 tick（100ms）。
+# target：single（單體）、area（判定時打中所有存活敵人）。
 # attack_type：slash（斬）、pierce（突）、blunt（打）。
 
 - id: pounce_bite
@@ -12,6 +13,9 @@
   recovery: 10
   cooldown: 60
   interruptible: true
+  parryable: true
+  blockable: false
+  target: single
 
 - id: sweeping_claw
   name: 橫掃爪
@@ -24,3 +28,6 @@
   recovery: 8
   cooldown: 30
   interruptible: true
+  parryable: true
+  blockable: true
+  target: area

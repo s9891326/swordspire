@@ -78,15 +78,19 @@ type Event struct {
 	Weakness bool
 	Blocked  bool // 命中被格擋減傷
 	TargetHP int  // 命中後目標剩餘的 HP
+	// 以下只用於攻擊的 EventActionStarted。
+	ImpactTick Tick   // 第一段判定的 tick
+	Telegraph  string // 預兆文字
 }
 
 // Step 推進一個 tick 並回傳這個 tick 發生的事件，依序處理：
 //
 //  1. 處理到期的階段：硬直與破綻結束、防禦架勢生效、防禦窗口關閉。
-//  2. 依傳入順序處理指令。
+//  2. 依傳入順序處理指令，接著依進場順序讓可行動的怪物 AI 下指令。
 //  3. 結算本 tick 到期的判定。同一 tick 的判定視為同時發生：
 //     攻擊者即使在本 tick 被擊敗，判定仍然成立，到期的判定也不會被打斷；
 //     招架成功者擋下本 tick 對自己的所有判定。
+//     範圍攻擊打中此時所有存活的敵人。
 //  4. 依各人此時的階段回復 SP；格擋中改為消耗 SP，歸零即破防。
 func (b *Battle) Step(commands ...Command) []Event {
 	b.tick++
@@ -98,18 +102,30 @@ func (b *Battle) Step(commands ...Command) []Event {
 	for _, c := range commands {
 		events = append(events, b.accept(c)...)
 	}
+	for _, f := range b.order {
+		if c, ok := b.decide(f); ok {
+			events = append(events, b.accept(c)...)
+		}
+	}
 
 	// 結算前先記下到期的判定：中途被擊敗會清掉狀態裡的目標。
-	type strike struct{ actor, target *fighter }
+	type strike struct {
+		actor   *fighter
+		targets []*fighter
+	}
 	var due []strike
 	for _, f := range b.order {
 		// 防禦的前搖在第 1 步就已結束，到期的前搖一定是攻擊。
 		if (f.Phase == PhaseWindup || f.Phase == PhaseActive) && f.PhaseEnd <= b.tick {
-			due = append(due, strike{actor: f, target: b.byID[f.TargetID]})
+			targets := []*fighter{b.byID[f.TargetID]}
+			if f.action.attack.Area {
+				targets = b.opponents(f)
+			}
+			due = append(due, strike{actor: f, targets: targets})
 		}
 	}
 	for _, s := range due {
-		events = append(events, b.resolve(s.actor, s.target)...)
+		events = append(events, b.resolve(s.actor, s.targets)...)
 	}
 
 	for _, f := range b.order {
@@ -157,25 +173,33 @@ func (b *Battle) accept(c Command) []Event {
 	next := action{kind: c.Kind}
 	switch c.Kind {
 	case CommandBasicAttack:
+		if actor.BasicAttack == (Attack{}) {
+			e.Reason = RejectUnavailable
+			return []Event{e}
+		}
 		next.attack = actor.BasicAttack
 	case CommandSkill:
-		i := slices.IndexFunc(actor.Skills, func(s Skill) bool { return s.ID == c.SkillID })
-		if i < 0 {
+		var ok bool
+		if skill, ok = actor.skill(c.SkillID); !ok {
 			e.Reason = RejectUnknownSkill
 			return []Event{e}
 		}
-		skill = actor.Skills[i]
 		next.skillID, next.attack = skill.ID, skill.Attack
 	default:
 		e.Reason = RejectUnknownCommand
 		return []Event{e}
 	}
 
-	target := b.byID[c.TargetID]
+	// 範圍攻擊不鎖定目標，忽略指令帶的 TargetID。
+	if next.attack.Area {
+		e.TargetID = ""
+	}
+	target := b.byID[e.TargetID]
 	switch {
 	case actor.Phase != PhaseReady:
 		e.Reason = RejectBusy
-	case target == nil || target.Team == actor.Team || target.Phase == PhaseDefeated:
+	case !next.attack.Area && (target == nil || target.Team == actor.Team || target.Phase == PhaseDefeated),
+		next.attack.Area && len(b.opponents(actor)) == 0:
 		e.Reason = RejectInvalidTarget
 	case b.tick < actor.readyAt[next.skillID]:
 		e.Reason = RejectCooldown
@@ -187,32 +211,46 @@ func (b *Battle) accept(c Command) []Event {
 		actor.SP -= skill.SPCost
 		if next.skillID != "" {
 			actor.readyAt[next.skillID] = b.tick + skill.Cooldown
+			actor.usedAt[next.skillID] = b.tick
 		}
 		next.hitsLeft = max(1, next.attack.Hits)
 		next.recovery = next.attack.Recovery
 		actor.action = next
 		actor.Phase = PhaseWindup
 		actor.PhaseEnd = b.tick + next.attack.Windup
-		actor.TargetID = target.ID
+		actor.TargetID = e.TargetID
+		e.ImpactTick = actor.PhaseEnd
+		e.Telegraph = skill.Telegraph
 	}
 	return []Event{e}
 }
 
-// resolve 結算一段到期的判定。
-func (b *Battle) resolve(actor, target *fighter) []Event {
-	e := actor.event(b.tick, EventMissed, target.ID)
-	switch {
-	case target.HP == 0:
-	case target.guarding(CommandDodge):
-		e.Kind = EventDodged
-	case target.guarding(CommandParry):
-		e.Kind = EventParried
-		return append([]Event{e}, b.parry(actor, target)...)
-	default:
-		b.hit(actor, target, &e)
+// resolve 結算 actor 一段到期的判定。targets 是單體攻擊鎖定的目標，或範圍攻擊打到的所有敵人。
+func (b *Battle) resolve(actor *fighter, targets []*fighter) []Event {
+	var events []Event
+	if len(targets) == 0 { // 範圍內已沒有敵人
+		events = append(events, actor.event(b.tick, EventMissed, ""))
 	}
-	events := []Event{e}
-	if e.Kind == EventHit {
+	parried := false
+	for _, target := range targets {
+		e := actor.event(b.tick, EventMissed, target.ID)
+		switch {
+		case target.HP == 0:
+		case target.guarding(CommandDodge):
+			e.Kind = EventDodged
+		case target.guarding(CommandParry) && !actor.action.attack.Unparryable:
+			e.Kind = EventParried
+			parried = true
+			events = append(events, e)
+			events = append(events, b.parry(actor, target)...)
+			continue
+		default:
+			b.hit(actor, target, &e)
+		}
+		events = append(events, e)
+		if e.Kind != EventHit {
+			continue
+		}
 		switch {
 		case target.HP == 0:
 			target.State = State{SP: target.SP, Phase: PhaseDefeated}
@@ -224,17 +262,34 @@ func (b *Battle) resolve(actor, target *fighter) []Event {
 		}
 	}
 
-	// 同一 tick 內已被擊敗的攻擊者不再有後續階段。
-	if actor.Phase == PhaseDefeated {
+	// 被招架的攻擊取消剩餘段數；同一 tick 內已被擊敗的攻擊者不再有後續階段。
+	if parried || actor.Phase == PhaseDefeated {
 		return events
 	}
 	actor.action.hitsLeft--
-	if actor.action.hitsLeft > 0 && target.HP > 0 {
+	var remaining bool // 下一段是否還有對象
+	if actor.action.attack.Area {
+		remaining = len(b.opponents(actor)) > 0
+	} else {
+		remaining = targets[0].HP > 0
+	}
+	if actor.action.hitsLeft > 0 && remaining {
 		actor.Phase = PhaseActive
 		actor.PhaseEnd = b.tick + actor.action.attack.HitInterval
 		return events
 	}
 	return append(events, b.recover(actor)...)
+}
+
+// opponents 依進場順序回傳 f 所有存活的敵人。
+func (b *Battle) opponents(f *fighter) []*fighter {
+	var out []*fighter
+	for _, other := range b.order {
+		if other.Team != f.Team && other.Phase != PhaseDefeated {
+			out = append(out, other)
+		}
+	}
+	return out
 }
 
 // recover 結束 f 目前的動作並進入硬直。
@@ -276,10 +331,11 @@ func (b *Battle) hit(actor, target *fighter, e *Event) {
 
 	e.Kind = EventHit
 	e.Damage = Damage(in)
-	if target.guarding(CommandBlock) {
+	if target.guarding(CommandBlock) && !actor.action.attack.Unblockable {
 		e.Blocked = true
 		e.Damage = target.blocked(e.Damage)
 	}
+	target.addThreat(actor.ID, min(e.Damage, target.HP))
 	target.HP = max(0, target.HP-e.Damage)
 	e.TargetHP = target.HP
 }

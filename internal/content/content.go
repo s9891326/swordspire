@@ -51,6 +51,7 @@ type Stats struct {
 // Move 是怪物會使用的招式。
 type Move struct {
 	SkillID   string
+	Weight    int    // AI 選招權重
 	Telegraph string // 發動前顯示的預兆文字
 }
 
@@ -155,7 +156,10 @@ func parseMonster(o *object, id string, c *Content) Monster {
 		if _, ok := c.Skills[skill]; skill != "" && !ok {
 			mo.failField("skill", "找不到招式 %q", skill)
 		}
-		m.Moves = append(m.Moves, Move{SkillID: skill, Telegraph: mo.str("telegraph")})
+		if skill != "" && slices.ContainsFunc(m.Moves, func(prev Move) bool { return prev.SkillID == skill }) {
+			mo.failField("skill", "重複的招式 %q", skill)
+		}
+		m.Moves = append(m.Moves, Move{SkillID: skill, Weight: mo.integer("weight", 1), Telegraph: mo.str("telegraph")})
 		mo.done()
 	}
 

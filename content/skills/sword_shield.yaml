@@ -11,6 +11,9 @@
   recovery: 6
   cooldown: 40
   interruptible: true
+  parryable: true
+  blockable: true
+  target: single
 
 - id: shield_rush
   name: 盾衝
@@ -23,6 +26,9 @@
   recovery: 5
   cooldown: 50
   interruptible: false
+  parryable: true
+  blockable: true
+  target: single
 
 - id: twin_arc
   name: 雙弧
@@ -35,6 +41,9 @@
   recovery: 8
   cooldown: 70
   interruptible: true
+  parryable: true
+  blockable: true
+  target: single
 
 - id: headwind_slash
   name: 逆風斬
@@ -47,3 +56,6 @@
   recovery: 12
   cooldown: 120
   interruptible: true
+  parryable: true
+  blockable: true
+  target: single

@@ -89,6 +89,16 @@ func (e element) attackType() AttackType {
 	return AttackType(s)
 }
 
+// targetType 讀取招式的作用範圍。
+func (o *object) targetType(key string) TargetType {
+	s := TargetType(o.str(key))
+	if s != "" && s != Single && s != Area {
+		o.failField(key, "未知的範圍 %q（可用 %s、%s）", s, Single, Area)
+		return ""
+	}
+	return s
+}
+
 // object 是 YAML 的欄位對應。所有讀取的欄位都是必填。
 type object struct {
 	element

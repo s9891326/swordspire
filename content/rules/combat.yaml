@@ -2,7 +2,9 @@
 - id: combat
   sp_regen_idle: 8
   sp_regen_busy: 3
+  parry_threat: 50 # 招架成功增加的仇恨
   # 以下時間單位是 tick（100ms）。
+  ai_stale_ticks: 100 # 怪物招式閒置這麼久，選招權重加倍（上限）
   break_duration: 30 # 攻擊被招架後的破綻時間
   dodge:
     windup: 1

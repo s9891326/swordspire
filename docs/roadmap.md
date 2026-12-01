@@ -32,7 +32,7 @@
 | T04 | 戰鬥引擎：tick、動作生命週期、普通攻擊、傷害公式 | CBT-01、02 | T01 | [#7](https://github.com/s9891326/swordspire/issues/7) ✅ |
 | T05 | 劍技、SP、冷卻、打斷；三種武器招式資料 | CBT-03、08、09 | T03、T04 | [#9](https://github.com/s9891326/swordspire/issues/9) ✅ |
 | T06 | 迴避、格擋、招架與破綻 | CBT-04～06 | T04 | [#12](https://github.com/s9891326/swordspire/issues/12) ✅ |
-| T07 | 怪物 AI 與攻擊預兆 | MON-02、03 | T03、T06 | |
+| T07 | 怪物 AI 與攻擊預兆 | MON-02、03 | T03、T06 | [#14](https://github.com/s9891326/swordspire/issues/14) ✅ |
 | T33 | 角色自動戰鬥：戰鬥模式、自動攻擊與防禦 | CBT-16、17、19 | T07 | |
 | T08 | 戰報文字與兩種風格、倒地、勝負結算 | CBT-10～12、20 | T33 | |
 | T09 | WebSocket gateway、戰鬥房間、輸入驗證與限流 | NFR-01、03 | T08 | |
