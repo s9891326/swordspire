@@ -2,11 +2,16 @@ package gateway
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"reflect"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/s9891326/swordspire/internal/account"
+	"github.com/s9891326/swordspire/internal/battle"
 	"github.com/s9891326/swordspire/internal/content"
 	"github.com/s9891326/swordspire/internal/party"
 )
@@ -66,9 +71,14 @@ func TestPartyFlow(t *testing.T) {
 		member.partyState()
 	}
 	leader.send(`{"type":"party.depart","seq":20,"data":{}}`)
-	for _, c := range []*client{leader, member} {
-		if got := c.partyState(); got.Reason != party.ReasonDeparted {
-			t.Fatalf("出發 = %+v", got)
+	// 隊伍狀態與戰鬥快照由不同 goroutine 送出，先後不固定。
+	for i, c := range []*client{leader, member} {
+		departed, snap := c.departure()
+		if departed.Reason != party.ReasonDeparted || !departed.Party.InBattle {
+			t.Fatalf("出發 = %+v", departed)
+		}
+		if snap.You != battle.PlayerID(i) || len(snap.Fighters) != 3 {
+			t.Fatalf("快照 = %+v", snap)
 		}
 	}
 
@@ -76,16 +86,234 @@ func TestPartyFlow(t *testing.T) {
 	leader.partyState()
 	member.partyState()
 	member.send(`{"type":"party.kick","seq":20,"data":{"member_id":"p1"}}`)
-	if got := leader.partyState(); got.Party != nil || got.Reason != party.ReasonKicked {
-		t.Fatalf("被踢 = %+v", got)
+	member.wantError(20, codeBattleInProgress)
+	leader.send(`{"type":"battle.start","seq":22,"data":{}}`)
+	leader.wantError(22, codeBattleInProgress)
+	// 戰鬥中離開隊伍後，原本的戰鬥結束前不能另組隊伍。
+	leader.send(`{"type":"party.leave","seq":23,"data":{}}`)
+	if got := leader.partyState(); got.Party != nil || got.Reason != party.ReasonLeft {
+		t.Fatalf("隊員離開 = %+v", got)
 	}
 	member.partyState()
-	leader.send(fmt.Sprintf(`{"type":"party.join","seq":22,"data":{"code":%q}}`, created.Code))
-	leader.wantError(22, "party_kicked")
+	leader.send(`{"type":"party.create","seq":24,"data":{}}`)
+	leader.wantError(24, codeBattleInProgress)
+	leader.send(fmt.Sprintf(`{"type":"party.join","seq":25,"data":{"code":%q}}`, created.Code))
+	leader.wantError(25, codeBattleInProgress)
 
 	member.send(`{"type":"party.leave","seq":21,"data":{}}`)
 	if got := member.partyState(); got.Party != nil || got.Reason != party.ReasonLeft {
 		t.Fatalf("離開 = %+v", got)
+	}
+}
+
+// departure 讀取出發時收到的隊伍狀態與戰鬥快照。
+func (c *client) departure() (party.State, battle.Snapshot) {
+	c.t.Helper()
+	var state party.State
+	var snap battle.Snapshot
+	for range 2 {
+		m := c.receive()
+		var err error
+		switch m.Type {
+		case typePartyState:
+			err = json.Unmarshal(m.Data, &state)
+		case battle.TypeSnapshot:
+			err = json.Unmarshal(m.Data, &snap)
+		default:
+			c.t.Fatalf("收到 %s %s", m.Type, m.Data)
+		}
+		if err != nil {
+			c.t.Fatal(err)
+		}
+	}
+	return state, snap
+}
+
+// formParty 建立一支隊伍並讓所有人準備好，第一位是隊長。
+func formParty(t *testing.T, clients ...*client) {
+	t.Helper()
+	clients[0].send(`{"type":"party.create","seq":1,"data":{}}`)
+	code := clients[0].partyState().Party.Code
+	for i, c := range clients[1:] {
+		c.send(fmt.Sprintf(`{"type":"party.join","seq":1,"data":{"code":%q}}`, code))
+		for _, joined := range clients[:i+2] {
+			joined.partyState()
+		}
+	}
+	for i, c := range clients {
+		style := content.StyleMixed
+		if i == 1 {
+			style = content.StyleBrief
+		}
+		c.send(fmt.Sprintf(`{"type":"party.ready","seq":2,"data":{"ready":true,"style":%q}}`, style))
+		for _, other := range clients {
+			other.partyState()
+		}
+	}
+}
+
+// partyBattle 讀到戰鬥結束且隊伍回到城鎮，回傳各批更新。
+func (c *client) partyBattle() (updates []battle.Update, returned party.State) {
+	c.t.Helper()
+	ended := false
+	for !ended || returned.Reason == "" {
+		m := c.receive()
+		switch m.Type {
+		case battle.TypeEvents:
+			var u battle.Update
+			if err := json.Unmarshal(m.Data, &u); err != nil {
+				c.t.Fatal(err)
+			}
+			updates = append(updates, u)
+			ended = u.Ended
+		case typePartyState:
+			if err := json.Unmarshal(m.Data, &returned); err != nil {
+				c.t.Fatal(err)
+			}
+		default:
+			c.t.Fatalf("收到 %s %s", m.Type, m.Data)
+		}
+	}
+	return updates, returned
+}
+
+func TestPartyBattle(t *testing.T) {
+	c, err := content.Load(os.DirFS("../../content"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	characters := newFakeCharacters(c)
+	_, url := serveWith(t, c, characters, fast)
+	players := []*client{dial(t, url), dial(t, url), dial(t, url)}
+	formParty(t, players...)
+	players[2].send(`{"type":"party.mode","seq":3,"data":{"mode":"defend"}}`)
+	for _, p := range players {
+		p.partyState()
+	}
+	players[0].send(`{"type":"battle.start","seq":3,"data":{}}`)
+	players[0].wantError(3, codeInParty)
+
+	for round := range 2 {
+		if round == 1 {
+			for i, p := range players {
+				p.send(`{"type":"party.ready","seq":10,"data":{"ready":true}}`)
+				for _, other := range players {
+					if got := other.partyState().Party; !got.Members[i].Ready {
+						t.Fatalf("準備 = %+v", got)
+					}
+				}
+			}
+		}
+		players[0].send(`{"type":"party.depart","seq":20,"data":{}}`)
+		for i, p := range players {
+			_, snap := p.departure()
+			wantStyle := content.StyleMixed
+			if i == 1 {
+				wantStyle = content.StyleBrief
+			}
+			if snap.Style != wantStyle || snap.You != battle.PlayerID(i) || snap.Fighters[2].Mode != "defend" {
+				t.Fatalf("成員 %d 快照 = %+v", i, snap)
+			}
+		}
+		var first []battle.Update
+		for i, p := range players {
+			updates, returned := p.partyBattle()
+			if returned.Reason != party.ReasonReturned || returned.Party.InBattle {
+				t.Fatalf("回城 = %+v", returned)
+			}
+			end := updates[len(updates)-1]
+			if end.Settlement == nil || !end.Settlement.Saved {
+				t.Fatalf("成員 %d 結算 = %+v", i, end.Settlement)
+			}
+			if i == 0 {
+				first = updates
+				continue
+			}
+			// 風格只改變文字：所有成員依相同順序看到相同的狀態與事件。
+			if len(updates) != len(first) {
+				t.Fatalf("成員 %d 收到 %d 批，隊長 %d 批", i, len(updates), len(first))
+			}
+			for j, u := range updates {
+				want := first[j]
+				if u.Tick != want.Tick || !reflect.DeepEqual(u.Fighters, want.Fighters) || !slices.EqualFunc(u.Lines, want.Lines,
+					func(a, b battle.Line) bool { return a.Seq == b.Seq && a.Tick == b.Tick && a.Category == b.Category }) {
+					t.Fatalf("成員 %d 第 %d 批 = %+v，want %+v", i, j, u, want)
+				}
+			}
+		}
+		if got := len(characters.settled()); got != 3*(round+1) {
+			t.Fatalf("結算 %d 次", got)
+		}
+	}
+}
+
+// 隊員在戰鬥中斷線，角色仍參戰並結算。
+func TestPartyMemberDisconnectsInBattle(t *testing.T) {
+	c, err := content.Load(os.DirFS("../../content"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	characters := newFakeCharacters(c)
+	_, url := serveWith(t, c, characters, Options{TickInterval: 5 * time.Millisecond, Rate: 1000, Burst: 1000})
+	leader, member := dial(t, url), dial(t, url)
+	formParty(t, leader, member)
+	leader.send(`{"type":"party.depart","seq":3,"data":{}}`)
+	leader.departure()
+	member.departure()
+	_ = member.conn.CloseNow()
+
+	for ended, returned := false, false; !ended || !returned; {
+		m := leader.receive()
+		switch m.Type {
+		case battle.TypeEvents:
+			var u battle.Update
+			if err := json.Unmarshal(m.Data, &u); err != nil {
+				t.Fatal(err)
+			}
+			ended = u.Ended
+		case typePartyState:
+			var s party.State
+			if err := json.Unmarshal(m.Data, &s); err != nil {
+				t.Fatal(err)
+			}
+			returned = s.Reason == party.ReasonReturned
+		}
+	}
+	if got := len(characters.settled()); got != 2 {
+		t.Errorf("結算 %d 次，want 2", got)
+	}
+}
+
+func TestPartyDepartFails(t *testing.T) {
+	c, err := content.Load(os.DirFS("../../content"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	characters := newFakeCharacters(c)
+	_, url := serveWith(t, c, characters, slowTicks)
+	leader := dial(t, url)
+	formParty(t, leader)
+	characters.setGetErr(errors.New("資料庫故障"))
+
+	leader.send(`{"type":"party.depart","seq":3,"data":{}}`)
+	// 錯誤與隊伍狀態由不同 goroutine 送出，先後不固定。
+	var states []party.State
+	failed := false
+	for range 3 {
+		m := leader.receive()
+		if m.Type == typeError {
+			failed = m.Seq == 3
+			continue
+		}
+		var s party.State
+		if err := json.Unmarshal(m.Data, &s); m.Type != typePartyState || err != nil {
+			t.Fatalf("收到 %s %s（%v）", m.Type, m.Data, err)
+		}
+		states = append(states, s)
+	}
+	if !failed || len(states) != 2 || states[0].Reason != party.ReasonDeparted ||
+		states[1].Reason != "" || states[1].Party.InBattle {
+		t.Fatalf("錯誤 %v，狀態 %+v", failed, states)
 	}
 }
 
@@ -131,6 +359,9 @@ func TestPartyInvalid(t *testing.T) {
 		{typePartyJoin, `{"code":"ZZZZZZ"}`, "party_not_found"},
 		{typePartyList, `{"floor":-1}`, codeInvalidData},
 		{typePartyReady, `{}`, codeInvalidData},
+		{typePartyReady, `{"ready":true,"style":"epic"}`, codeInvalidData},
+		{typePartyMode, `{}`, codeInvalidData},
+		{typePartyMode, `{"mode":"attack"}`, "not_in_party"},
 		{typePartyReady, `{"ready":true}`, "not_in_party"},
 		{typePartyKick, `{}`, codeInvalidData},
 		{typePartyTransfer, `{"member_id":""}`, codeInvalidData},

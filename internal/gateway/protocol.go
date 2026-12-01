@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 
+	"github.com/s9891326/swordspire/internal/combat"
 	"github.com/s9891326/swordspire/internal/party"
 )
 
@@ -18,6 +19,7 @@ const (
 	typePartyJoin     = "party.join"
 	typePartyLeave    = "party.leave"
 	typePartyReady    = "party.ready"
+	typePartyMode     = "party.mode"
 	typePartyKick     = "party.kick"
 	typePartyTransfer = "party.transfer"
 	typePartyFloor    = "party.floor"
@@ -40,6 +42,7 @@ const (
 	codeBattleInProgress = "battle_in_progress"
 	codeNoBattle         = "no_battle"
 	codeNoCharacter      = "no_character"
+	codeInParty          = "in_party"
 	codeInternal         = "internal"
 )
 
@@ -84,7 +87,12 @@ type partyList struct {
 }
 
 type partyReady struct {
-	Ready *bool `json:"ready"`
+	Ready *bool  `json:"ready"`
+	Style string `json:"style"` // 出發後使用的戰報風格，省略時沿用目前的
+}
+
+type partyMode struct {
+	Mode combat.Mode `json:"mode"`
 }
 
 type partyTarget struct {

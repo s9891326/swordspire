@@ -167,6 +167,10 @@ main,
   opacity: 0.55;
 }
 
+.fighter[data-self] {
+  box-shadow: 0 0 0 2px var(--ally);
+}
+
 .head {
   display: flex;
   justify-content: space-between;

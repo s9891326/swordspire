@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s9891326/swordspire/internal/combat"
 	"github.com/s9891326/swordspire/internal/content"
 )
 
@@ -27,7 +28,7 @@ func projectContent(t *testing.T) *content.Content {
 // start 建立房間並啟動，回傳推進 tick 用的 channel。
 func start(t *testing.T, c *content.Content, weapon string, seed uint64) (*Room, chan time.Time) {
 	t.Helper()
-	r, err := New(c, testHero(c, weapon), rand.New(rand.NewPCG(seed, 1)), nil)
+	r, err := New(c, []Hero{testHero(c, weapon)}, rand.New(rand.NewPCG(seed, 1)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +60,7 @@ func run(t *testing.T, r *Room) (*Room, chan time.Time) {
 
 func join(t *testing.T, r *Room, style string) *Subscriber {
 	t.Helper()
-	s, err := r.Join(context.Background(), style)
+	s, err := r.Join(context.Background(), PlayerID(0), style)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +268,7 @@ func TestRoomClose(t *testing.T) {
 	}
 	for name, end := range tests {
 		t.Run(name, func(t *testing.T) {
-			r, err := New(c, testHero(c, "rapier"), rand.New(rand.NewPCG(1, 1)), nil)
+			r, err := New(c, []Hero{testHero(c, "rapier")}, rand.New(rand.NewPCG(1, 1)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -286,7 +287,7 @@ func TestRoomClose(t *testing.T) {
 			if _, ok := <-s.Messages(); ok {
 				t.Error("訂閱應已關閉")
 			}
-			if _, err := r.Join(context.Background(), content.StyleMixed); !errors.Is(err, ErrClosed) {
+			if _, err := r.Join(context.Background(), PlayerID(0), content.StyleMixed); !errors.Is(err, ErrClosed) {
 				t.Errorf("關閉後 Join = %v", err)
 			}
 		})
@@ -294,14 +295,14 @@ func TestRoomClose(t *testing.T) {
 }
 
 func TestCommandContextCancelled(t *testing.T) {
-	r, err := New(projectContent(t), testHero(projectContent(t), "rapier"), rand.New(rand.NewPCG(1, 1)), nil)
+	r, err := New(projectContent(t), []Hero{testHero(projectContent(t), "rapier")}, rand.New(rand.NewPCG(1, 1)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	// 房間沒有啟動，指令只能因 context 取消而返回。
-	if _, err := r.Join(ctx, content.StyleMixed); !errors.Is(err, context.Canceled) {
+	if _, err := r.Join(ctx, PlayerID(0), content.StyleMixed); !errors.Is(err, context.Canceled) {
 		t.Errorf("Join = %v", err)
 	}
 }
@@ -309,11 +310,19 @@ func TestCommandContextCancelled(t *testing.T) {
 func TestNewErrors(t *testing.T) {
 	c := projectContent(t)
 	rng := rand.New(rand.NewPCG(1, 1))
-	if _, err := New(c, testHero(c, "spoon"), rng, nil); !errors.Is(err, ErrUnknownWeapon) {
+	if _, err := New(c, []Hero{testHero(c, "spoon")}, rng); !errors.Is(err, ErrUnknownWeapon) {
 		t.Errorf("未知武器 = %v", err)
 	}
+	if _, err := New(c, nil, rng); err == nil {
+		t.Error("沒有角色應回傳錯誤")
+	}
+	defender := testHero(c, "rapier")
+	defender.Mode = combat.ModeDefend
+	if _, err := New(c, []Hero{defender}, rng); err == nil {
+		t.Error("全員自動防禦應回傳錯誤")
+	}
 	c.Rules.OpponentID = "bear"
-	if _, err := New(c, testHero(c, "rapier"), rng, nil); err == nil {
+	if _, err := New(c, []Hero{testHero(c, "rapier")}, rng); err == nil {
 		t.Error("怪物不存在應回傳錯誤")
 	}
 }

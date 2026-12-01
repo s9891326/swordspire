@@ -8,6 +8,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/s9891326/swordspire/internal/account"
+	"github.com/s9891326/swordspire/internal/battle"
 	"github.com/s9891326/swordspire/internal/party"
 )
 
@@ -16,7 +17,7 @@ var partyCodes = []struct {
 	err  error
 	code string
 }{
-	{party.ErrInParty, "in_party"},
+	{party.ErrInParty, codeInParty},
 	{party.ErrNotInParty, "not_in_party"},
 	{party.ErrNotFound, "party_not_found"},
 	{party.ErrFull, "party_full"},
@@ -25,6 +26,9 @@ var partyCodes = []struct {
 	{party.ErrNotReady, "not_ready"},
 	{party.ErrFloorLocked, "floor_locked"},
 	{party.ErrNoMember, "no_member"},
+	{party.ErrInBattle, codeBattleInProgress},
+	{party.ErrNoAttacker, "no_attacker"},
+	{party.ErrBadMode, codeInvalidData},
 }
 
 // handleParty 執行一則 party.* 訊息；回傳錯誤代表連線應中斷。
@@ -36,6 +40,9 @@ func (s *session) handleParty(ctx context.Context, req request) error {
 		if err := decodeStrict(req.Data, &data); err != nil {
 			return s.fail(ctx, req.Seq, codeInvalidData, "party.create 只接受 public")
 		}
+		if s.fighting() {
+			return s.fail(ctx, req.Seq, codeBattleInProgress, "戰鬥進行中")
+		}
 		return s.enterParty(ctx, req, func(p party.Profile) error {
 			return parties.Create(s.party, p, data.Public)
 		})
@@ -43,6 +50,9 @@ func (s *session) handleParty(ctx context.Context, req request) error {
 		var data partyJoin
 		if err := decodeStrict(req.Data, &data); err != nil || data.Code == "" {
 			return s.fail(ctx, req.Seq, codeInvalidData, "party.join 需要 code")
+		}
+		if s.fighting() {
+			return s.fail(ctx, req.Seq, codeBattleInProgress, "戰鬥進行中")
 		}
 		return s.enterParty(ctx, req, func(p party.Profile) error {
 			return parties.Join(s.party, p, data.Code)
@@ -60,7 +70,19 @@ func (s *session) handleParty(ctx context.Context, req request) error {
 		if err := decodeStrict(req.Data, &data); err != nil || data.Ready == nil {
 			return s.fail(ctx, req.Seq, codeInvalidData, "party.ready 需要 ready")
 		}
+		if data.Style != "" {
+			if _, ok := s.gateway.content.Styles[data.Style]; !ok {
+				return s.fail(ctx, req.Seq, codeInvalidData, "未知的戰報風格")
+			}
+			s.setPreference(data.Style)
+		}
 		return s.partyResult(ctx, req, parties.SetReady(s.party, *data.Ready))
+	case typePartyMode:
+		var data partyMode
+		if err := decodeStrict(req.Data, &data); err != nil {
+			return s.fail(ctx, req.Seq, codeInvalidData, "party.mode 需要 mode")
+		}
+		return s.partyResult(ctx, req, parties.SetMode(s.party, data.Mode))
 	case typePartyKick, typePartyTransfer:
 		var data partyTarget
 		if err := decodeStrict(req.Data, &data); err != nil || data.MemberID == "" {
@@ -81,11 +103,10 @@ func (s *session) handleParty(ctx context.Context, req request) error {
 		if err := decodeStrict(req.Data, &struct{}{}); err != nil {
 			return s.fail(ctx, req.Seq, codeInvalidData, req.Type+" 的 data 需為空物件")
 		}
-		op := parties.Leave
 		if req.Type == typePartyDepart {
-			op = parties.Depart
+			return s.depart(ctx, req)
 		}
-		return s.partyResult(ctx, req, op(s.party))
+		return s.partyResult(ctx, req, parties.Leave(s.party))
 	default:
 		return s.fail(ctx, req.Seq, codeUnknownType, "未知的訊息種類")
 	}
@@ -105,6 +126,40 @@ func (s *session) enterParty(ctx context.Context, req request, enter func(party.
 	return s.partyResult(ctx, req, enter(party.Profile{
 		Name: sheet.Name, Level: sheet.Level, Weapon: s.gateway.content.Weapons[sheet.WeaponID].Name,
 	}))
+}
+
+// depart 由隊長出發：全隊進入同一個戰鬥房間。
+func (s *session) depart(ctx context.Context, req request) error {
+	departure, err := s.gateway.parties.Depart(s.party)
+	if err != nil {
+		return s.partyResult(ctx, req, err)
+	}
+	heroes := make([]battle.Hero, len(departure.Members))
+	for i, m := range departure.Members {
+		sheet, err := s.gateway.characters.Get(ctx, m.AccountID)
+		if err != nil {
+			departure.Abort()
+			slog.Error("讀取隊員角色失敗", "account", m.AccountID, "error", err)
+			return s.fail(ctx, req.Seq, codeInternal, "無法開始戰鬥")
+		}
+		heroes[i] = s.gateway.hero(m.AccountID, sheet)
+		heroes[i].Mode = m.Mode
+	}
+	room, seeds, err := s.gateway.newRoom(heroes)
+	if err != nil {
+		departure.Abort()
+		slog.Error("建立戰鬥失敗", "error", err)
+		return s.fail(ctx, req.Seq, codeInternal, "無法開始戰鬥")
+	}
+	// 出發後斷線或換新連線的成員不訂閱房間，角色仍參戰並結算。
+	for i, m := range departure.Members {
+		if member := s.gateway.session(m.AccountID, m.Client); member != nil {
+			member.watch(room, battle.PlayerID(i), "")
+		}
+	}
+	slog.Info("隊伍出發", "heroes", loggable(heroes), "seed1", seeds[0], "seed2", seeds[1])
+	s.gateway.run(room, departure.Finish)
+	return nil
 }
 
 // partyResult 把被拒絕的操作回報給客戶端；成功的結果由 party.state 送出。

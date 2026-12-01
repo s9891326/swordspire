@@ -48,6 +48,12 @@ func (f *fakeCharacters) Settle(_ context.Context, _ int64, g account.Gain) (acc
 	return account.Progress{Level: 2, LevelsGained: 1, PointsGained: 3, Unlocked: []string{"triple_thrust"}}, f.settleErr
 }
 
+func (f *fakeCharacters) setGetErr(err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.getErr = err
+}
+
 func (f *fakeCharacters) settled() []account.Gain {
 	f.mu.Lock()
 	defer f.mu.Unlock()
