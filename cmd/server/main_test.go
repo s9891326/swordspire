@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -34,7 +35,8 @@ func TestLoginAndBattle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		handler, ws := newHandler(gameContent, account.NewService(store, account.Options{}), false)
+		handler, ws := newHandler(gameContent, account.NewService(store, account.Options{}),
+			account.NewCharacters(store, gameContent), false)
 		srv := httptest.NewServer(handler)
 		t.Cleanup(func() {
 			ws.Close()
@@ -79,7 +81,7 @@ func TestLoginAndBattle(t *testing.T) {
 	// battle 開一場戰鬥，確認收到快照。
 	battle := func(conn *websocket.Conn) {
 		t.Helper()
-		request := `{"type":"battle.start","seq":1,"data":{"weapon":"rapier"}}`
+		request := `{"type":"battle.start","seq":1,"data":{}}`
 		if err := conn.Write(ctx, websocket.MessageText, []byte(request)); err != nil {
 			t.Fatal(err)
 		}
@@ -110,10 +112,22 @@ func TestLoginAndBattle(t *testing.T) {
 	const alice = `{"username":"alice","password":"password-1"}`
 	post("/api/register", alice, http.StatusCreated)
 	post("/api/login", alice, http.StatusOK)
+	post("/api/character", `{"name":"愛麗絲","weapon":"rapier"}`, http.StatusCreated)
 	battle(mustDial())
 
 	// 重新啟動後帳號與登入仍然存在。cookie 不分 port，沿用同一個 jar。
 	srv = start()
+	// 重新啟動並重新登入後角色仍在。
+	post("/api/login", alice, http.StatusOK)
+	resp, err := client.Get(srv.URL + "/api/character")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if err != nil || resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "愛麗絲") {
+		t.Fatalf("角色 = %d %s %v", resp.StatusCode, body, err)
+	}
 	second := mustDial()
 	battle(second)
 	third := mustDial()

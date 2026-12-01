@@ -27,10 +27,26 @@ func projectContent(t *testing.T) *content.Content {
 // start 建立房間並啟動，回傳推進 tick 用的 channel。
 func start(t *testing.T, c *content.Content, weapon string, seed uint64) (*Room, chan time.Time) {
 	t.Helper()
-	r, err := New(c, weapon, rand.New(rand.NewPCG(seed, 1)))
+	r, err := New(c, testHero(c, weapon), rand.New(rand.NewPCG(seed, 1)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return run(t, r)
+}
+
+// testHero 是學會全部劍技的 1 級角色。
+func testHero(c *content.Content, weapon string) Hero {
+	base := c.Character.Base
+	return Hero{
+		Name: "測試者", WeaponID: weapon, SkillIDs: c.Weapons[weapon].SkillIDs,
+		HP: base.HP, SP: base.SP, Attack: base.Attack, Defense: base.Defense,
+		Strength: base.Strength, Agility: base.Agility,
+	}
+}
+
+// run 啟動房間，回傳推進 tick 用的 channel。
+func run(t *testing.T, r *Room) (*Room, chan time.Time) {
+	t.Helper()
 	ticks := make(chan time.Time)
 	ctx, cancel := context.WithCancel(context.Background())
 	go r.Run(ctx, ticks)
@@ -118,7 +134,7 @@ func TestBattleRunsToEnd(t *testing.T) {
 				t.Fatalf("初始狀態 = %+v", first)
 			}
 			hero := first.Fighters[0]
-			if hero.Name != c.Rules.Starter.Name || hero.HP != hero.MaxHP || hero.Mode != "attack" || first.Fighters[1].Mode != "" {
+			if hero.Name != "測試者" || hero.HP != hero.MaxHP || hero.Mode != "attack" || first.Fighters[1].Mode != "" {
 				t.Errorf("參戰者 = %+v", first.Fighters)
 			}
 
@@ -251,7 +267,7 @@ func TestRoomClose(t *testing.T) {
 	}
 	for name, end := range tests {
 		t.Run(name, func(t *testing.T) {
-			r, err := New(c, "rapier", rand.New(rand.NewPCG(1, 1)))
+			r, err := New(c, testHero(c, "rapier"), rand.New(rand.NewPCG(1, 1)), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -278,7 +294,7 @@ func TestRoomClose(t *testing.T) {
 }
 
 func TestCommandContextCancelled(t *testing.T) {
-	r, err := New(projectContent(t), "rapier", rand.New(rand.NewPCG(1, 1)))
+	r, err := New(projectContent(t), testHero(projectContent(t), "rapier"), rand.New(rand.NewPCG(1, 1)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,11 +309,11 @@ func TestCommandContextCancelled(t *testing.T) {
 func TestNewErrors(t *testing.T) {
 	c := projectContent(t)
 	rng := rand.New(rand.NewPCG(1, 1))
-	if _, err := New(c, "spoon", rng); !errors.Is(err, ErrUnknownWeapon) {
+	if _, err := New(c, testHero(c, "spoon"), rng, nil); !errors.Is(err, ErrUnknownWeapon) {
 		t.Errorf("未知武器 = %v", err)
 	}
-	c.Rules.Starter.MonsterID = "bear"
-	if _, err := New(c, "rapier", rng); err == nil {
+	c.Rules.OpponentID = "bear"
+	if _, err := New(c, testHero(c, "rapier"), rng, nil); err == nil {
 		t.Error("怪物不存在應回傳錯誤")
 	}
 }

@@ -90,6 +90,10 @@ type Fighter struct {
 	BasicAttack Attack
 	Skills      []Skill
 	Defenses    Defenses
+	// CriticalBonus 加在共用暴擊率上，0 到 1。
+	CriticalBonus float64
+	// BreakBonus 是招架成功時延長敵人破綻的時間。
+	BreakBonus Tick
 	// Moves 非空時由引擎的怪物 AI 在可行動時下指令，這種參戰者可以沒有普通攻擊。
 	Moves []Move
 	// Auto 非 nil 時由引擎依戰鬥模式下指令，不可與 Moves 並用。
@@ -256,6 +260,10 @@ func (f Fighter) validate() error {
 		return errors.New("缺少隊伍")
 	case f.MaxHP < 1:
 		return errors.New("HP 上限必須至少為 1")
+	case !within(f.CriticalBonus, 0, 1):
+		return errors.New("暴擊率加成必須介於 0 到 1")
+	case f.BreakBonus < 0:
+		return errors.New("破綻加成不可為負")
 	case f.MaxSP < 0 || f.Attack < 0 || f.Strength < 0 || f.Defense < 0:
 		return errors.New("SP、攻擊力、力量、防禦不可為負")
 	}

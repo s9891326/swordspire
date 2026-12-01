@@ -29,6 +29,27 @@ type Update struct {
 	Victory  bool      `json:"victory"` // 只在 Ended 時有意義
 	Fighters []Fighter `json:"fighters"`
 	Lines    []Line    `json:"lines"`
+	// Settlement 在分出勝負後附上。
+	Settlement *Settlement `json:"settlement,omitempty"`
+}
+
+// Settlement 是戰鬥結束後角色取得與變化的內容。
+type Settlement struct {
+	Saved        bool       `json:"saved"` // false 代表保存失敗，其他欄位沒有意義
+	Exp          int        `json:"exp"`
+	Coins        int        `json:"coins"`
+	Items        []ItemGain `json:"items"`
+	Proficiency  int        `json:"proficiency"` // 這場增加的熟練度
+	Level        int        `json:"level"`       // 結算後的等級
+	LevelsGained int        `json:"levels_gained"`
+	PointsGained int        `json:"points_gained"`
+	Unlocked     []string   `json:"unlocked"` // 這次解鎖的劍技名稱
+}
+
+// ItemGain 是取得的一種道具。
+type ItemGain struct {
+	Name     string `json:"name"`
+	Quantity int    `json:"quantity"`
 }
 
 // StyleOption 是一種戰報風格。

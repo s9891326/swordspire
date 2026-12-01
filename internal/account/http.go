@@ -22,6 +22,8 @@ type HandlerOptions struct {
 	SecureCookie bool
 	// OnLogout 在 session 失效後呼叫，用來中斷它的即時連線。
 	OnLogout func(sessionID string)
+	// Characters 非 nil 時提供角色 API。
+	Characters *Characters
 }
 
 type credentials struct {
@@ -43,7 +45,7 @@ type api struct {
 	opts    HandlerOptions
 }
 
-// NewHandler 提供 /api/register、/api/login、/api/logout、/api/session。
+// NewHandler 提供 /api/register、/api/login、/api/logout、/api/session 與 /api/character。
 func NewHandler(service *Service, opts HandlerOptions) http.Handler {
 	a := &api{service: service, opts: opts}
 	mux := http.NewServeMux()
@@ -51,6 +53,11 @@ func NewHandler(service *Service, opts HandlerOptions) http.Handler {
 	mux.HandleFunc("POST /api/login", a.login)
 	mux.HandleFunc("POST /api/logout", a.logout)
 	mux.HandleFunc("GET /api/session", a.session)
+	if opts.Characters != nil {
+		mux.HandleFunc("GET /api/character", a.character)
+		mux.HandleFunc("POST /api/character", a.createCharacter)
+		mux.HandleFunc("POST /api/character/attributes", a.allocate)
+	}
 	return mux
 }
 
@@ -122,27 +129,33 @@ func (a *api) cookie(token string, maxAge int) *http.Cookie {
 	}
 }
 
-// readCredentials 讀取請求內文；格式錯誤時寫出回應並回傳 false。
+// readCredentials 讀取帳號密碼；格式錯誤時寫出回應並回傳 false。
 func readCredentials(w http.ResponseWriter, r *http.Request) (credentials, bool) {
+	var c credentials
+	ok := readJSON(w, r, &c, "內容必須是含 username 與 password 的 JSON 物件")
+	return c, ok
+}
+
+// readJSON 把請求內文讀進 v；格式錯誤時以 invalid 為訊息寫出回應並回傳 false。
+func readJSON(w http.ResponseWriter, r *http.Request, v any, invalid string) bool {
 	// 要求 JSON 類型：跨來源網頁送這種請求需要預檢，而伺服器不允許。
 	if mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mediaType != "application/json" {
 		writeError(w, http.StatusUnsupportedMediaType, "invalid_input", "Content-Type 必須是 application/json")
-		return credentials{}, false
+		return false
 	}
-	var c credentials
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
 	d.DisallowUnknownFields()
-	err := d.Decode(&c)
+	err := d.Decode(v)
 	if err == nil {
 		if _, extra := d.Token(); extra != io.EOF {
 			err = errors.New("多餘的內容")
 		}
 	}
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_input", "內容必須是含 username 與 password 的 JSON 物件")
-		return credentials{}, false
+		writeError(w, http.StatusBadRequest, "invalid_input", invalid)
+		return false
 	}
-	return c, true
+	return true
 }
 
 func writeFailure(w http.ResponseWriter, err error) {
@@ -152,6 +165,12 @@ func writeFailure(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "invalid_input", input.Message)
 	case errors.Is(err, ErrUsernameTaken):
 		writeError(w, http.StatusConflict, "username_taken", ErrUsernameTaken.Error())
+	case errors.Is(err, ErrNoCharacter):
+		writeError(w, http.StatusNotFound, "no_character", ErrNoCharacter.Error())
+	case errors.Is(err, ErrCharacterExists):
+		writeError(w, http.StatusConflict, "character_exists", ErrCharacterExists.Error())
+	case errors.Is(err, ErrNameTaken):
+		writeError(w, http.StatusConflict, "name_taken", ErrNameTaken.Error())
 	case errors.Is(err, ErrBadCredentials):
 		writeError(w, http.StatusUnauthorized, "bad_credentials", ErrBadCredentials.Error())
 	case errors.Is(err, ErrUnauthorized):

@@ -75,7 +75,9 @@ type Content struct {
 	Monsters map[string]Monster
 	Weapons  map[string]Weapon
 	Rules    CombatRules
-	Styles   map[string]Style
+	// Character 是角色成長數值。
+	Character CharacterRules
+	Styles    map[string]Style
 }
 
 // 內容目錄下的分類，每類是一個子目錄。
@@ -117,15 +119,18 @@ func Load(fsys fs.FS) (*Content, error) {
 	l.each(dirWeapons, func(o *object, id string) {
 		c.Weapons[id] = parseWeapon(o, id, c)
 	})
-	hasRules := false
+	hasRules, hasCharacter := false, false
 	l.each(dirRules, func(o *object, id string) {
 		switch id {
 		case combatRulesID:
 			hasRules = true
 			c.Rules = parseCombatRules(o, c)
+		case characterRulesID:
+			hasCharacter = true
+			c.Character = parseCharacterRules(o)
 		case "": // ID 本身的錯誤已回報
 		default:
-			o.failField("id", "未知的規則 %q（只接受 %s）", id, combatRulesID)
+			o.failField("id", "未知的規則 %q（只接受 %s、%s）", id, combatRulesID, characterRulesID)
 		}
 	})
 	l.each(dirNarration, func(o *object, id string) {
@@ -138,6 +143,10 @@ func Load(fsys fs.FS) (*Content, error) {
 	}
 	if !hasRules {
 		l.errs = append(l.errs, fmt.Errorf("%s: 缺少 ID 為 %q 的戰鬥數值", dirRules, combatRulesID))
+	}
+
+	if !hasCharacter {
+		l.errs = append(l.errs, fmt.Errorf("%s: 缺少 ID 為 %q 的角色數值", dirRules, characterRulesID))
 	}
 
 	if len(l.errs) > 0 {

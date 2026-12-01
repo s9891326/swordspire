@@ -53,16 +53,21 @@ migrations/          資料庫 migration
 ## HTTP API
 
 - `GET /healthz`：健康檢查。
-- `GET /api/battle/options`：開戰前的選項。`weapons` 與 `styles` 每項含 `id`、`name`；`tick_ms` 是一個 tick 的毫秒數。
+- `GET /api/battle/options`：建立角色與開戰前的選項。`weapons` 與 `styles` 每項含 `id`、`name`；`tick_ms` 是一個 tick 的毫秒數。
 - `POST /api/register`、`POST /api/login`：內文是 JSON `username`、`password`（`Content-Type` 必須是 `application/json`）；成功回 `username`（註冊 201、登入 200 並設定 session cookie）。註冊不自動登入。
 - `POST /api/logout`：讓目前的 session 失效、清除 cookie，回 204。
 - `GET /api/session`：回目前登入的 `username`，未登入回 401。
+- `GET /api/character`：目前帳號的角色（能力值、等級、經驗、屬性點、晶幣、素材、熟練度與劍技解鎖狀態）；沒有角色回 404 `no_character`。
+- `POST /api/character`：JSON `name`、`weapon`，建立角色，成功回 201 與角色。
+- `POST /api/character/attributes`：JSON `strength`、`agility`（可省略其一），分配屬性點，回更新後的角色。
+- 角色 API 需登入，錯誤格式同帳號 API，另有 `no_character`（404）、`character_exists`、`name_taken`（409）。欄位定義見 `internal/account/character_http.go`。
 - 帳號 API 的錯誤是 `code` 與 `message`；`code` 有 `invalid_input`（400、415）、`username_taken`（409）、`bad_credentials`、`unauthorized`（401）、`internal`（500）。
 
 ## 核心原則
 
 - **引擎是純函式式狀態機**：輸入「狀態＋指令＋tick」，輸出「新狀態＋事件」。亂數由外部注入。
 - **房間狀態只由房間 goroutine 修改**：其他元件透過 channel 傳指令。
+- **結算只做一次**：房間 goroutine 在分出勝負時呼叫結算函式保存結果，完成後才送出結束訊息、接受下一場。
 - **事件與文案分離**：引擎送結構化事件，由文案模板依玩家選擇的風格轉成戰報。
 
 ## WebSocket 訊息格式
@@ -73,7 +78,7 @@ migrations/          資料庫 migration
 
 | 方向 | type | 用途 |
 |---|---|---|
-| C→S | `battle.start` | 開始單人戰鬥（`weapon`，可省略的 `style`）；組隊與爬塔完成前的入口 |
+| C→S | `battle.start` | 用自己的角色開始單人戰鬥（可省略的 `style`）；組隊與爬塔完成前的入口 |
 | C→S | `report.style` | 切換自己的戰報風格（`style`），伺服器回新的 `battle.snapshot` |
 | C→S | `party.create` / `party.join` / `party.ready` | 組隊 |
 | C→S | `run.mode` / `run.continue` / `run.return` | 改戰鬥模式、繼續、回城 |
@@ -88,9 +93,9 @@ migrations/          資料庫 migration
 - 端點是 `GET /ws`，只接受同來源的瀏覽器連線與文字訊息。需帶有效的 session cookie，否則回 401。
 - 同一帳號只保留最新的連線。伺服器主動中斷時的關閉碼：`4001` 被新連線取代、`4002` 已登出、`1001` 伺服器關閉。
 - 客戶端訊息的 `seq` 是客戶端遞增的正整數；外層與 `data` 都拒絕未知欄位。伺服器訊息只有 `error` 帶 `seq`（格式錯誤到讀不出 `seq` 時省略）。
-- `error` 的 `data` 是 `code` 與 `message`；`code` 有 `bad_message`、`unknown_type`、`invalid_data`、`rate_limited`、`battle_in_progress`、`no_battle`、`internal`。
-- `battle.snapshot`：`style`、`styles`（可選風格）、`floor`、`tick`、`ended`、`victory`、`fighters`、`lines`（目前為止的全部戰報）。
-- `battle.events`：`tick`、`ended`、`victory`、`fighters`、`lines`（這個 tick 新增的戰報）；狀態與戰報都沒變的 tick 不送。
+- `error` 的 `data` 是 `code` 與 `message`；`code` 有 `bad_message`、`unknown_type`、`invalid_data`、`rate_limited`、`battle_in_progress`、`no_battle`、`no_character`、`internal`。
+- `battle.snapshot`：`style`、`styles`（可選風格）、`floor`、`tick`、`ended`、`victory`、`fighters`、`lines`（目前為止的全部戰報）；分出勝負後附 `settlement`。
+- `battle.events`：`tick`、`ended`、`victory`、`fighters`、`lines`（這個 tick 新增的戰報）；狀態與戰報都沒變的 tick 不送。分出勝負的那一批附 `settlement`（是否保存成功、這場的經驗 / 晶幣 / 素材 / 熟練度、等級與屬性點變化、解鎖的劍技）。
 - `fighters` 每項含 ID、名稱、隊伍、HP / SP 與上限、階段、模式；攻擊前搖與判定中附 `action`（招式、預兆、目標、下一段判定 tick）。欄位定義見 `internal/battle/message.go`。
 - 一條連線同時只有一場戰鬥，分出勝負後才能再開；連線中斷即回收房間（重連由 PTY-05 加入）。
 

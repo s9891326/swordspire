@@ -12,6 +12,27 @@ export interface Catalog {
   tick_ms: number;
 }
 
+/** /api/character 的回應，欄位定義以 internal/account/character_http.go 為準。 */
+export interface Character {
+  name: string;
+  weapon: Option;
+  level: number;
+  exp: number;
+  /** 0 代表已滿級。 */
+  exp_next: number;
+  unspent_points: number;
+  hp: number;
+  sp: number;
+  attack: number;
+  defense: number;
+  strength: number;
+  agility: number;
+  coins: number;
+  items: (Option & { quantity: number })[];
+  proficiency: number;
+  skills: (Option & { unlock_at: number; unlocked: boolean })[];
+}
+
 export interface Act {
   skill_id?: string;
   name: string;
@@ -49,6 +70,22 @@ export interface Update {
   victory: boolean;
   fighters: Fighter[];
   lines: Line[];
+  /** 分出勝負後附上。 */
+  settlement?: Settlement;
+}
+
+/** 戰鬥結束後角色取得與變化的內容。 */
+export interface Settlement {
+  /** false 代表保存失敗，其他欄位沒有意義。 */
+  saved: boolean;
+  exp: number;
+  coins: number;
+  items: { name: string; quantity: number }[];
+  proficiency: number;
+  level: number;
+  levels_gained: number;
+  points_gained: number;
+  unlocked: string[];
 }
 
 export interface Snapshot extends Update {

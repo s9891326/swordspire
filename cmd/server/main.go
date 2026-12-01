@@ -67,7 +67,9 @@ func run(ctx context.Context) error {
 	}
 	slog.Info("伺服器啟動", "addr", ln.Addr().String())
 
-	handler, ws := newHandler(gameContent, account.NewService(store, account.Options{}), cfg.CookieSecure)
+	accounts := account.NewService(store, account.Options{})
+	characters := account.NewCharacters(store, gameContent)
+	handler, ws := newHandler(gameContent, accounts, characters, cfg.CookieSecure)
 	// HTTP 關閉流程不處理 WebSocket 連線，由閘道自行中斷。
 	defer ws.Close()
 
@@ -94,8 +96,10 @@ func openStore(ctx context.Context, url string) (*storage.Store, error) {
 }
 
 // newHandler 組裝 HTTP 路由與 WebSocket 閘道。
-func newHandler(c *content.Content, accounts *account.Service, cookieSecure bool) (http.Handler, *gateway.Gateway) {
-	ws := gateway.New(c, accounts, gateway.Options{})
-	api := account.NewHandler(accounts, account.HandlerOptions{SecureCookie: cookieSecure, OnLogout: ws.Disconnect})
+func newHandler(c *content.Content, accounts *account.Service, characters *account.Characters, cookieSecure bool) (http.Handler, *gateway.Gateway) {
+	ws := gateway.New(c, accounts, characters, gateway.Options{})
+	api := account.NewHandler(accounts, account.HandlerOptions{
+		SecureCookie: cookieSecure, OnLogout: ws.Disconnect, Characters: characters,
+	})
 	return server.NewHandler(ws, http.HandlerFunc(ws.ServeCatalog), api), ws
 }

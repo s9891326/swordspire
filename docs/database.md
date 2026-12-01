@@ -16,6 +16,10 @@ docker compose up -d --wait
 - 只往前升級，沒有降版腳本；要退回舊版時用升級前的備份還原。
 - 同時啟動多個伺服器時以 advisory lock 排隊，不會重複套用。
 
+## 角色資料
+
+`characters`（每帳號一列）、`character_proficiency`、`character_items`。能力值不存，由等級、已分配的屬性點與 `content/` 的數值算出。結算與分配屬性點都在單一 transaction 內以 `FOR UPDATE` 鎖定角色列。
+
 ## 備份與還原
 
 升級版本前先備份。備份檔含帳號資料與密碼雜湊，不要放進版本控制。

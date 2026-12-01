@@ -192,12 +192,18 @@ func (b *Battle) parry(actor, target *fighter) []Event {
 	// 招架者的窗口到本 tick 所有判定結束後才關閉。
 	target.parried = true
 	actor.addThreat(target.ID, b.rules.ParryThreat)
-	// 同一 tick 內已被擊敗或已進入破綻的攻擊者不重複處理。
-	if actor.Phase == PhaseDefeated || actor.Phase == PhaseBroken {
+	// 同一 tick 內已被擊敗的攻擊者不處理。
+	if actor.Phase == PhaseDefeated {
+		return nil
+	}
+	end := b.tick + b.rules.BreakDuration + target.BreakBonus
+	// 多人招架同一次攻擊時只有一次破綻，長度取最長者。
+	if actor.Phase == PhaseBroken {
+		actor.PhaseEnd = max(actor.PhaseEnd, end)
 		return nil
 	}
 	actor.Phase = PhaseBroken
-	actor.PhaseEnd = b.tick + b.rules.BreakDuration
+	actor.PhaseEnd = end
 	actor.TargetID = ""
 	return []Event{{Tick: b.tick, Kind: EventBroken, ActorID: actor.ID, TargetID: target.ID}}
 }
