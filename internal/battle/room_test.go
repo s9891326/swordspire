@@ -1,0 +1,303 @@
+package battle
+
+import (
+	"context"
+	"errors"
+	"math/rand/v2"
+	"os"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/s9891326/swordspire/internal/content"
+)
+
+const waitLimit = 5 * time.Second
+
+func projectContent(t *testing.T) *content.Content {
+	t.Helper()
+	c, err := content.Load(os.DirFS("../../content"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// start 建立房間並啟動，回傳推進 tick 用的 channel。
+func start(t *testing.T, c *content.Content, weapon string, seed uint64) (*Room, chan time.Time) {
+	t.Helper()
+	r, err := New(c, weapon, rand.New(rand.NewPCG(seed, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticks := make(chan time.Time)
+	ctx, cancel := context.WithCancel(context.Background())
+	go r.Run(ctx, ticks)
+	t.Cleanup(func() {
+		cancel()
+		<-r.done
+	})
+	return r, ticks
+}
+
+func join(t *testing.T, r *Room, style string) *Subscriber {
+	t.Helper()
+	s, err := r.Join(context.Background(), style)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func receive(t *testing.T, s *Subscriber) Message {
+	t.Helper()
+	select {
+	case m, ok := <-s.Messages():
+		if !ok {
+			t.Fatal("訂閱已關閉")
+		}
+		return m
+	case <-time.After(waitLimit):
+		t.Fatal("沒有收到訊息")
+	}
+	return Message{}
+}
+
+func snapshot(t *testing.T, s *Subscriber) Snapshot {
+	t.Helper()
+	m := receive(t, s)
+	data, ok := m.Data.(Snapshot)
+	if m.Type != TypeSnapshot || !ok {
+		t.Fatalf("訊息 = %+v，want snapshot", m)
+	}
+	return data
+}
+
+// flush 等房間處理完先前送出的 tick 與指令。
+func flush(t *testing.T, r *Room) {
+	t.Helper()
+	if err := r.do(context.Background(), func() {}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// finish 推進到分出勝負，回傳收到的每批更新。
+func finish(t *testing.T, r *Room, ticks chan time.Time, s *Subscriber) []Update {
+	t.Helper()
+	var updates []Update
+	for range 6000 {
+		ticks <- time.Time{}
+		flush(t, r)
+		for len(s.ch) > 0 {
+			m := receive(t, s)
+			u, ok := m.Data.(Update)
+			if m.Type != TypeEvents || !ok {
+				t.Fatalf("訊息 = %+v，want events", m)
+			}
+			updates = append(updates, u)
+		}
+		select {
+		case <-r.Over():
+			return updates
+		default:
+		}
+	}
+	t.Fatal("6000 tick 內沒有分出勝負")
+	return nil
+}
+
+func TestBattleRunsToEnd(t *testing.T) {
+	c := projectContent(t)
+	for weapon := range c.Weapons {
+		t.Run(weapon, func(t *testing.T) {
+			r, ticks := start(t, c, weapon, 1)
+			s := join(t, r, content.StyleMixed)
+			first := snapshot(t, s)
+			if first.Tick != 0 || first.Ended || first.Floor != 1 || len(first.Fighters) != 2 || len(first.Styles) < 2 || len(first.Lines) != 0 {
+				t.Fatalf("初始狀態 = %+v", first)
+			}
+			hero := first.Fighters[0]
+			if hero.Name != c.Rules.Starter.Name || hero.HP != hero.MaxHP || hero.Mode != "attack" || first.Fighters[1].Mode != "" {
+				t.Errorf("參戰者 = %+v", first.Fighters)
+			}
+
+			updates := finish(t, r, ticks, s)
+			var lines []Line
+			telegraphed := false
+			lastTick := 0
+			for _, u := range updates {
+				if u.Tick <= lastTick {
+					t.Fatalf("tick 沒有遞增：%d 之後是 %d", lastTick, u.Tick)
+				}
+				lastTick = u.Tick
+				lines = append(lines, u.Lines...)
+				for _, f := range u.Fighters {
+					if f.Act == nil {
+						continue
+					}
+					if f.Phase != "windup" && f.Phase != "active" || f.Act.Name == "" || f.Act.ImpactTick <= u.Tick {
+						t.Fatalf("tick %d 的進行中招式錯誤：%+v %+v", u.Tick, f, *f.Act)
+					}
+					telegraphed = telegraphed || f.Act.Telegraph != ""
+				}
+			}
+			end := updates[len(updates)-1]
+			if !end.Ended || !end.Victory || end.Fighters[1].HP != 0 {
+				t.Errorf("結束狀態 = %+v", end)
+			}
+			if !telegraphed {
+				t.Error("沒有看到怪物預兆")
+			}
+
+			// 分出勝負後不再推進；重新取得的完整戰報與逐批收到的一致。
+			ticks <- time.Time{}
+			if err := r.SetStyle(context.Background(), s, content.StyleMixed); err != nil {
+				t.Fatal(err)
+			}
+			full := snapshot(t, s)
+			if full.Tick != end.Tick || !reflect.DeepEqual(full.Lines, lines) {
+				t.Errorf("snapshot tick %d、%d 行；want tick %d、%d 行", full.Tick, len(full.Lines), end.Tick, len(lines))
+			}
+		})
+	}
+}
+
+func TestSetStyle(t *testing.T) {
+	c := projectContent(t)
+	r, ticks := start(t, c, "rapier", 2)
+	s := join(t, r, content.StyleMixed)
+	snapshot(t, s)
+	finish(t, r, ticks, s)
+
+	switchTo := func(style string) Snapshot {
+		if err := r.SetStyle(context.Background(), s, style); err != nil {
+			t.Fatal(err)
+		}
+		return snapshot(t, s)
+	}
+	mixed, brief := switchTo(content.StyleMixed), switchTo(content.StyleBrief)
+	if brief.Style != content.StyleBrief || len(brief.Lines) != len(mixed.Lines) || len(brief.Lines) == 0 {
+		t.Fatalf("風格 %q，%d 行；混合 %d 行", brief.Style, len(brief.Lines), len(mixed.Lines))
+	}
+	different := false
+	for i, a := range mixed.Lines {
+		b := brief.Lines[i]
+		different = different || a.Text != b.Text
+		a.Text, b.Text = "", ""
+		if a != b {
+			t.Fatalf("第 %d 行順序或分類不同：%+v %+v", i, a, b)
+		}
+	}
+	if !different || !slices.Equal(mixed.Fighters, brief.Fighters) {
+		t.Error("風格應只改變文字")
+	}
+	if got := switchTo("missing").Style; got != content.StyleMixed {
+		t.Errorf("未知風格 = %q，want 混合", got)
+	}
+}
+
+func TestSameSeedSameBattle(t *testing.T) {
+	c := projectContent(t)
+	fight := func() []Update {
+		r, ticks := start(t, c, "great_axe", 7)
+		s := join(t, r, content.StyleBrief)
+		snapshot(t, s)
+		return finish(t, r, ticks, s)
+	}
+	if !reflect.DeepEqual(fight(), fight()) {
+		t.Error("相同種子結果不同")
+	}
+}
+
+func TestSlowSubscriberDropped(t *testing.T) {
+	c := projectContent(t)
+	r, ticks := start(t, c, "sword_shield", 3)
+	slow := join(t, r, content.StyleMixed)
+	fast := join(t, r, content.StyleMixed)
+	snapshot(t, fast)
+
+	// 慢的訂閱者完全不讀，讓訊息塞滿緩衝。
+	for range subscriberBuffer {
+		if err := r.SetStyle(context.Background(), slow, content.StyleBrief); err != nil {
+			t.Fatal(err)
+		}
+	}
+	finish(t, r, ticks, fast) // 房間仍能打完
+	count := 0
+	for range slow.Messages() { // channel 已關閉才會結束
+		count++
+	}
+	if count != subscriberBuffer {
+		t.Errorf("慢的訂閱者收到 %d 則，want %d", count, subscriberBuffer)
+	}
+	if err := r.SetStyle(context.Background(), slow, content.StyleBrief); err != nil {
+		t.Errorf("被移除後 SetStyle = %v", err)
+	}
+	if err := r.Leave(context.Background(), slow); err != nil {
+		t.Errorf("被移除後 Leave = %v", err)
+	}
+}
+
+func TestRoomClose(t *testing.T) {
+	c := projectContent(t)
+	tests := map[string]func(*Room, *Subscriber, context.CancelFunc){
+		"最後一人離開": func(r *Room, s *Subscriber, _ context.CancelFunc) {
+			if err := r.Leave(context.Background(), s); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"context 取消": func(_ *Room, _ *Subscriber, cancel context.CancelFunc) { cancel() },
+	}
+	for name, end := range tests {
+		t.Run(name, func(t *testing.T) {
+			r, err := New(c, "rapier", rand.New(rand.NewPCG(1, 1)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			go r.Run(ctx, nil)
+			s := join(t, r, content.StyleMixed)
+			snapshot(t, s)
+			end(r, s, cancel)
+
+			select {
+			case <-r.done:
+			case <-time.After(waitLimit):
+				t.Fatal("房間沒有結束")
+			}
+			if _, ok := <-s.Messages(); ok {
+				t.Error("訂閱應已關閉")
+			}
+			if _, err := r.Join(context.Background(), content.StyleMixed); !errors.Is(err, ErrClosed) {
+				t.Errorf("關閉後 Join = %v", err)
+			}
+		})
+	}
+}
+
+func TestCommandContextCancelled(t *testing.T) {
+	r, err := New(projectContent(t), "rapier", rand.New(rand.NewPCG(1, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	// 房間沒有啟動，指令只能因 context 取消而返回。
+	if _, err := r.Join(ctx, content.StyleMixed); !errors.Is(err, context.Canceled) {
+		t.Errorf("Join = %v", err)
+	}
+}
+
+func TestNewErrors(t *testing.T) {
+	c := projectContent(t)
+	rng := rand.New(rand.NewPCG(1, 1))
+	if _, err := New(c, "spoon", rng); !errors.Is(err, ErrUnknownWeapon) {
+		t.Errorf("未知武器 = %v", err)
+	}
+	c.Rules.Starter.MonsterID = "bear"
+	if _, err := New(c, "rapier", rng); err == nil {
+		t.Error("怪物不存在應回傳錯誤")
+	}
+}

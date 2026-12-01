@@ -33,3 +33,20 @@
     defend_dodge_bonus: 0.15
     defend_block_bonus: 0.2
     defender_target_chance: 0.8 # 怪物單體攻擊指向自動防禦者的機率
+  # 傷害公式
+  damage:
+    critical_chance: 0.1
+    critical_multiplier: 1.5
+    weakness_multiplier: 1.25
+    variance_min: 0.95
+    variance_max: 1.05
+  # 帳號與角色完成前，單人戰鬥使用的起始角色與遭遇的怪物。
+  starter:
+    name: 冒險者
+    hp: 200
+    sp: 100
+    attack: 8 # 武器攻擊力
+    strength: 4
+    agility: 10
+    defense: 4
+    monster: gray_wolf

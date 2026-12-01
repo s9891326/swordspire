@@ -45,9 +45,14 @@ type Rules struct {
 }
 
 // RulesFromContent 將資料檔的戰鬥數值轉成引擎使用的定義。
-// 暴擊、弱點倍率與傷害浮動尚未定在資料檔，由呼叫端填入。
 func RulesFromContent(r content.CombatRules) Rules {
 	return Rules{
+		CriticalChance:     r.Damage.CriticalChance,
+		CriticalMultiplier: r.Damage.CriticalMultiplier,
+		WeaknessMultiplier: r.Damage.WeaknessMultiplier,
+		VarianceMin:        r.Damage.VarianceMin,
+		VarianceMax:        r.Damage.VarianceMax,
+
 		SPRegenIdle:   r.SPRegenIdle,
 		SPRegenBusy:   r.SPRegenBusy,
 		BreakDuration: Tick(r.BreakDuration),

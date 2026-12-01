@@ -59,6 +59,8 @@ migrations/          資料庫 migration
 
 | 方向 | type | 用途 |
 |---|---|---|
+| C→S | `battle.start` | 開始單人戰鬥（`weapon`，可省略的 `style`）；組隊與爬塔完成前的入口 |
+| C→S | `report.style` | 切換自己的戰報風格（`style`），伺服器回新的 `battle.snapshot` |
 | C→S | `party.create` / `party.join` / `party.ready` | 組隊 |
 | C→S | `run.mode` / `run.continue` / `run.return` | 改戰鬥模式、繼續、回城 |
 | C→S | `chat.send` | 聊天 |
@@ -66,6 +68,16 @@ migrations/          資料庫 migration
 | S→C | `battle.snapshot` | 完整狀態（進場、重連） |
 | S→C | `battle.events` | 每個 tick 的事件批次 |
 | S→C | `error` | 錯誤碼與訊息，附原請求 `seq` |
+
+目前已實作 `battle.start`、`report.style`、`battle.snapshot`、`battle.events`、`error`。
+
+- 端點是 `GET /ws`，只接受同來源的瀏覽器連線與文字訊息。
+- 客戶端訊息的 `seq` 是客戶端遞增的正整數；外層與 `data` 都拒絕未知欄位。伺服器訊息只有 `error` 帶 `seq`（格式錯誤到讀不出 `seq` 時省略）。
+- `error` 的 `data` 是 `code` 與 `message`；`code` 有 `bad_message`、`unknown_type`、`invalid_data`、`rate_limited`、`battle_in_progress`、`no_battle`、`internal`。
+- `battle.snapshot`：`style`、`styles`（可選風格）、`floor`、`tick`、`ended`、`victory`、`fighters`、`lines`（目前為止的全部戰報）。
+- `battle.events`：`tick`、`ended`、`victory`、`fighters`、`lines`（這個 tick 新增的戰報）；狀態與戰報都沒變的 tick 不送。
+- `fighters` 每項含 ID、名稱、隊伍、HP / SP 與上限、階段、模式；攻擊前搖與判定中附 `action`（招式、預兆、目標、下一段判定 tick）。欄位定義見 `internal/battle/message.go`。
+- 一條連線同時只有一場戰鬥，分出勝負後才能再開；連線中斷即回收房間（重連由 PTY-05 加入）。
 
 ## 尚未決定
 

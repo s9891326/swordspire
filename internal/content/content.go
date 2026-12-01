@@ -122,7 +122,7 @@ func Load(fsys fs.FS) (*Content, error) {
 		switch id {
 		case combatRulesID:
 			hasRules = true
-			c.Rules = parseCombatRules(o)
+			c.Rules = parseCombatRules(o, c)
 		case "": // ID 本身的錯誤已回報
 		default:
 			o.failField("id", "未知的規則 %q（只接受 %s）", id, combatRulesID)

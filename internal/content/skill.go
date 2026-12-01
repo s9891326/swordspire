@@ -84,6 +84,29 @@ type CombatRules struct {
 	Auto        AutoRules
 	// ReviveRatio 是過關後倒地角色起身時的 HP 比例。
 	ReviveRatio float64
+	Damage      DamageRules
+	Starter     Starter
+}
+
+// DamageRules 是傷害公式的共用數值。
+type DamageRules struct {
+	CriticalChance     float64 // 0 到 1
+	CriticalMultiplier float64 // 至少 1
+	WeaknessMultiplier float64 // 至少 1
+	VarianceMin        float64 // 傷害浮動下限
+	VarianceMax        float64 // 傷害浮動上限
+}
+
+// Starter 是起始角色與他單人出戰時遇到的怪物。
+type Starter struct {
+	Name      string
+	HP        int
+	SP        int
+	Attack    int // 武器攻擊力
+	Strength  int
+	Agility   int
+	Defense   int
+	MonsterID string
 }
 
 // Reaction 是迴避或招架的數值。時間單位是 tick。
@@ -163,7 +186,7 @@ func parseWeapon(o *object, id string, c *Content) Weapon {
 	return w
 }
 
-func parseCombatRules(o *object) CombatRules {
+func parseCombatRules(o *object, c *Content) CombatRules {
 	r := CombatRules{SPRegenIdle: o.integer("sp_regen_idle", 1), SPRegenBusy: o.integer("sp_regen_busy", 0)}
 	r.BreakDuration = o.integer("break_duration", 1)
 	r.AIStaleTicks = o.integer("ai_stale_ticks", 1)
@@ -173,6 +196,8 @@ func parseCombatRules(o *object) CombatRules {
 	r.Parry = parseReaction(o, "parry")
 	r.Block = parseBlock(o, "block")
 	r.Auto = parseAutoRules(o, "auto")
+	r.Damage = parseDamageRules(o, "damage")
+	r.Starter = parseStarter(o, "starter", c)
 	// 需求：招架窗口比迴避窄。
 	if r.Dodge.Window > 0 && r.Parry.Window >= r.Dodge.Window {
 		o.failField("parry", "window 必須小於 dodge 的 window")
@@ -182,6 +207,54 @@ func parseCombatRules(o *object) CombatRules {
 		o.failField("sp_regen_busy", "必須小於 sp_regen_idle")
 	}
 	return r
+}
+
+func parseDamageRules(parent *object, key string) DamageRules {
+	o := parent.object(key)
+	if o == nil {
+		return DamageRules{}
+	}
+	defer o.done()
+	d := DamageRules{
+		CriticalChance:     o.ratio("critical_chance"),
+		CriticalMultiplier: o.positive("critical_multiplier"),
+		WeaknessMultiplier: o.positive("weakness_multiplier"),
+		VarianceMin:        o.positive("variance_min"),
+		VarianceMax:        o.positive("variance_max"),
+	}
+	// 值為 0 表示該欄讀取失敗，已回報過。
+	if d.CriticalMultiplier > 0 && d.CriticalMultiplier < 1 {
+		o.failField("critical_multiplier", "必須至少為 1")
+	}
+	if d.WeaknessMultiplier > 0 && d.WeaknessMultiplier < 1 {
+		o.failField("weakness_multiplier", "必須至少為 1")
+	}
+	if d.VarianceMax > 0 && d.VarianceMin > d.VarianceMax {
+		o.failField("variance_min", "不可大於 variance_max")
+	}
+	return d
+}
+
+func parseStarter(parent *object, key string, c *Content) Starter {
+	o := parent.object(key)
+	if o == nil {
+		return Starter{}
+	}
+	defer o.done()
+	s := Starter{
+		Name:      o.str("name"),
+		HP:        o.integer("hp", 1),
+		SP:        o.integer("sp", 0),
+		Attack:    o.integer("attack", 0),
+		Strength:  o.integer("strength", 0),
+		Agility:   o.integer("agility", 0),
+		Defense:   o.integer("defense", 0),
+		MonsterID: o.str("monster"),
+	}
+	if _, ok := c.Monsters[s.MonsterID]; s.MonsterID != "" && !ok {
+		o.failField("monster", "找不到怪物 %q", s.MonsterID)
+	}
+	return s
 }
 
 func parseAutoRules(parent *object, key string) AutoRules {

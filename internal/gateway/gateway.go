@@ -1,0 +1,338 @@
+// Package gateway 處理 WebSocket 連線：驗證與限制客戶端訊息，把意圖交給戰鬥房間。
+//
+// 客戶端只送意圖，判定與亂數都在伺服器。
+package gateway
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math/rand/v2"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+
+	"github.com/s9891326/swordspire/internal/battle"
+	"github.com/s9891326/swordspire/internal/content"
+)
+
+// Options 是閘道的連線限制，零值欄位使用預設值。
+type Options struct {
+	ReadLimit    int64         // 單則訊息的位元組上限
+	Rate         float64       // 每秒可收的訊息數
+	Burst        int           // 瞬間可收的訊息數
+	MaxDropped   int           // 超量丟棄的訊息累積到此數就中斷連線
+	WriteTimeout time.Duration // 單次寫入與保活回應的時限
+	PingInterval time.Duration
+	TickInterval time.Duration // 戰鬥 tick 的間隔
+}
+
+func (o Options) withDefaults() Options {
+	defaults := Options{
+		ReadLimit: 4096, Rate: 5, Burst: 10, MaxDropped: 50,
+		WriteTimeout: 10 * time.Second, PingInterval: 30 * time.Second,
+		TickInterval: battle.TickInterval,
+	}
+	if o.ReadLimit > 0 {
+		defaults.ReadLimit = o.ReadLimit
+	}
+	if o.Rate > 0 {
+		defaults.Rate = o.Rate
+	}
+	if o.Burst > 0 {
+		defaults.Burst = o.Burst
+	}
+	if o.MaxDropped > 0 {
+		defaults.MaxDropped = o.MaxDropped
+	}
+	if o.WriteTimeout > 0 {
+		defaults.WriteTimeout = o.WriteTimeout
+	}
+	if o.PingInterval > 0 {
+		defaults.PingInterval = o.PingInterval
+	}
+	if o.TickInterval > 0 {
+		defaults.TickInterval = o.TickInterval
+	}
+	return defaults
+}
+
+// Gateway 是 WebSocket 端點。
+type Gateway struct {
+	content *content.Content
+	opts    Options
+
+	ctx    context.Context // Close 時取消
+	cancel context.CancelFunc
+
+	mu     sync.Mutex // 保護 closed 與 conns.Add 的先後
+	closed bool
+	conns  sync.WaitGroup
+}
+
+// New 建立閘道。
+func New(c *content.Content, opts Options) *Gateway {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &Gateway{content: c, opts: opts.withDefaults(), ctx: ctx, cancel: cancel}
+}
+
+// Close 中斷所有連線並等待它們的戰鬥房間結束，之後拒絕新連線。
+// http.Server.Shutdown 不處理 WebSocket 連線，關閉伺服器時需另外呼叫。
+func (g *Gateway) Close() {
+	g.mu.Lock()
+	g.closed = true
+	g.mu.Unlock()
+	g.cancel()
+	g.conns.Wait()
+}
+
+// ServeHTTP 接受 WebSocket 連線並服務到它中斷為止。跨來源的瀏覽器連線會被拒絕。
+func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	g.mu.Lock()
+	if g.closed {
+		g.mu.Unlock()
+		http.Error(w, "伺服器關閉中", http.StatusServiceUnavailable)
+		return
+	}
+	g.conns.Add(1)
+	g.mu.Unlock()
+	defer g.conns.Done()
+
+	ws, err := websocket.Accept(w, r, nil)
+	if err != nil { // Accept 已寫出錯誤回應
+		slog.Debug("拒絕 WebSocket 連線", "error", err)
+		return
+	}
+	ws.SetReadLimit(g.opts.ReadLimit)
+
+	ctx, cancel := context.WithCancel(r.Context())
+	s := &session{gateway: g, ws: ws}
+	// 關閉閘道時送出關閉原因並讓讀取返回。
+	closed := make(chan struct{})
+	stop := context.AfterFunc(g.ctx, func() {
+		defer close(closed)
+		_ = ws.Close(websocket.StatusGoingAway, "伺服器關閉")
+	})
+
+	s.wg.Go(func() { s.keepAlive(ctx) })
+	err = s.read(ctx)
+	slog.Debug("WebSocket 連線結束", "error", err)
+
+	if !stop() {
+		<-closed
+	}
+	cancel()
+	// 連線多半已中斷，這裡只確保資源釋放。
+	_ = ws.CloseNow()
+	s.wg.Wait()
+}
+
+// session 是一條連線。room 與 sub 只由讀取 goroutine 使用。
+type session struct {
+	gateway *Gateway
+	ws      *websocket.Conn
+	wg      sync.WaitGroup // 這條連線啟動的 goroutine
+
+	room *battle.Room
+	sub  *battle.Subscriber
+	stop context.CancelFunc // 結束目前的房間
+	// forwarded 在目前房間的訊息轉送結束時關閉。
+	forwarded chan struct{}
+	// leaving 在主動離開房間前關閉，用來區分被房間移除。
+	leaving chan struct{}
+}
+
+// read 逐則處理客戶端訊息，直到連線中斷或違規。
+func (s *session) read(ctx context.Context) error {
+	opts := s.gateway.opts
+	limit := newBucket(opts.Rate, opts.Burst, time.Now())
+	dropped := 0
+	for {
+		kind, data, err := s.ws.Read(ctx)
+		if err != nil {
+			return fmt.Errorf("讀取: %w", err)
+		}
+		if kind != websocket.MessageText {
+			return s.ws.Close(websocket.StatusUnsupportedData, "只接受文字訊息")
+		}
+		allowed := limit.allow(time.Now())
+		if !allowed {
+			if dropped++; dropped >= opts.MaxDropped {
+				return s.ws.Close(websocket.StatusPolicyViolation, "訊息過於頻繁")
+			}
+		}
+
+		var req request
+		if err := decodeStrict(data, &req); err != nil || req.Type == "" || req.Seq < 1 {
+			code, message := codeBadMessage, "訊息必須是含 type 與正整數 seq 的 JSON 物件"
+			if !allowed {
+				code, message = codeRateLimited, "訊息過於頻繁"
+			}
+			if err := s.fail(ctx, 0, code, message); err != nil {
+				return err
+			}
+			continue
+		}
+		if !allowed {
+			if err := s.fail(ctx, req.Seq, codeRateLimited, "訊息過於頻繁"); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := s.handle(ctx, req); err != nil {
+			return err
+		}
+	}
+}
+
+// handle 執行一則格式正確的訊息；回傳錯誤代表連線應中斷。
+func (s *session) handle(ctx context.Context, req request) error {
+	switch req.Type {
+	case typeBattleStart:
+		return s.startBattle(ctx, req)
+	case typeReportStyle:
+		return s.setStyle(ctx, req)
+	default:
+		return s.fail(ctx, req.Seq, codeUnknownType, "未知的訊息種類")
+	}
+}
+
+func (s *session) startBattle(ctx context.Context, req request) error {
+	var data battleStart
+	if err := decodeStrict(req.Data, &data); err != nil {
+		return s.fail(ctx, req.Seq, codeInvalidData, "battle.start 只接受 weapon 與 style")
+	}
+	if data.Style == "" {
+		data.Style = content.StyleMixed
+	}
+	if _, ok := s.gateway.content.Styles[data.Style]; !ok {
+		return s.fail(ctx, req.Seq, codeInvalidData, "未知的戰報風格")
+	}
+	if s.room != nil {
+		select {
+		case <-s.room.Over():
+		default:
+			return s.fail(ctx, req.Seq, codeBattleInProgress, "戰鬥進行中")
+		}
+	}
+
+	seed1, seed2 := rand.Uint64(), rand.Uint64()
+	room, err := battle.New(s.gateway.content, data.Weapon, rand.New(rand.NewPCG(seed1, seed2)))
+	if errors.Is(err, battle.ErrUnknownWeapon) {
+		return s.fail(ctx, req.Seq, codeInvalidData, "未知的武器")
+	}
+	if err != nil {
+		slog.Error("建立戰鬥失敗", "error", err)
+		return s.fail(ctx, req.Seq, codeInternal, "無法開始戰鬥")
+	}
+	s.leaveRoom(ctx)
+
+	roomCtx, stop := context.WithCancel(ctx)
+	interval := s.gateway.opts.TickInterval
+	s.wg.Go(func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		room.Run(roomCtx, ticker.C)
+	})
+	sub, err := room.Join(ctx, data.Style)
+	if err != nil {
+		stop()
+		return fmt.Errorf("加入戰鬥房間: %w", err)
+	}
+	// 記下種子以便重現戰鬥。
+	slog.Info("開始戰鬥", "weapon", data.Weapon, "seed1", seed1, "seed2", seed2)
+
+	s.room, s.sub, s.stop = room, sub, stop
+	s.forwarded, s.leaving = make(chan struct{}), make(chan struct{})
+	forwarded, leaving := s.forwarded, s.leaving
+	s.wg.Go(func() {
+		defer close(forwarded)
+		s.forward(ctx, sub, leaving)
+	})
+	return nil
+}
+
+func (s *session) setStyle(ctx context.Context, req request) error {
+	var data reportStyle
+	if err := decodeStrict(req.Data, &data); err != nil {
+		return s.fail(ctx, req.Seq, codeInvalidData, "report.style 只接受 style")
+	}
+	if _, ok := s.gateway.content.Styles[data.Style]; !ok {
+		return s.fail(ctx, req.Seq, codeInvalidData, "未知的戰報風格")
+	}
+	if s.room == nil {
+		return s.fail(ctx, req.Seq, codeNoBattle, "尚未開始戰鬥")
+	}
+	if err := s.room.SetStyle(ctx, s.sub, data.Style); err != nil {
+		return fmt.Errorf("切換戰報風格: %w", err)
+	}
+	return nil
+}
+
+// leaveRoom 結束目前的房間，並等它的訊息轉送完畢，避免新舊戰鬥的訊息交錯。
+func (s *session) leaveRoom(ctx context.Context) {
+	if s.room == nil {
+		return
+	}
+	close(s.leaving)
+	// 房間可能已經關閉，錯誤無需處理。
+	_ = s.room.Leave(ctx, s.sub)
+	<-s.forwarded
+	s.stop()
+	s.room, s.sub = nil, nil
+}
+
+// forward 把房間訊息寫給客戶端。寫入失敗或被房間移除時中斷連線。
+func (s *session) forward(ctx context.Context, sub *battle.Subscriber, leaving <-chan struct{}) {
+	for m := range sub.Messages() {
+		if err := s.write(ctx, response{Type: m.Type, Data: m.Data}); err != nil {
+			slog.Debug("寫入失敗", "error", err)
+			_ = s.ws.CloseNow()
+			return
+		}
+	}
+	select {
+	case <-leaving:
+	case <-ctx.Done():
+	default:
+		_ = s.ws.Close(websocket.StatusPolicyViolation, "接收速度過慢")
+	}
+}
+
+func (s *session) fail(ctx context.Context, seq int64, code, message string) error {
+	return s.write(ctx, response{Type: typeError, Seq: seq, Data: errorData{Code: code, Message: message}})
+}
+
+// write 可由多個 goroutine 同時呼叫。
+func (s *session) write(ctx context.Context, m response) error {
+	ctx, cancel := context.WithTimeout(ctx, s.gateway.opts.WriteTimeout)
+	defer cancel()
+	if err := wsjson.Write(ctx, s.ws, m); err != nil {
+		return fmt.Errorf("寫入 %s: %w", m.Type, err)
+	}
+	return nil
+}
+
+// keepAlive 定期 ping，沒有回應就中斷連線。
+func (s *session) keepAlive(ctx context.Context) {
+	ticker := time.NewTicker(s.gateway.opts.PingInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		pingCtx, cancel := context.WithTimeout(ctx, s.gateway.opts.WriteTimeout)
+		err := s.ws.Ping(pingCtx)
+		cancel()
+		if err != nil {
+			_ = s.ws.CloseNow()
+			return
+		}
+	}
+}
