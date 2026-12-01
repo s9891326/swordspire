@@ -17,7 +17,7 @@ func (f fixed) Float64() float64 { return float64(f) }
 
 // 測試用數值；rng 回傳 0.5 時不暴擊、浮動為 1。
 func testRules() Rules {
-	return Rules{CriticalChance: 0.1, CriticalMultiplier: 1.5, WeaknessMultiplier: 1.25, VarianceMin: 0.95, VarianceMax: 1.05, BreakDuration: 30}
+	return Rules{CriticalChance: 0.1, CriticalMultiplier: 1.5, WeaknessMultiplier: 1.25, VarianceMin: 0.95, VarianceMax: 1.05, BreakDuration: 30, SwitchMultiplier: 1.5}
 }
 
 func testFighter(id, team string) Fighter {

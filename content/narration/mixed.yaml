@@ -44,6 +44,10 @@
       - "⚠ {actor}重心全失，在{target}面前門戶大開 [破綻]"
       - "⚠ {actor}腳步踉蹌，一時收不回架勢，{target}的機會來了 [破綻]"
       - "⚠ {actor}被{target}震得身形歪斜、僵在原地 [破綻]"
+    switched:
+      - "⚔ 「換手！」{actor}搶上前去，{target}順勢抽身喘息 [切換]"
+      - "⚔ {actor}從{target}身旁掠過，接下了進攻的節奏 [切換]"
+      - "⚔ {target}側身讓出空隙，{actor}趁破綻直插而入 [切換]"
     interrupted:
       - "⚔ {target}的打擊搶先命中，{actor}的招式當場中斷 [{skill}・打斷]"
       - "⚔ {actor}蓄到一半的力道被{target}硬生生打散 [{skill}・打斷]"
@@ -80,3 +84,4 @@
     label_area: ["所有人"]
     label_critical: ["・暴擊"]
     label_weakness: ["・弱點"]
+    label_switch: ["・切換"]

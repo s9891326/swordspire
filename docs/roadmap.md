@@ -46,7 +46,7 @@
 |---|---|---|---|---|
 | T13 | 建立 / 加入隊伍、公開列表、準備與隊長操作 | PTY-01～03 | T09、T12 | [#28](https://github.com/s9891326/swordspire/issues/28) ✅ |
 | T14 | 多人戰鬥同步、仇恨、人數縮放 | PTY-04、07、09 | T13 | [#30](https://github.com/s9891326/swordspire/issues/30) ✅ |
-| T15 | 切換機制 | CBT-07 | T14 | |
+| T15 | 切換機制 | CBT-07 | T14 | [#32](https://github.com/s9891326/swordspire/issues/32) ✅ |
 | T16 | 斷線重連 | PTY-05 | T14 | |
 | T17 | 隊伍聊天與獨立掉落 | PTY-06、08 | T14 | |
 

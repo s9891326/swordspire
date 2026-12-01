@@ -80,6 +80,7 @@ type CombatRules struct {
 	AIStaleTicks int
 	// ParryThreat 是招架成功增加的仇恨。
 	ParryThreat int
+	Switch      SwitchRules
 	Dodge       Reaction
 	Parry       Reaction
 	Block       Block
@@ -91,6 +92,12 @@ type CombatRules struct {
 	// OpponentID 是爬塔循環實作前，戰鬥遭遇的怪物。
 	OpponentID   string
 	PartyScaling PartyScaling
+}
+
+// SwitchRules 是切換的數值。
+type SwitchRules struct {
+	DamageMultiplier float64 // 隊友命中破綻中敵人的傷害倍率，至少 1
+	SPRestore        int     // 被接手的招架者回復的 SP
 }
 
 // PartyScaling 是敵人依隊伍人數的縮放，以超過 1 人的每位成員計。
@@ -269,6 +276,7 @@ func parseCombatRules(o *object, c *Content) CombatRules {
 	r.AIStaleTicks = o.integer("ai_stale_ticks", 1)
 	r.ParryThreat = o.integer("parry_threat", 0)
 	r.ReviveRatio = o.chance("revive_hp_ratio")
+	r.Switch = parseSwitchRules(o, "switch")
 	r.Dodge = parseReaction(o, "dodge")
 	r.Parry = parseReaction(o, "parry")
 	r.Block = parseBlock(o, "block")
@@ -289,6 +297,20 @@ func parseCombatRules(o *object, c *Content) CombatRules {
 		o.failField("sp_regen_busy", "必須小於 sp_regen_idle")
 	}
 	return r
+}
+
+func parseSwitchRules(parent *object, key string) SwitchRules {
+	o := parent.object(key)
+	if o == nil {
+		return SwitchRules{}
+	}
+	defer o.done()
+	s := SwitchRules{DamageMultiplier: o.positive("damage_multiplier"), SPRestore: o.integer("sp_restore", 0)}
+	// 值為 0 表示該欄讀取失敗，已回報過。
+	if s.DamageMultiplier > 0 && s.DamageMultiplier < 1 {
+		o.failField("damage_multiplier", "必須至少為 1")
+	}
+	return s
 }
 
 func parsePartyScaling(parent *object, key string) PartyScaling {

@@ -45,6 +45,7 @@ const (
 	EventBroken          EventKind = "broken"           // ActorID 因被 TargetID 招架而進入破綻
 	EventGuardReleased   EventKind = "guard_released"   // ActorID 解除格擋
 	EventGuardBroken     EventKind = "guard_broken"     // ActorID 的 SP 歸零而破防
+	EventSwitched        EventKind = "switched"         // ActorID 接手招架者 TargetID
 	EventModeChanged     EventKind = "mode_changed"     // ActorID 臨時改為 Mode
 	EventRevived         EventKind = "revived"          // ActorID 過關後起身，HP 為 TargetHP
 	EventBattleEnded     EventKind = "battle_ended"     // 戰鬥結束，勝方是 Team
@@ -80,6 +81,7 @@ type Event struct {
 	Critical bool
 	Weakness bool
 	Blocked  bool // 命中被格擋減傷
+	Switch   bool // 命中享有切換加成
 	TargetHP int  // 命中後目標剩餘的 HP；起身事件為起身後的 HP
 	// 以下只用於攻擊的 EventActionStarted。
 	ImpactTick Tick   // 第一段判定的 tick
@@ -97,6 +99,7 @@ type Event struct {
 //     攻擊者即使在本 tick 被擊敗，判定仍然成立，到期的判定也不會被打斷；
 //     招架成功者擋下本 tick 對自己的所有判定。
 //     範圍攻擊打中此時所有存活的敵人。
+//     招架者的隊友命中先前 tick 起破綻的敵人時享有切換加成。
 //  4. 某隊未倒地者只剩自動防禦時，改為自動戰鬥。
 //  5. 依各人此時的階段回復 SP；格擋中改為消耗 SP，歸零即破防。
 //  6. 有人倒地且存活的隊伍不超過一個時戰鬥結束：勝方倒地的角色起身，送出結束事件。
@@ -264,6 +267,10 @@ func (b *Battle) resolve(actor *fighter, targets []*fighter) []Event {
 			events = append(events, b.parry(actor, target)...)
 			continue
 		default:
+			if b.switchable(actor, target) {
+				e.Switch = true
+				events = append(events, b.takeOver(actor, target)...)
+			}
 			b.hit(actor, target, &e)
 		}
 		events = append(events, e)
@@ -337,6 +344,9 @@ func (b *Battle) hit(actor, target *fighter, e *Event) {
 		Break:        1,
 		Critical:     1,
 		Defense:      target.Defense,
+	}
+	if e.Switch {
+		in.Break = b.rules.SwitchMultiplier
 	}
 	if b.rng.Float64() < b.rules.CriticalChance+actor.CriticalBonus {
 		e.Critical = true

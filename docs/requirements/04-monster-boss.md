@@ -18,7 +18,7 @@
 | `items/` | `id`、`name` |
 | `monsters/` | `id`、`name`、`stats`（`hp` ≥ 1、`attack` ≥ 0、`defense` ≥ 0）、`weaknesses`（攻擊屬性清單）、`moves`（至少一項且招式不重複：`skill` 招式 ID、`weight` ≥ 1 的選招權重、`telegraph` 預兆文字）、`rewards`（`exp` ≥ 0 經驗、`coins` ≥ 0 晶幣）、`drops`（`item` 道具 ID、`chance` 大於 0 且不超過 1） |
 | `weapons/` | `id`、`name`、`skills`（至少一項招式 ID，不可重複）、`unlock_at`（各劍技解鎖的熟練度，數量同 `skills`，第一項為 0 且不遞減）、`basic_attack`（含 `motion` 動作描述）、`defense_chance`（見 02-combat.md） |
-| `rules/` | 固定一筆 `id: combat`：`party_scaling`（`hp_per_member` ≥ 0、`haste_per_member` 0 以上且小於 0.2，見 03-party.md）、`sp_regen_idle` ≥ 1、`sp_regen_busy` ≥ 0 且小於 `sp_regen_idle`（每秒回復點數）、`ai_stale_ticks` ≥ 1、`parry_threat` ≥ 0、`revive_hp_ratio` 大於 0 且不超過 1，以及破綻、防禦與自動戰鬥數值（見 02-combat.md） |
+| `rules/` | 固定一筆 `id: combat`：`party_scaling`（`hp_per_member` ≥ 0、`haste_per_member` 0 以上且小於 0.2，見 03-party.md）、`sp_regen_idle` ≥ 1、`sp_regen_busy` ≥ 0 且小於 `sp_regen_idle`（每秒回復點數）、`ai_stale_ticks` ≥ 1、`parry_threat` ≥ 0、`switch`（`damage_multiplier` ≥ 1、`sp_restore` ≥ 0）、`revive_hp_ratio` 大於 0 且不超過 1，以及破綻、防禦與自動戰鬥數值（見 02-combat.md） |
 | `narration/` | `id`、`name`、`templates`（戰報句型清單，格式見 02-combat.md）；必須有 `mixed` 與 `brief` |
 
 - 所有欄位必填；沒有弱點或掉落時寫 `[]`。未知欄位視為錯誤。
@@ -31,7 +31,7 @@
 - 可行動的 tick 立即出招（開場為 tick 1），排在該 tick 其他指令之後，多隻怪物依進場順序。沒有冷卻完畢且付得起的招式、或沒有存活敵人時等待。
 - 選招：各可用招式的分數 = `weight` × 閒置倍率，依分數比例抽選。閒置倍率 = 1 + min(距上次施放的 tick, `ai_stale_ticks`) ÷ `ai_stale_ticks`，從未施放視為 2。
 - 單體招式指向仇恨最高的存活敵人，同分隨機。
-- 仇恨：每隻怪物各自記錄。對它造成傷害增加等量仇恨（超出剩餘 HP 的部分不計）；招架它的攻擊增加 `parry_threat`（目前 50）。仇恨不衰減。自動防禦者優先見 02-combat.md 的戰鬥模式；切換轉移（CBT-07）由後續項目定義。
+- 仇恨：每隻怪物各自記錄。對它造成傷害增加等量仇恨（超出剩餘 HP 的部分不計）；招架它的攻擊增加 `parry_threat`（目前 50）。仇恨不衰減。自動防禦者優先見 02-combat.md 的戰鬥模式；切換時的仇恨轉移見 02-combat.md 的切換規則。
 - 預兆：開始出招的事件帶招式、目標、預兆文字與第一段判定的 tick。
 - 不可招架（`parryable: false`）：招架窗口內照常命中，攻擊者不進入破綻。不可格擋（`blockable: false`）：不減傷、不扣格擋的每段 SP，架勢維持。所有招式都可迴避；可否打斷見 `interruptible`。
 - 範圍招式（`target: area`）：不鎖定目標，每段判定打中該 tick 所有存活敵人，各自結算迴避、招架、格擋。任一人招架成功即讓攻擊者進入破綻並取消剩餘段數，同段的其他人照常結算。判定時已無敵人則落空。
