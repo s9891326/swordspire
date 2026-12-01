@@ -29,7 +29,7 @@
 cmd/server/          進入點
 internal/config/     環境變數設定
 internal/server/     HTTP 路由、健康檢查、啟動與安全關閉
-internal/combat/     戰鬥引擎（不依賴網路與資料庫）
+internal/combat/     戰鬥引擎、自動戰鬥與怪物 AI（不依賴網路與資料庫）
 internal/battle/     戰鬥房間、tick 迴圈、廣播
 internal/party/      組隊
 internal/gateway/    WebSocket 連線與協定
@@ -48,19 +48,20 @@ migrations/          資料庫 migration
 
 - **引擎是純函式式狀態機**：輸入「狀態＋指令＋tick」，輸出「新狀態＋事件」。亂數由外部注入。
 - **房間狀態只由房間 goroutine 修改**：其他元件透過 channel 傳指令。
-- **事件與文案分離**：引擎送結構化事件，由文案模板轉成戰鬥文字。
+- **事件與文案分離**：引擎送結構化事件，由文案模板依玩家選擇的風格轉成戰報。
 
 ## WebSocket 訊息格式
 
 ```json
-{ "type": "battle.command", "seq": 12, "data": { "action": "skill", "skillId": "triple_thrust", "targetId": "boss-1" } }
+{ "type": "party.join", "seq": 12, "data": { "code": "A1B2C3" } }
 ```
 
 | 方向 | type | 用途 |
 |---|---|---|
 | C→S | `party.create` / `party.join` / `party.ready` | 組隊 |
-| C→S | `battle.command` | 戰鬥指令 |
+| C→S | `run.mode` / `run.continue` / `run.return` | 改戰鬥模式、繼續、回城 |
 | C→S | `chat.send` | 聊天 |
+| S→C | `run.intermission` | 整備點狀態與本趟收穫 |
 | S→C | `battle.snapshot` | 完整狀態（進場、重連） |
 | S→C | `battle.events` | 每個 tick 的事件批次 |
 | S→C | `error` | 錯誤碼與訊息，附原請求 `seq` |
