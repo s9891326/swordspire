@@ -25,12 +25,15 @@ const (
 	typePartyFloor    = "party.floor"
 	typePartyDepart   = "party.depart"
 	typePartyList     = "party.list" // 回應使用同一個種類
+
+	typeChatSend = "chat.send"
 )
 
 // 伺服器主動送出的訊息種類。
 const (
-	typeError      = "error" // 回報錯誤
-	typePartyState = "party.state"
+	typeError        = "error" // 回報錯誤
+	typePartyState   = "party.state"
+	typeChatMessages = "chat.messages"
 )
 
 // 錯誤碼。
@@ -101,6 +104,10 @@ type partyTarget struct {
 
 type partyFloor struct {
 	Floor int `json:"floor"`
+}
+
+type chatSend struct {
+	Text string `json:"text"`
 }
 
 type partyListData struct {

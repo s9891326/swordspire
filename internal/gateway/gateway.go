@@ -369,7 +369,7 @@ func (s *session) handle(ctx context.Context, req request) error {
 	case typeReportStyle:
 		return s.setStyle(ctx, req)
 	case typePartyCreate, typePartyJoin, typePartyLeave, typePartyReady, typePartyMode, typePartyKick,
-		typePartyTransfer, typePartyFloor, typePartyDepart, typePartyList:
+		typePartyTransfer, typePartyFloor, typePartyDepart, typePartyList, typeChatSend:
 		return s.handleParty(ctx, req)
 	default:
 		return s.fail(ctx, req.Seq, codeUnknownType, "未知的訊息種類")

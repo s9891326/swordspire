@@ -327,3 +327,28 @@ main,
 #party-filter {
   width: 6rem;
 }
+
+#chat-log {
+  height: 7rem;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.25rem 0.75rem;
+}
+
+#chat-log p {
+  margin: 0.15rem 0;
+}
+
+#chat-form {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+#chat-text {
+  flex: 1;
+  min-width: 0;
+}

@@ -29,9 +29,10 @@ var partyCodes = []struct {
 	{party.ErrInBattle, codeBattleInProgress},
 	{party.ErrNoAttacker, "no_attacker"},
 	{party.ErrBadMode, codeInvalidData},
+	{party.ErrBadChat, codeInvalidData},
 }
 
-// handleParty 執行一則 party.* 訊息；回傳錯誤代表連線應中斷。
+// handleParty 執行一則 party.* 或 chat.send 訊息；回傳錯誤代表連線應中斷。
 func (s *session) handleParty(ctx context.Context, req request) error {
 	parties := s.gateway.parties
 	switch req.Type {
@@ -107,6 +108,12 @@ func (s *session) handleParty(ctx context.Context, req request) error {
 			return s.depart(ctx, req)
 		}
 		return s.partyResult(ctx, req, parties.Leave(s.party))
+	case typeChatSend:
+		var data chatSend
+		if err := decodeStrict(req.Data, &data); err != nil {
+			return s.fail(ctx, req.Seq, codeInvalidData, "chat.send 只接受 text")
+		}
+		return s.partyResult(ctx, req, parties.Say(s.party, data.Text))
 	default:
 		return s.fail(ctx, req.Seq, codeUnknownType, "未知的訊息種類")
 	}
@@ -181,10 +188,14 @@ func (s *session) partyResult(ctx context.Context, req request, err error) error
 	return s.fail(ctx, req.Seq, codeInternal, "無法執行組隊操作")
 }
 
-// forwardParty 把隊伍狀態寫給客戶端。寫入失敗或跟不上進度時中斷連線。
+// forwardParty 把隊伍狀態與聊天訊息寫給客戶端。寫入失敗或跟不上進度時中斷連線。
 func (s *session) forwardParty(ctx context.Context) {
 	for state := range s.party.States() {
-		if err := s.write(ctx, response{Type: typePartyState, Data: state}); err != nil {
+		message := response{Type: typePartyState, Data: state}
+		if state.Chat != nil {
+			message = response{Type: typeChatMessages, Data: state.Chat}
+		}
+		if err := s.write(ctx, message); err != nil {
 			slog.Debug("寫入失敗", "error", err)
 			_ = s.ws.CloseNow()
 			return

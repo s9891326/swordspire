@@ -1,6 +1,6 @@
 // Package party 管理組隊：建立與加入隊伍、公開列表、準備與隊長操作。
 //
-// 隊伍只存在記憶體中，戰鬥中斷線的成員保留位置供同帳號的新連線接回。所有操作由 Service 依序執行，成員透過 Client 收到一致順序的隊伍狀態。
+// 隊伍只存在記憶體中，戰鬥中斷線的成員保留位置供同帳號的新連線接回。所有操作由 Service 依序執行，成員透過 Client 收到一致順序的隊伍狀態與聊天訊息。
 package party
 
 import (
@@ -78,10 +78,12 @@ const (
 	ReasonReturned Reason = "returned" // 戰鬥結束，回到城鎮
 )
 
-// State 是送給一位成員的隊伍狀態。
+// State 是送給一位成員的一則訊息：隊伍狀態，或 Chat 非 nil 時的聊天訊息。
 type State struct {
 	Party  *Party `json:"party"` // null 代表不在隊伍中
 	Reason Reason `json:"reason,omitempty"`
+	// Chat 非 nil 時其他欄位沒有意義。與隊伍狀態共用 channel 以維持先後順序。
+	Chat *Chat `json:"-"`
 }
 
 // Party 是隊伍目前的內容。
@@ -126,7 +128,7 @@ type Client struct {
 	closed  bool       // 由 Service.mu 保護
 }
 
-// States 依序回傳這位玩家的隊伍狀態。中斷連線或跟不上進度時 channel 會關閉。
+// States 依序回傳這位玩家的隊伍狀態與聊天訊息。中斷連線或跟不上進度時 channel 會關閉。
 func (c *Client) States() <-chan State { return c.ch }
 
 // Service 管理所有隊伍，可由多個 goroutine 同時使用。
@@ -150,8 +152,10 @@ type team struct {
 	members []*member // 依加入順序
 	kicked  map[int64]bool
 	nextID  int
-	battle  bool // 出發後到戰鬥結束前
-	version int  // 每次廣播遞增
+	battle  bool          // 出發後到戰鬥結束前
+	version int           // 每次廣播遞增
+	said    int           // 聊天訊息數
+	chat    []ChatMessage // 近期聊天訊息，由舊到新
 }
 
 type member struct {
@@ -199,6 +203,7 @@ func (s *Service) Connect(accountID int64) *Client {
 				t.leader = m
 			}
 			s.broadcast(t, "")
+			s.sendHistory(t, c)
 			return c
 		}
 		s.remove(accountID, "")
@@ -529,6 +534,7 @@ func (s *Service) add(t *team, c *Client, p Profile) {
 	}
 	s.joined[c.account] = t
 	s.broadcast(t, "")
+	s.sendHistory(t, c)
 }
 
 // drop 處理帳號失去連線：隊伍戰鬥中保留位置，否則離開隊伍。
