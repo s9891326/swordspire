@@ -13,6 +13,7 @@ const (
 	CommandParry       CommandKind = "parry"        // 招架
 	CommandBlock       CommandKind = "block"        // 舉起格擋架勢
 	CommandRelease     CommandKind = "release"      // 解除格擋架勢
+	CommandItem        CommandKind = "item"         // 使用道具，需指定 ItemID
 )
 
 // defensive 回報是否為進入防禦架勢的指令。
@@ -24,8 +25,9 @@ func (k CommandKind) defensive() bool {
 type Command struct {
 	ActorID  string
 	Kind     CommandKind
-	TargetID string // 只用於攻擊
+	TargetID string // 用於攻擊與道具
 	SkillID  string // 只用於 CommandSkill
+	ItemID   string // 只用於 CommandItem
 }
 
 // EventKind 是事件種類。
@@ -48,6 +50,7 @@ const (
 	EventSwitched        EventKind = "switched"         // ActorID 接手招架者 TargetID
 	EventModeChanged     EventKind = "mode_changed"     // ActorID 臨時改為 Mode
 	EventRevived         EventKind = "revived"          // ActorID 過關後起身，HP 為 TargetHP
+	EventItemUsed        EventKind = "item_used"        // ActorID 的道具對 TargetID 生效
 	EventBattleEnded     EventKind = "battle_ended"     // 戰鬥結束，勝方是 Team
 )
 
@@ -66,6 +69,8 @@ const (
 	RejectNoSP           RejectReason = "no_sp"          // SP 不足
 	RejectUnavailable    RejectReason = "unavailable"    // 行動者不能使用這個防禦動作
 	RejectNotBlocking    RejectReason = "not_blocking"   // 沒有生效中的格擋架勢
+	RejectUnknownItem    RejectReason = "unknown_item"   // 行動者沒有帶這種道具
+	RejectNoItem         RejectReason = "no_item"        // 道具已用完
 )
 
 // Event 是引擎輸出的結構化事件；與事件種類無關的欄位為零值。
@@ -76,15 +81,17 @@ type Event struct {
 	TargetID string
 	Command  CommandKind
 	SkillID  string
+	ItemID   string // 只用於使用道具的事件
+	Healed   int    // 道具實際回復的 HP
 	Reason   RejectReason
 	Damage   int
 	Critical bool
 	Weakness bool
 	Blocked  bool // 命中被格擋減傷
 	Switch   bool // 命中享有切換加成
-	TargetHP int  // 命中後目標剩餘的 HP；起身事件為起身後的 HP
-	// 以下只用於攻擊的 EventActionStarted。
-	ImpactTick Tick   // 第一段判定的 tick
+	TargetHP int  // 命中或道具生效後目標的 HP；起身事件為起身後的 HP
+	// 以下只用於攻擊與道具的 EventActionStarted。
+	ImpactTick Tick   // 第一段判定或道具生效的 tick
 	Telegraph  string // 預兆文字
 	Mode       Mode   // 只用於 EventModeChanged
 	Team       string // 只用於 EventBattleEnded，同歸於盡時為空
@@ -99,6 +106,7 @@ type Event struct {
 //     攻擊者即使在本 tick 被擊敗，判定仍然成立，到期的判定也不會被打斷；
 //     招架成功者擋下本 tick 對自己的所有判定。
 //     範圍攻擊打中此時所有存活的敵人。
+//     接著依進場順序讓到期的道具生效；同一 tick 倒地者的道具不生效。
 //     招架者的隊友命中先前 tick 起破綻的敵人時享有切換加成。
 //  4. 某隊未倒地者只剩自動防禦時，改為自動戰鬥。
 //  5. 依各人此時的階段回復 SP；格擋中改為消耗 SP，歸零即破防。
@@ -133,8 +141,8 @@ func (b *Battle) Step(commands ...Command) []Event {
 	}
 	var due []strike
 	for _, f := range b.order {
-		// 防禦的前搖在第 1 步就已結束，到期的前搖一定是攻擊。
-		if (f.Phase == PhaseWindup || f.Phase == PhaseActive) && f.PhaseEnd <= b.tick {
+		// 防禦的前搖在第 1 步就已結束，到期的前搖是攻擊或道具。
+		if (f.Phase == PhaseWindup || f.Phase == PhaseActive) && f.PhaseEnd <= b.tick && f.action.kind != CommandItem {
 			targets := []*fighter{b.byID[f.TargetID]}
 			if f.action.attack.Area {
 				targets = b.opponents(f)
@@ -144,6 +152,13 @@ func (b *Battle) Step(commands ...Command) []Event {
 	}
 	for _, s := range due {
 		events = append(events, b.resolve(s.actor, s.targets)...)
+	}
+
+	// 道具在所有判定之後生效，本 tick 剛起身的人不會被打中。
+	for _, f := range b.order {
+		if f.usingItem() && f.PhaseEnd <= b.tick {
+			events = append(events, b.use(f)...)
+		}
 	}
 
 	for _, f := range b.order {
@@ -167,8 +182,11 @@ func (b *Battle) Step(commands ...Command) []Event {
 
 func (b *Battle) accept(c Command) []Event {
 	e := Event{Tick: b.tick, Kind: EventCommandRejected, ActorID: c.ActorID, TargetID: c.TargetID, Command: c.Kind}
-	if c.Kind == CommandSkill {
+	switch c.Kind {
+	case CommandSkill:
 		e.SkillID = c.SkillID
+	case CommandItem:
+		e.ItemID = c.ItemID
 	}
 	actor := b.byID[c.ActorID]
 	switch {
@@ -181,6 +199,8 @@ func (b *Battle) accept(c Command) []Event {
 	}
 
 	switch {
+	case c.Kind == CommandItem:
+		return []Event{b.acceptItem(actor, e)}
 	case c.Kind.defensive():
 		e.TargetID = ""
 		return []Event{b.acceptDefense(actor, e)}
@@ -331,7 +351,7 @@ func (b *Battle) recover(f *fighter) []Event {
 
 // event 建立一個描述 f 目前動作的事件。
 func (f *fighter) event(tick Tick, kind EventKind, targetID string) Event {
-	return Event{Tick: tick, Kind: kind, ActorID: f.ID, TargetID: targetID, Command: f.action.kind, SkillID: f.action.skillID}
+	return Event{Tick: tick, Kind: kind, ActorID: f.ID, TargetID: targetID, Command: f.action.kind, SkillID: f.action.skillID, ItemID: f.action.itemID}
 }
 
 // hit 擲骰、扣血並填入命中事件。每次命中固定依序取兩個亂數：暴擊、浮動。

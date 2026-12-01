@@ -28,9 +28,19 @@ const (
 `
 	testItems = `- id: fang
   name: 狼牙
+  kind: material
+- id: tonic
+  name: 藥水
+  kind: consumable
+  consumable: {effect: heal, ratio: 0.5, windup: 5, recovery: 3, cooldown: 80}
+- id: blade
+  name: 短刃
+  kind: equipment
+  equipment: {slot: main_hand, weapon: fang_blade, attack: 10, defense: 0, strength: 0, agility: 0, durability: 50}
 `
 	testWeapons = `- id: fang_blade
   name: 牙刃
+  starter_equipment: [blade]
   skills: [bite]
   unlock_at: [0]
   basic_attack: {attack_type: slash, windup: 4, recovery: 3, multiplier: 1.0, interruptible: true, motion: 揮刃橫斬}
@@ -48,13 +58,14 @@ const (
   dodge: {windup: 1, window: 6, recovery: 4, sp_cost: 15}
   parry: {windup: 1, window: 4, recovery: 6, sp_cost: 8}
   block: {windup: 1, recovery: 3, damage_multiplier: 0.3, sp_drain: 6, sp_per_hit: 10, break_recovery: 20}
-  auto: {sp_reserve: 15, agility_chance: 0.005, reaction_cap: 0.75, defend_parry_bonus: 0.15, defend_dodge_bonus: 0.15, defend_block_bonus: 0.2, defender_target_chance: 0.8}
+  auto: {sp_reserve: 15, agility_chance: 0.005, reaction_cap: 0.75, defend_parry_bonus: 0.15, defend_dodge_bonus: 0.15, defend_block_bonus: 0.2, defender_target_chance: 0.8, potion_hp_ratio: 0.35}
   damage: {critical_chance: 0.1, critical_multiplier: 1.5, weakness_multiplier: 1.25, variance_min: 0.95, variance_max: 1.05}
   attributes: {agility_baseline: 10, speed_per_agility: 0.005, speed_cap: 0.3, critical_per_agility: 0.003, critical_cap: 0.3, strength_baseline: 4, break_per_strength: 0.5, break_cap: 20}
   party_scaling: {hp_per_member: 0.5, haste_per_member: 0.1}
   opponent: wolf
 - id: character
-  base: {hp: 100, sp: 50, attack: 10, defense: 2, strength: 5, agility: 6}
+  base: {hp: 100, sp: 50, strength: 5, agility: 6}
+  starter_items: [{item: tonic, quantity: 2}]
   per_level: {hp: 10, sp: 1, attribute_points: 3}
   level: {max: 20, exp_base: 60, exp_step: 40}
 `
@@ -125,8 +136,9 @@ func TestLoad(t *testing.T) {
 			Parryable: true, Blockable: true, Target: Single, Motion: "張口咬下",
 		}},
 		Weapons: map[string]Weapon{"fang_blade": {ID: "fang_blade", Name: "牙刃", SkillIDs: []string{"bite"}, UnlockAt: []int{0},
-			BasicAttack:   BasicAttack{AttackType: Slash, Windup: 4, Recovery: 3, Multiplier: 1, Interruptible: true, Motion: "揮刃橫斬"},
-			DefenseChance: DefenseChance{Parry: 0.35, Dodge: 0.25},
+			BasicAttack:      BasicAttack{AttackType: Slash, Windup: 4, Recovery: 3, Multiplier: 1, Interruptible: true, Motion: "揮刃橫斬"},
+			DefenseChance:    DefenseChance{Parry: 0.35, Dodge: 0.25},
+			StarterEquipment: []string{"blade"},
 		}},
 		Rules: CombatRules{
 			ReviveRatio: 0.3,
@@ -145,14 +157,22 @@ func TestLoad(t *testing.T) {
 			Auto: AutoRules{
 				SPReserve: 15, AgilityChance: 0.005, ReactionCap: 0.75,
 				DefendParryBonus: 0.15, DefendDodgeBonus: 0.15, DefendBlockBonus: 0.2, DefenderTargetChance: 0.8,
+				PotionHPRatio: 0.35,
 			},
 		},
 		Character: CharacterRules{
-			Base:     BaseStats{HP: 100, SP: 50, Attack: 10, Defense: 2, Strength: 5, Agility: 6},
-			PerLevel: LevelGain{HP: 10, SP: 1, AttributePoints: 3},
-			Level:    LevelCurve{Max: 20, ExpBase: 60, ExpStep: 40},
+			Base:         BaseStats{HP: 100, SP: 50, Strength: 5, Agility: 6},
+			StarterItems: []ItemStack{{ItemID: "tonic", Quantity: 2}},
+			PerLevel:     LevelGain{HP: 10, SP: 1, AttributePoints: 3},
+			Level:        LevelCurve{Max: 20, ExpBase: 60, ExpStep: 40},
 		},
-		Items: map[string]Item{"fang": {ID: "fang", Name: "狼牙"}},
+		Items: map[string]Item{
+			"fang": {ID: "fang", Name: "狼牙", Kind: KindMaterial},
+			"tonic": {ID: "tonic", Name: "藥水", Kind: KindConsumable,
+				Consumable: &Consumable{Effect: EffectHeal, Ratio: 0.5, Windup: 5, Recovery: 3, Cooldown: 80}},
+			"blade": {ID: "blade", Name: "短刃", Kind: KindEquipment,
+				Equipment: &Equipment{Slot: SlotMainHand, WeaponID: "fang_blade", Attack: 10, Durability: 50}},
+		},
 		Monsters: map[string]Monster{"wolf": {
 			ID:         "wolf",
 			Name:       "灰狼",
@@ -239,7 +259,7 @@ func TestLoadErrors(t *testing.T) {
 		{"硬直為負", skill("recovery: 4", "recovery: -1"), []string{"[0].recovery"}},
 		{"冷卻為負", skill("cooldown: 0", "cooldown: -1"), []string{"[0].cooldown"}},
 		{"打斷非布林", skill("interruptible: true", "interruptible: 1"), []string{"[0].interruptible: 必須是 true 或 false"}},
-		{"武器招式不存在", weapon("[bite]", "[claw]"), []string{`weapons/basic.yaml:3: [0].skills[0]: 找不到招式 "claw"`}},
+		{"武器招式不存在", weapon("[bite]", "[claw]"), []string{`weapons/basic.yaml:4: [0].skills[0]: 找不到招式 "claw"`}},
 		{"武器招式重複", weapon("[bite]", "[bite, bite]"), []string{`[0].skills[1]: 重複的招式 "bite"`}},
 		{"武器沒有招式", weapon("[bite]", "[]"), []string{"[0].skills: 至少需要一個招式"}},
 		{"缺普通攻擊", weapon("  basic_attack: {attack_type: slash, windup: 4, recovery: 3, multiplier: 1.0, interruptible: true, motion: 揮刃橫斬}\n", ""), []string{"[0].basic_attack: 缺少必填欄位"}},
@@ -328,6 +348,26 @@ func TestLoadErrors(t *testing.T) {
 			"一次回報所有錯誤",
 			replace("  name: 灰狼\n", "  extra: 1\n"),
 			[]string{"[0].name: 缺少必填欄位", "[0].extra: 未知的欄位"},
+		},
+		{
+			"未知道具分類",
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: junk}\n"},
+			[]string{`[0].kind: 未知的分類 "junk"`},
+		},
+		{
+			"消耗品缺效果數值",
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: consumable, consumable: {effect: heal, windup: 1, recovery: 0, cooldown: 0}}\n"},
+			[]string{"[0].consumable.ratio: 缺少必填欄位"},
+		},
+		{
+			"裝備武器不存在",
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: main_hand, weapon: none, attack: 1, defense: 0, strength: 0, agility: 0, durability: 1}}\n"},
+			[]string{`找不到武器 "none"`},
+		},
+		{
+			"起始裝備不是裝備",
+			map[string]string{"weapons/basic.yaml": strings.Replace(testWeapons, "[blade]", "[fang]", 1)},
+			[]string{`starter_equipment[0]: 找不到裝備 "fang"`, "缺少主手裝備"},
 		},
 		{"語法錯誤", map[string]string{monsterFile: "- id: [\n"}, []string{"monsters/wolf.yaml: YAML 語法錯誤"}},
 		{"空檔案", map[string]string{monsterFile: ""}, []string{"monsters/wolf.yaml: 檔案沒有內容"}},

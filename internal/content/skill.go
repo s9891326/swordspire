@@ -39,6 +39,8 @@ type Weapon struct {
 	// BasicAttack 是普通攻擊：單段、單體、可招架可格擋。
 	BasicAttack   BasicAttack
 	DefenseChance DefenseChance
+	// StarterEquipment 是以這把武器建立角色時穿上的裝備道具 ID。
+	StarterEquipment []string
 }
 
 // BasicAttack 是武器的普通攻擊。時間單位是 tick。
@@ -67,6 +69,7 @@ type AutoRules struct {
 	DefendDodgeBonus     float64
 	DefendBlockBonus     float64
 	DefenderTargetChance float64 // 怪物單體攻擊指向自動防禦者的機率
+	PotionHPRatio        float64 // HP 比例低於此值時自動喝回復藥水
 }
 
 // CombatRules 是整場戰鬥共用的數值。
@@ -137,14 +140,14 @@ type CharacterRules struct {
 	Base     BaseStats
 	PerLevel LevelGain
 	Level    LevelCurve
+	// StarterItems 是建立角色時持有的素材與消耗品。
+	StarterItems []ItemStack
 }
 
 // BaseStats 是 1 級角色的能力值。
 type BaseStats struct {
 	HP       int
 	SP       int
-	Attack   int // 武器攻擊力
-	Defense  int
 	Strength int
 	Agility  int
 }
@@ -209,6 +212,7 @@ func parseSkill(o *object, id string) Skill {
 
 func parseWeapon(o *object, id string, c *Content) Weapon {
 	w := Weapon{ID: id, Name: o.str("name")}
+	w.StarterEquipment = parseStarterEquipment(o, id, c)
 	skills := o.list("skills")
 	if skills != nil && len(skills) == 0 {
 		o.failField("skills", "至少需要一個招式")
@@ -377,12 +381,11 @@ func parseAttributeRules(parent *object, key string) AttributeRules {
 	return a
 }
 
-func parseCharacterRules(o *object) CharacterRules {
-	var r CharacterRules
+func parseCharacterRules(o *object, c *Content) CharacterRules {
+	r := CharacterRules{StarterItems: parseStarterItems(o, c)}
 	if b := o.object("base"); b != nil {
 		r.Base = BaseStats{
 			HP: b.integer("hp", 1), SP: b.integer("sp", 0),
-			Attack: b.integer("attack", 0), Defense: b.integer("defense", 0),
 			Strength: b.integer("strength", 0), Agility: b.integer("agility", 0),
 		}
 		b.done()
@@ -417,6 +420,7 @@ func parseAutoRules(parent *object, key string) AutoRules {
 		DefendDodgeBonus:     o.ratio("defend_dodge_bonus"),
 		DefendBlockBonus:     o.ratio("defend_block_bonus"),
 		DefenderTargetChance: o.ratio("defender_target_chance"),
+		PotionHPRatio:        o.ratio("potion_hp_ratio"),
 	}
 }
 

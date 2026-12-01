@@ -27,8 +27,20 @@ func (m memCharacters) CreateCharacter(_ context.Context, id int64, c Character)
 			return ErrNameTaken
 		}
 	}
-	m[id] = c
+	m[id] = saved(c)
 	return nil
+}
+
+// saved 模擬資料庫保存：給新裝備編號、移除歸零的道具。
+func saved(c Character) Character {
+	c.Equipment = slices.Clone(c.Equipment)
+	for i := range c.Equipment {
+		if c.Equipment[i].ID == 0 {
+			c.Equipment[i].ID = int64(i + 1)
+		}
+	}
+	maps.DeleteFunc(c.Items, func(_ string, n int) bool { return n == 0 })
+	return c
 }
 
 func (m memCharacters) Character(_ context.Context, id int64) (Character, error) {
@@ -37,6 +49,7 @@ func (m memCharacters) Character(_ context.Context, id int64) (Character, error)
 		return Character{}, ErrNoCharacter
 	}
 	c.Proficiency, c.Items = maps.Clone(c.Proficiency), maps.Clone(c.Items)
+	c.Equipment = slices.Clone(c.Equipment)
 	return c, nil
 }
 
@@ -48,8 +61,8 @@ func (m memCharacters) UpdateCharacter(ctx context.Context, id int64, change fun
 	if err := change(&c); err != nil {
 		return Character{}, err
 	}
-	m[id] = c
-	return c, nil
+	m[id] = saved(c)
+	return m[id], nil
 }
 
 func newCharacters(t *testing.T) (*Characters, memCharacters, *content.Content) {
@@ -192,7 +205,7 @@ func TestSettleAccumulates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sheet.Coins != 48 || !reflect.DeepEqual(sheet.Items, map[string]int{"wolf_pelt": 4}) || sheet.Proficiency["rapier"] != 145 {
+	if sheet.Coins != 48 || !reflect.DeepEqual(sheet.Items, map[string]int{"healing_potion": 3, "revive_crystal": 1, "wolf_pelt": 4}) || sheet.Proficiency["rapier"] != 145 {
 		t.Errorf("sheet = %+v", sheet)
 	}
 }
@@ -279,5 +292,9 @@ func TestCharacterHandler(t *testing.T) {
 	c.UnspentPoints, c.Items = 3, map[string]int{"wolf_fang": 2}
 	store[a.ID] = c
 	check(token, "POST", "/api/character/attributes", `{"agility":2}`, 200, `"unspent_points":1`)
+	check("", "POST", "/api/character/equipment", `{"equipment_id":1,"slot":""}`, 401, "unauthorized")
+	check(token, "POST", "/api/character/equipment", `{"equipment_id":1,"slot":""}`, 400, "主手不能空著")
+	check(token, "POST", "/api/character/equipment", `{"equipment_id":"1"}`, 400, "invalid_input")
+	check(token, "POST", "/api/character/equipment", `{"equipment_id":2,"slot":""}`, 200, `"slot":""`)
 	check(token, "GET", "/api/character", "", 200, `"quantity":2`)
 }

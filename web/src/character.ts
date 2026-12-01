@@ -1,5 +1,5 @@
 // 角色 API 與顯示文字：不碰 DOM，供單元測試。能力值與屬性點一律由伺服器計算。
-import type { Character, Settlement } from "./protocol.ts";
+import type { Character, Equipment, Settlement, Slot } from "./protocol.ts";
 
 /** 目前帳號的角色；尚未建立時回傳 null。 */
 export async function fetchCharacter(): Promise<Character | null> {
@@ -14,6 +14,11 @@ export function createCharacter(name: string, weapon: string): Promise<Character
 
 export function allocate(points: { strength?: number; agility?: number }): Promise<Character> {
   return post("/api/character/attributes", points);
+}
+
+/** 把裝備放進欄位；slot 為空字串時卸下。 */
+export function equip(equipmentId: number, slot: Slot | ""): Promise<Character> {
+  return post("/api/character/equipment", { equipment_id: equipmentId, slot });
 }
 
 async function post(path: string, body: object): Promise<Character> {
@@ -44,7 +49,54 @@ export function skillText(skill: Character["skills"][number], proficiency: numbe
 
 export function itemsText(c: Character): string {
   const items = c.items.map((i) => `${i.name} ×${i.quantity}`).join("、");
-  return `晶幣 ${c.coins}・素材：${items || "無"}`;
+  return `晶幣 ${c.coins}・道具：${items || "無"}`;
+}
+
+export const slotNames: Record<Slot, string> = {
+  main_hand: "主手",
+  off_hand: "副手",
+  body: "身體",
+  accessory_1: "飾品一",
+  accessory_2: "飾品二",
+};
+
+export interface EquipmentRow {
+  id: number;
+  text: string;
+  actions: { label: string; slot: Slot | "" }[];
+}
+
+/** 裝備列表：穿著的依裝備欄順序排在前面，背包裡的依取得順序。 */
+export function equipmentRows(c: Character): EquipmentRow[] {
+  const order = Object.keys(slotNames);
+  const rank = (e: Equipment) => (e.slot ? order.indexOf(e.slot) : order.length);
+  return [...c.equipment]
+    .sort((a, b) => rank(a) - rank(b) || a.id - b.id)
+    .map((e) => ({ id: e.id, text: equipmentText(e), actions: equipmentActions(e) }));
+}
+
+function equipmentText(e: Equipment): string {
+  const bonuses = [
+    ["攻擊", e.attack],
+    ["防禦", e.defense],
+    ["力量", e.strength],
+    ["敏捷", e.agility],
+  ]
+    .filter(([, value]) => value !== 0)
+    .map(([name, value]) => `${name} +${value}`);
+  const name = e.enhance > 0 ? `${e.item.name} +${e.enhance}` : e.item.name;
+  const place = e.slot ? slotNames[e.slot] : "背包";
+  return [`［${place}］${name}`, ...bonuses, `耐久 ${e.durability}/${e.max_durability}`].join("・");
+}
+
+/** 部位與武器是否相符由伺服器判定；主手只能替換，不能卸下。 */
+function equipmentActions(e: Equipment): EquipmentRow["actions"] {
+  if (e.slot === "main_hand") return [];
+  const targets: Slot[] = e.kind === "accessory" ? ["accessory_1", "accessory_2"] : [e.kind];
+  const moves = targets
+    .filter((slot) => slot !== e.slot)
+    .map((slot) => ({ label: e.kind === "accessory" ? `放到${slotNames[slot]}` : "裝備", slot }));
+  return e.slot ? [...moves, { label: "卸下", slot: "" }] : moves;
 }
 
 /** 戰鬥結束後要顯示的結算內容，每項一行。 */
@@ -52,6 +104,7 @@ export function settlementLines(s: Settlement): string[] {
   if (!s.saved) return ["結算存檔失敗，這場的收穫沒有保存。"];
   const gains = [`經驗 +${s.exp}`, `晶幣 +${s.coins}`, ...s.items.map((i) => `${i.name} ×${i.quantity}`)];
   const lines = [gains.join("・"), `武器熟練度 +${s.proficiency}`];
+  if (s.used.length > 0) lines.push(`消耗：${s.used.map((i) => `${i.name} ×${i.quantity}`).join("、")}`);
   if (s.levels_gained > 0) lines.push(`升到 ${s.level} 級！獲得 ${s.points_gained} 點屬性點`);
   if (s.unlocked.length > 0) lines.push(`解鎖劍技：${s.unlocked.join("、")}`);
   return lines;

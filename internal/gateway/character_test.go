@@ -28,7 +28,7 @@ func newFakeCharacters(c *content.Content) *fakeCharacters {
 	return &fakeCharacters{sheet: account.Sheet{
 		Character: account.Character{Name: "測試者", WeaponID: "rapier", Level: 1},
 		Stats: account.Stats{
-			HP: base.HP, SP: base.SP, Attack: base.Attack, Defense: base.Defense,
+			HP: base.HP, SP: base.SP, Attack: 8, Defense: 4,
 			Strength: base.Strength, Agility: base.Agility,
 		},
 		SkillIDs: c.Weapons["rapier"].SkillIDs,

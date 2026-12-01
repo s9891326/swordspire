@@ -82,6 +82,8 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 		switch {
 		case e.Command == combat.CommandBlock:
 			key = "block_start"
+		case e.Command == combat.CommandItem:
+			key = "item_start"
 		case e.Command != combat.CommandBasicAttack && e.Command != combat.CommandSkill:
 			return "", "", nil
 		case e.Telegraph != "":
@@ -115,6 +117,11 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 		key = "switched"
 	case combat.EventGuardReleased:
 		key = "guard_released"
+	case combat.EventItemUsed:
+		key = "item_heal"
+		if item := n.content.Items[e.ItemID]; item.Consumable != nil && item.Consumable.Effect == content.EffectRevive {
+			key = "item_revive"
+		}
 	case combat.EventRevived:
 		key, category = "revived", System
 	case combat.EventModeChanged:
@@ -136,6 +143,10 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 	skill, motion := n.label("label_basic_attack"), n.actors[e.ActorID].BasicMotion
 	if s, ok := n.content.Skills[e.SkillID]; ok {
 		skill, motion = s.Name, s.Motion
+	}
+	// 道具沒有動作描述，名稱填在招式的位置。
+	if item, ok := n.content.Items[e.ItemID]; ok {
+		skill, motion = item.Name, ""
 	}
 	target := n.label("label_area")
 	if object != "" {
@@ -162,6 +173,7 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 		"skill":     skill,
 		"motion":    motion,
 		"damage":    strconv.Itoa(e.Damage),
+		"heal":      strconv.Itoa(e.Healed),
 		"hp":        strconv.Itoa(e.TargetHP),
 		"max_hp":    strconv.Itoa(n.actors[hpOwner].MaxHP),
 		"telegraph": e.Telegraph,

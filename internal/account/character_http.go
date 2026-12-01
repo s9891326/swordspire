@@ -4,6 +4,8 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+
+	"github.com/s9891326/swordspire/internal/content"
 )
 
 type newCharacter struct {
@@ -16,23 +18,43 @@ type allocation struct {
 	Agility  int `json:"agility"`
 }
 
+type equipRequest struct {
+	EquipmentID int64 `json:"equipment_id"`
+	Slot        Slot  `json:"slot"` // 空字串代表卸下
+}
+
+type equipmentBody struct {
+	ID            int64             `json:"id"`
+	Item          namedBody         `json:"item"`
+	Kind          content.EquipSlot `json:"kind"` // 裝備部位
+	Slot          Slot              `json:"slot"` // 空字串代表在背包
+	Attack        int               `json:"attack"`
+	Defense       int               `json:"defense"`
+	Strength      int               `json:"strength"`
+	Agility       int               `json:"agility"`
+	Enhance       int               `json:"enhance"`
+	Durability    int               `json:"durability"`
+	MaxDurability int               `json:"max_durability"`
+}
+
 type characterBody struct {
-	Name          string      `json:"name"`
-	Weapon        namedBody   `json:"weapon"`
-	Level         int         `json:"level"`
-	Exp           int         `json:"exp"`
-	ExpNext       int         `json:"exp_next"` // 0 代表已滿級
-	UnspentPoints int         `json:"unspent_points"`
-	HP            int         `json:"hp"`
-	SP            int         `json:"sp"`
-	Attack        int         `json:"attack"`
-	Defense       int         `json:"defense"`
-	Strength      int         `json:"strength"`
-	Agility       int         `json:"agility"`
-	Coins         int         `json:"coins"`
-	Items         []itemBody  `json:"items"`
-	Proficiency   int         `json:"proficiency"` // 目前武器的熟練度
-	Skills        []skillBody `json:"skills"`      // 目前武器的所有劍技
+	Name          string          `json:"name"`
+	Weapon        namedBody       `json:"weapon"`
+	Level         int             `json:"level"`
+	Exp           int             `json:"exp"`
+	ExpNext       int             `json:"exp_next"` // 0 代表已滿級
+	UnspentPoints int             `json:"unspent_points"`
+	HP            int             `json:"hp"`
+	SP            int             `json:"sp"`
+	Attack        int             `json:"attack"`
+	Defense       int             `json:"defense"`
+	Strength      int             `json:"strength"`
+	Agility       int             `json:"agility"`
+	Coins         int             `json:"coins"`
+	Items         []itemBody      `json:"items"`
+	Equipment     []equipmentBody `json:"equipment"`
+	Proficiency   int             `json:"proficiency"` // 目前武器的熟練度
+	Skills        []skillBody     `json:"skills"`      // 目前武器的所有劍技
 }
 
 type namedBody struct {
@@ -42,7 +64,8 @@ type namedBody struct {
 
 type itemBody struct {
 	namedBody
-	Quantity int `json:"quantity"`
+	Kind     content.ItemKind `json:"kind"`
+	Quantity int              `json:"quantity"`
 }
 
 type skillBody struct {
@@ -101,6 +124,24 @@ func (a *api) allocate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, a.opts.Characters.body(sheet))
 }
 
+func (a *api) equip(w http.ResponseWriter, r *http.Request) {
+	identity, err := a.service.Authenticate(r.Context(), Token(r))
+	if err != nil {
+		writeFailure(w, err)
+		return
+	}
+	var in equipRequest
+	if !readJSON(w, r, &in, "內容必須是含整數 equipment_id 與 slot 的 JSON 物件") {
+		return
+	}
+	sheet, err := a.opts.Characters.Equip(r.Context(), identity.Account.ID, in.EquipmentID, in.Slot)
+	if err != nil {
+		writeFailure(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, a.opts.Characters.body(sheet))
+}
+
 // body 把角色轉成回應內容，附上顯示用的名稱。
 func (s *Characters) body(sheet Sheet) characterBody {
 	weapon := s.content.Weapons[sheet.WeaponID]
@@ -114,13 +155,26 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		Items:       []itemBody{},
 		Proficiency: sheet.Proficiency[sheet.WeaponID],
 		Skills:      []skillBody{},
+		Equipment:   []equipmentBody{},
+	}
+	for _, e := range sheet.Equipment {
+		item := s.content.Items[e.ItemID]
+		body := equipmentBody{
+			ID: e.ID, Item: namedBody{ID: e.ItemID, Name: e.ItemID}, Slot: e.Slot,
+			Attack: e.Attack, Defense: e.Defense, Strength: e.Strength, Agility: e.Agility,
+			Enhance: e.Enhance, Durability: e.Durability, MaxDurability: e.MaxDurability,
+		}
+		if item.Equipment != nil {
+			body.Item.Name, body.Kind = item.Name, item.Equipment.Slot
+		}
+		out.Equipment = append(out.Equipment, body)
 	}
 	for _, id := range slices.Sorted(maps.Keys(sheet.Items)) {
-		name := id // 內容移除後仍顯示持有的道具
+		name, kind := id, content.KindMaterial // 內容移除後仍顯示持有的道具
 		if item, ok := s.content.Items[id]; ok {
-			name = item.Name
+			name, kind = item.Name, item.Kind
 		}
-		out.Items = append(out.Items, itemBody{namedBody: namedBody{ID: id, Name: name}, Quantity: sheet.Items[id]})
+		out.Items = append(out.Items, itemBody{namedBody: namedBody{ID: id, Name: name}, Kind: kind, Quantity: sheet.Items[id]})
 	}
 	for i, id := range weapon.SkillIDs {
 		out.Skills = append(out.Skills, skillBody{

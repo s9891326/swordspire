@@ -85,10 +85,10 @@ func TestCharacters(t *testing.T) {
 	}); !errors.Is(err, failed) {
 		t.Errorf("err = %v", err)
 	}
-	// 寫入中途失敗（素材數量違反限制）時，已更新的欄位一併還原。
+	// 寫入中途失敗（道具數量違反限制）時，已更新的欄位一併還原。
 	if _, err := s.UpdateCharacter(ctx, alice, func(c *account.Character) error {
 		c.Coins = 0
-		c.Items["wolf_pelt"] = 0
+		c.Items["wolf_pelt"] = -1
 		return nil
 	}); err == nil {
 		t.Error("違反限制應回傳錯誤")
@@ -108,5 +108,65 @@ func TestCharacters(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("角色 = %+v，want %+v", got, want)
+	}
+}
+
+func TestEquipment(t *testing.T) {
+	ctx := context.Background()
+	s := open(t, storagetest.URL(t))
+	if err := s.Migrate(ctx, migrations.Files); err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.CreateAccount(ctx, "alice", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sword := account.Equipment{ItemID: "iron_sword", Slot: account.SlotMainHand, Attack: 8, Durability: 90, MaxDurability: 100}
+	charm := account.Equipment{ItemID: "fang_charm", Slot: account.SlotAccessory1, Strength: 2, Durability: 60, MaxDurability: 60}
+	hero := account.Character{
+		Name: "Snow", WeaponID: "sword_shield", Level: 1,
+		Items: map[string]int{"healing_potion": 3}, Equipment: []account.Equipment{sword, charm},
+	}
+	if err := s.CreateCharacter(ctx, a.ID, hero); err != nil {
+		t.Fatal(err)
+	}
+	if hero.Equipment[0].ID != 0 {
+		t.Error("建立角色不應修改呼叫端的資料")
+	}
+
+	updated, err := s.UpdateCharacter(ctx, a.ID, func(c *account.Character) error {
+		// 兩件交換欄位、換武器、用完道具、取得新裝備。
+		c.Equipment[0].Slot, c.Equipment[1].Slot = account.SlotNone, account.SlotAccessory2
+		c.Equipment[0].Enhance = 2
+		c.Equipment = append(c.Equipment, account.Equipment{ItemID: "iron_rapier", Slot: account.SlotMainHand, Attack: 8, Durability: 80, MaxDurability: 80})
+		c.WeaponID = "rapier"
+		c.Items["healing_potion"] = 0
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Character(ctx, a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, updated) {
+		t.Errorf("讀回 = %+v，want %+v", got, updated)
+	}
+	if got.WeaponID != "rapier" || len(got.Items) != 0 || len(got.Equipment) != 3 || got.Equipment[2].ID == 0 ||
+		got.Equipment[0].Slot != account.SlotNone || got.Equipment[0].Enhance != 2 ||
+		got.Equipment[1].Slot != account.SlotAccessory2 {
+		t.Errorf("角色 = %+v", got)
+	}
+
+	// 同一欄位放兩件違反唯一限制，整筆不保存。
+	if _, err := s.UpdateCharacter(ctx, a.ID, func(c *account.Character) error {
+		c.Equipment[0].Slot = account.SlotMainHand
+		return nil
+	}); err == nil {
+		t.Error("同欄位兩件應回傳錯誤")
+	}
+	if after, err := s.Character(ctx, a.ID); err != nil || !reflect.DeepEqual(after, got) {
+		t.Errorf("失敗後 = %+v, %v", after, err)
 	}
 }

@@ -57,6 +57,7 @@ func NewHandler(service *Service, opts HandlerOptions) http.Handler {
 		mux.HandleFunc("GET /api/character", a.character)
 		mux.HandleFunc("POST /api/character", a.createCharacter)
 		mux.HandleFunc("POST /api/character/attributes", a.allocate)
+		mux.HandleFunc("POST /api/character/equipment", a.equip)
 	}
 	return mux
 }

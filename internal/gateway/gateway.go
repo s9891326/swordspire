@@ -425,6 +425,7 @@ func (g *Gateway) hero(accountID int64, sheet account.Sheet) battle.Hero {
 		Name: sheet.Name, WeaponID: sheet.WeaponID, SkillIDs: sheet.SkillIDs,
 		HP: sheet.Stats.HP, SP: sheet.Stats.SP, Attack: sheet.Stats.Attack, Defense: sheet.Stats.Defense,
 		Strength: sheet.Stats.Strength, Agility: sheet.Stats.Agility,
+		Items:   maps.Clone(sheet.Items),
 		Settle:  g.settle(accountID, sheet.WeaponID),
 		Abandon: func() { g.parties.Expire(accountID) },
 	}
@@ -565,7 +566,7 @@ func (g *Gateway) settle(accountID int64, weaponID string) battle.Settle {
 	return func(ctx context.Context, r battle.Result) (battle.Settlement, error) {
 		gain := account.Gain{
 			WeaponID: weaponID, Proficiency: r.Hits,
-			Exp: r.Reward.Exp, Coins: r.Reward.Coins, Items: r.Reward.Items,
+			Exp: r.Reward.Exp, Coins: r.Reward.Coins, Items: r.Reward.Items, Used: r.Used,
 		}
 		p, err := g.characters.Settle(ctx, accountID, gain)
 		if err != nil {
@@ -574,16 +575,22 @@ func (g *Gateway) settle(accountID int64, weaponID string) battle.Settle {
 		out := battle.Settlement{
 			Exp: gain.Exp, Coins: gain.Coins, Proficiency: gain.Proficiency,
 			Level: p.Level, LevelsGained: p.LevelsGained, PointsGained: p.PointsGained,
-			Items: []battle.ItemGain{}, Unlocked: []string{},
-		}
-		for _, id := range slices.Sorted(maps.Keys(gain.Items)) {
-			out.Items = append(out.Items, battle.ItemGain{Name: g.content.Items[id].Name, Quantity: gain.Items[id]})
+			Items: g.itemList(gain.Items), Used: g.itemList(gain.Used), Unlocked: []string{},
 		}
 		for _, id := range p.Unlocked {
 			out.Unlocked = append(out.Unlocked, g.content.Skills[id].Name)
 		}
 		return out, nil
 	}
+}
+
+// itemList 依道具 ID 順序列出道具名稱與數量。
+func (g *Gateway) itemList(items map[string]int) []battle.ItemGain {
+	out := []battle.ItemGain{}
+	for _, id := range slices.Sorted(maps.Keys(items)) {
+		out = append(out, battle.ItemGain{Name: g.content.Items[id].Name, Quantity: items[id]})
+	}
+	return out
 }
 
 func (s *session) setStyle(ctx context.Context, req request) error {

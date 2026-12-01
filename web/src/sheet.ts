@@ -1,9 +1,9 @@
 // 大廳的角色狀態。
-import { itemsText, levelText, skillText } from "./character.ts";
+import { equipmentRows, itemsText, levelText, skillText } from "./character.ts";
 import { byId, make } from "./dom.ts";
-import type { Character } from "./protocol.ts";
+import type { Character, Slot } from "./protocol.ts";
 
-export function renderSheet(c: Character): void {
+export function renderSheet(c: Character, onEquip: (id: number, slot: Slot | "") => void): void {
   byId("sheet-name").textContent = `${c.name}（${c.weapon.name}）`;
   byId("sheet-level").textContent = levelText(c);
   byId("sheet-stats").textContent = `HP ${c.hp}・SP ${c.sp}・武器攻擊力 ${c.attack}・防禦 ${c.defense}`;
@@ -14,4 +14,18 @@ export function renderSheet(c: Character): void {
     ...c.skills.map((s) => make("li", s.unlocked ? "skill" : "skill locked", skillText(s, c.proficiency))),
   );
   byId("sheet-items").textContent = itemsText(c);
+  byId("sheet-equipment").replaceChildren(
+    ...equipmentRows(c).map((row) => {
+      const item = make("li", "equipment", "");
+      item.append(make("span", "", row.text));
+      for (const action of row.actions) {
+        const button = document.createElement("button");
+        button.textContent = action.label;
+        button.type = "button";
+        button.addEventListener("click", () => onEquip(row.id, action.slot));
+        item.append(button);
+      }
+      return item;
+    }),
+  );
 }

@@ -39,6 +39,8 @@ type AutoRules struct {
 	DefendBlockBonus float64
 	// DefenderTargetChance 是怪物單體攻擊指向自動防禦者的機率。
 	DefenderTargetChance float64
+	// PotionHPRatio 是自動使用回復道具的 HP 比例門檻，低於它才使用。
+	PotionHPRatio float64
 }
 
 // AutoRulesFromContent 將資料檔的自動戰鬥數值轉成引擎使用的定義。
@@ -101,7 +103,7 @@ func (r AutoRules) validate() error {
 	if r.SPReserve < 0 {
 		return errors.New("保留的 SP 不可為負")
 	}
-	for _, p := range []float64{r.AgilityChance, r.ReactionCap, r.DefendParryBonus, r.DefendDodgeBonus, r.DefendBlockBonus, r.DefenderTargetChance} {
+	for _, p := range []float64{r.AgilityChance, r.ReactionCap, r.DefendParryBonus, r.DefendDodgeBonus, r.DefendBlockBonus, r.DefenderTargetChance, r.PotionHPRatio} {
 		if !within(p, 0, 1) {
 			return errors.New("自動戰鬥的機率必須介於 0 到 1")
 		}
@@ -161,7 +163,7 @@ func (i incoming) winding() bool {
 func (i incoming) ongoing() bool {
 	a := i.attacker
 	// seq 只在攻擊被接受時增加，所以要排除同一序號之後的防禦動作。
-	return a.seq == i.seq && !a.action.kind.defensive() && (a.Phase == PhaseWindup || a.Phase == PhaseActive)
+	return a.seq == i.seq && !a.action.kind.defensive() && a.action.kind != CommandItem && (a.Phase == PhaseWindup || a.Phase == PhaseActive)
 }
 
 // pending 是已決定但尚未下指令的防禦。
@@ -279,6 +281,10 @@ func (b *Battle) command(f *fighter) (Command, bool) {
 		return Command{ActorID: f.ID, Kind: p.kind}, true
 	}
 
+	// 兩種戰鬥模式都會用道具。
+	if c, ok := b.chooseItem(f); ok {
+		return c, true
+	}
 	if f.mode != ModeAttack {
 		return Command{}, false
 	}

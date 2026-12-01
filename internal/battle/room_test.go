@@ -40,7 +40,7 @@ func testHero(c *content.Content, weapon string) Hero {
 	base := c.Character.Base
 	return Hero{
 		Name: "測試者", WeaponID: weapon, SkillIDs: c.Weapons[weapon].SkillIDs,
-		HP: base.HP, SP: base.SP, Attack: base.Attack, Defense: base.Defense,
+		HP: base.HP, SP: base.SP, Attack: 8, Defense: 4,
 		Strength: base.Strength, Agility: base.Agility,
 	}
 }

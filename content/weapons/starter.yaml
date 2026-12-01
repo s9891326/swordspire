@@ -1,6 +1,7 @@
 # 起始武器與劍技。
 - id: sword_shield
   name: 單手劍＋盾
+  starter_equipment: [iron_sword, wooden_shield, padded_armor]
   skills: [crescent_slash, shield_rush, twin_arc, headwind_slash]
   unlock_at: [0, 20, 60, 140] # 各劍技需要的熟練度（命中段數）
   basic_attack: {attack_type: slash, windup: 4, recovery: 4, multiplier: 1.0, interruptible: true, motion: 踏步上前橫劍斬出}
@@ -8,6 +9,7 @@
 
 - id: rapier
   name: 細劍
+  starter_equipment: [iron_rapier, leather_armor]
   skills: [meteor_thrust, triple_thrust, shadow_step, heart_pierce]
   unlock_at: [0, 20, 60, 140] # 各劍技需要的熟練度（命中段數）
   basic_attack: {attack_type: pierce, windup: 3, recovery: 3, multiplier: 0.8, interruptible: true, motion: 手腕輕抖細劍點刺}
@@ -15,6 +17,7 @@
 
 - id: great_axe
   name: 雙手斧
+  starter_equipment: [iron_great_axe, leather_armor]
   skills: [earth_splitter, whirl_swing, armor_crusher, steel_cleave]
   unlock_at: [0, 20, 60, 140] # 各劍技需要的熟練度（命中段數）
   basic_attack: {attack_type: slash, windup: 7, recovery: 7, multiplier: 1.5, interruptible: true, motion: 拖斧前踏順勢掄劈}

@@ -38,6 +38,7 @@
     defend_dodge_bonus: 0.15
     defend_block_bonus: 0.2
     defender_target_chance: 0.8 # 怪物單體攻擊指向自動防禦者的機率
+    potion_hp_ratio: 0.35 # HP 比例低於此值時自動喝回復藥水
   # 傷害公式
   damage:
     critical_chance: 0.1
@@ -66,10 +67,12 @@
   base:
     hp: 200
     sp: 100
-    attack: 8 # 武器攻擊力
-    defense: 4
     strength: 4
     agility: 10
+  # 建立角色時持有的素材與消耗品；起始裝備依武器寫在 weapons/。
+  starter_items:
+    - {item: healing_potion, quantity: 3}
+    - {item: revive_crystal, quantity: 1}
   # 每升一級增加的能力值與可分配的屬性點。
   per_level:
     hp: 12

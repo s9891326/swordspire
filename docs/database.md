@@ -18,7 +18,7 @@ docker compose up -d --wait
 
 ## 角色資料
 
-`characters`（每帳號一列）、`character_proficiency`、`character_items`。能力值不存，由等級、已分配的屬性點與 `content/` 的數值算出。結算與分配屬性點都在單一 transaction 內以 `FOR UPDATE` 鎖定角色列。
+`characters`（每帳號一列）、`character_proficiency`、`character_items`（素材與消耗品的堆疊數量）、`character_equipment`（每件裝備一列，`slot` 為 NULL 代表在背包，同一欄位唯一）。能力值不存，由等級、已分配的屬性點與 `content/` 的數值算出。結算與分配屬性點都在單一 transaction 內以 `FOR UPDATE` 鎖定角色列。
 
 ## 備份與還原
 
