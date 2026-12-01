@@ -13,6 +13,7 @@ import (
 
 	"github.com/s9891326/swordspire/internal/config"
 	"github.com/s9891326/swordspire/internal/content"
+	"github.com/s9891326/swordspire/internal/gateway"
 	"github.com/s9891326/swordspire/internal/server"
 )
 
@@ -53,7 +54,11 @@ func run(ctx context.Context) error {
 	}
 	slog.Info("伺服器啟動", "addr", ln.Addr().String())
 
-	if err := server.Run(ctx, ln, server.NewHandler(), shutdownTimeout); err != nil {
+	ws := gateway.New(gameContent, gateway.Options{})
+	// HTTP 關閉流程不處理 WebSocket 連線，由閘道自行中斷。
+	defer ws.Close()
+
+	if err := server.Run(ctx, ln, server.NewHandler(ws), shutdownTimeout); err != nil {
 		return err
 	}
 	slog.Info("伺服器已關閉")

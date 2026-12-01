@@ -46,6 +46,8 @@ const (
   parry: {windup: 1, window: 4, recovery: 6, sp_cost: 8}
   block: {windup: 1, recovery: 3, damage_multiplier: 0.3, sp_drain: 6, sp_per_hit: 10, break_recovery: 20}
   auto: {sp_reserve: 15, agility_chance: 0.005, reaction_cap: 0.75, defend_parry_bonus: 0.15, defend_dodge_bonus: 0.15, defend_block_bonus: 0.2, defender_target_chance: 0.8}
+  damage: {critical_chance: 0.1, critical_multiplier: 1.5, weakness_multiplier: 1.25, variance_min: 0.95, variance_max: 1.05}
+  starter: {name: 新手, hp: 100, sp: 50, attack: 10, strength: 5, agility: 5, defense: 2, monster: wolf}
 `
 	testMonster = `- id: wolf
   name: 灰狼
@@ -119,6 +121,8 @@ func TestLoad(t *testing.T) {
 		}},
 		Rules: CombatRules{
 			ReviveRatio: 0.3,
+			Damage:      DamageRules{CriticalChance: 0.1, CriticalMultiplier: 1.5, WeaknessMultiplier: 1.25, VarianceMin: 0.95, VarianceMax: 1.05},
+			Starter:     Starter{Name: "新手", HP: 100, SP: 50, Attack: 10, Strength: 5, Agility: 5, Defense: 2, MonsterID: "wolf"},
 			SPRegenIdle: 8, SPRegenBusy: 3, BreakDuration: 30, AIStaleTicks: 100, ParryThreat: 50,
 			Dodge: Reaction{Windup: 1, Window: 6, Recovery: 4, SPCost: 15},
 			Parry: Reaction{Windup: 1, Window: 4, Recovery: 6, SPCost: 8},
@@ -226,6 +230,13 @@ func TestLoadErrors(t *testing.T) {
 		{"缺自動戰鬥數值", rules("  auto: {", "  automatic: {"), []string{"[0].auto: 缺少必填欄位"}},
 		{"保留 SP 為負", rules("sp_reserve: 15", "sp_reserve: -1"), []string{"[0].auto.sp_reserve"}},
 		{"行動中回復不較慢", rules("sp_regen_busy: 3", "sp_regen_busy: 8"), []string{"[0].sp_regen_busy: 必須小於 sp_regen_idle"}},
+		{"缺傷害數值", rules("  damage: {", "  hurt: {"), []string{"[0].damage: 缺少必填欄位"}},
+		{"暴擊倍率小於一", rules("critical_multiplier: 1.5", "critical_multiplier: 0.5"), []string{"[0].damage.critical_multiplier: 必須至少為 1"}},
+		{"弱點倍率小於一", rules("weakness_multiplier: 1.25", "weakness_multiplier: 0.5"), []string{"[0].damage.weakness_multiplier: 必須至少為 1"}},
+		{"浮動上下限顛倒", rules("variance_min: 0.95", "variance_min: 1.2"), []string{"[0].damage.variance_min: 不可大於 variance_max"}},
+		{"缺起始角色", rules("  starter: {", "  beginner: {"), []string{"[0].starter: 缺少必填欄位"}},
+		{"起始角色 HP 為零", rules("hp: 100", "hp: 0"), []string{"[0].starter.hp"}},
+		{"遭遇怪物不存在", rules("monster: wolf", "monster: bear"), []string{`[0].starter.monster: 找不到怪物 "bear"`}},
 		{"招架窗口不較窄", rules("window: 4", "window: 6"), []string{"[0].parry: window 必須小於 dodge 的 window"}},
 		{"迴避窗口為零", rules("window: 6", "window: 0"), []string{"[0].dodge.window"}},
 		{"缺招架", rules("  parry: {windup: 1, window: 4, recovery: 6, sp_cost: 8}\n", ""), []string{"[0].parry: 缺少必填欄位"}},
