@@ -25,13 +25,6 @@ const (
 
 var attackTypes = []AttackType{Slash, Pierce, Blunt}
 
-// Skill 是一個招式。
-type Skill struct {
-	ID         string
-	Name       string
-	AttackType AttackType
-}
-
 // Item 是一種道具。
 type Item struct {
 	ID   string
@@ -72,6 +65,8 @@ type Content struct {
 	Skills   map[string]Skill
 	Items    map[string]Item
 	Monsters map[string]Monster
+	Weapons  map[string]Weapon
+	Rules    CombatRules
 }
 
 // 內容目錄下的分類，每類是一個子目錄。
@@ -79,9 +74,13 @@ const (
 	dirSkills   = "skills"
 	dirItems    = "items"
 	dirMonsters = "monsters"
+	dirWeapons  = "weapons"
+	dirRules    = "rules"
 )
 
-// Load 讀取 fsys 根目錄下的 skills、items、monsters，每個 YAML 檔是一個清單。
+var dirs = []string{dirSkills, dirItems, dirMonsters, dirWeapons, dirRules}
+
+// Load 讀取 fsys 根目錄下各分類子目錄的內容，每個 YAML 檔是一個清單。
 // 回傳的錯誤包含所有找到的問題，各自標示檔案、行號與欄位。
 func Load(fsys fs.FS) (*Content, error) {
 	l := &loader{fsys: fsys, defined: map[string]string{}}
@@ -91,10 +90,11 @@ func Load(fsys fs.FS) (*Content, error) {
 		Skills:   map[string]Skill{},
 		Items:    map[string]Item{},
 		Monsters: map[string]Monster{},
+		Weapons:  map[string]Weapon{},
 	}
-	// 怪物參照招式與道具，所以必須最後讀。
+	// 武器參照招式、怪物參照招式與道具，所以被參照的分類要先讀。
 	l.each(dirSkills, func(o *object, id string) {
-		c.Skills[id] = Skill{ID: id, Name: o.str("name"), AttackType: o.attackType("attack_type")}
+		c.Skills[id] = parseSkill(o, id)
 	})
 	l.each(dirItems, func(o *object, id string) {
 		c.Items[id] = Item{ID: id, Name: o.str("name")}
@@ -102,6 +102,23 @@ func Load(fsys fs.FS) (*Content, error) {
 	l.each(dirMonsters, func(o *object, id string) {
 		c.Monsters[id] = parseMonster(o, id, c)
 	})
+	l.each(dirWeapons, func(o *object, id string) {
+		c.Weapons[id] = parseWeapon(o, id, c)
+	})
+	hasRules := false
+	l.each(dirRules, func(o *object, id string) {
+		switch id {
+		case combatRulesID:
+			hasRules = true
+			c.Rules = parseCombatRules(o)
+		case "": // ID 本身的錯誤已回報
+		default:
+			o.failField("id", "未知的規則 %q（只接受 %s）", id, combatRulesID)
+		}
+	})
+	if !hasRules {
+		l.errs = append(l.errs, fmt.Errorf("%s: 缺少 ID 為 %q 的戰鬥數值", dirRules, combatRulesID))
+	}
 
 	if len(l.errs) > 0 {
 		return nil, errors.Join(l.errs...)
@@ -173,9 +190,9 @@ func (l *loader) checkRoot() {
 	for _, e := range entries {
 		switch name := e.Name(); {
 		case strings.HasPrefix(name, "."):
-		case e.IsDir() && (name == dirSkills || name == dirItems || name == dirMonsters):
+		case e.IsDir() && slices.Contains(dirs, name):
 		default:
-			l.errs = append(l.errs, fmt.Errorf("%s: 未知的項目（只接受目錄 %s、%s、%s）", name, dirSkills, dirItems, dirMonsters))
+			l.errs = append(l.errs, fmt.Errorf("%s: 未知的項目（只接受目錄 %s）", name, strings.Join(dirs, "、")))
 		}
 	}
 }

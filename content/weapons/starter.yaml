@@ -1,0 +1,12 @@
+# 起始武器與劍技。
+- id: sword_shield
+  name: 單手劍＋盾
+  skills: [crescent_slash, shield_rush, twin_arc, headwind_slash]
+
+- id: rapier
+  name: 細劍
+  skills: [meteor_thrust, triple_thrust, shadow_step, heart_pierce]
+
+- id: great_axe
+  name: 雙手斧
+  skills: [earth_splitter, whirl_swing, armor_crusher, steel_cleave]

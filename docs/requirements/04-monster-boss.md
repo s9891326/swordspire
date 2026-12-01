@@ -10,17 +10,19 @@
 
 ### 資料檔格式
 
-內容放在 `content/` 的三個子目錄，每個 `.yaml`／`.yml` 檔是一個清單，可任意分檔；以 `.` 開頭的項目會略過。伺服器啟動時全部載入驗證（目錄可用 `SWORDSPIRE_CONTENT_DIR` 指定）。
+內容放在 `content/` 的五個子目錄，每個 `.yaml`／`.yml` 檔是一個清單，可任意分檔；以 `.` 開頭的項目會略過。伺服器啟動時全部載入驗證（目錄可用 `SWORDSPIRE_CONTENT_DIR` 指定）。
 
 | 目錄 | 欄位 |
 |---|---|
-| `skills/` | `id`、`name`、`attack_type`（`slash` 斬、`pierce` 突、`blunt` 打） |
+| `skills/` | `id`、`name`、`attack_type`（`slash` 斬、`pierce` 突、`blunt` 打）、`windup` ≥ 1、`hits` ≥ 1、`hit_interval` ≥ 1、`multiplier` > 0、`sp_cost` ≥ 0、`recovery` ≥ 0、`cooldown` ≥ 0、`interruptible`（`true`／`false`）；時間單位為 tick |
 | `items/` | `id`、`name` |
 | `monsters/` | `id`、`name`、`stats`（`hp` ≥ 1、`attack` ≥ 0、`defense` ≥ 0）、`weaknesses`（攻擊屬性清單）、`moves`（至少一項：`skill` 招式 ID、`telegraph` 預兆文字）、`drops`（`item` 道具 ID、`chance` 大於 0 且不超過 1） |
+| `weapons/` | `id`、`name`、`skills`（至少一項招式 ID，不可重複） |
+| `rules/` | 固定一筆 `id: combat`：`sp_regen_idle` ≥ 1、`sp_regen_busy` ≥ 0 且小於 `sp_regen_idle`（每秒回復點數） |
 
 - 所有欄位必填；沒有弱點或掉落時寫 `[]`。未知欄位視為錯誤。
 - `id` 為小寫英數與底線、英文開頭，同一分類內不可重複。
-- 招式與道具的其他欄位（時間、倍率、價格等）由實作對應功能的項目擴充。
+- 道具等其他欄位（價格等）由實作對應功能的項目擴充。
 
 ## 2. BOSS 機制
 

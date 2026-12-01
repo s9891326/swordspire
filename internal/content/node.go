@@ -2,6 +2,7 @@ package content
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 
@@ -181,6 +182,36 @@ func (o *object) chance(key string) float64 {
 	if (n.Tag != "!!int" && n.Tag != "!!float") || n.Decode(&v) != nil || !(v > 0 && v <= 1) {
 		e.fail("必須是大於 0、不超過 1 的數字")
 		return 0
+	}
+	return v
+}
+
+// positive 讀取大於 0 的有限數字。
+func (o *object) positive(key string) float64 {
+	e, ok := o.field(key)
+	if !ok {
+		return 0
+	}
+	n := e.resolved()
+	var v float64
+	if (n.Tag != "!!int" && n.Tag != "!!float") || n.Decode(&v) != nil || !(v > 0 && v <= math.MaxFloat64) {
+		e.fail("必須是大於 0 的數字")
+		return 0
+	}
+	return v
+}
+
+// boolean 讀取 true 或 false。
+func (o *object) boolean(key string) bool {
+	e, ok := o.field(key)
+	if !ok {
+		return false
+	}
+	n := e.resolved()
+	var v bool
+	if n.Tag != "!!bool" || n.Decode(&v) != nil {
+		e.fail("必須是 true 或 false")
+		return false
 	}
 	return v
 }
