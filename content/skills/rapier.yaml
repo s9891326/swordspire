@@ -11,6 +11,9 @@
   recovery: 4
   cooldown: 30
   interruptible: true
+  parryable: true
+  blockable: true
+  target: single
 
 - id: triple_thrust
   name: 三連突刺
@@ -23,6 +26,9 @@
   recovery: 6
   cooldown: 60
   interruptible: true
+  parryable: true
+  blockable: true
+  target: single
 
 - id: shadow_step
   name: 掠影步
@@ -35,6 +41,9 @@
   recovery: 3
   cooldown: 50
   interruptible: false
+  parryable: true
+  blockable: true
+  target: single
 
 - id: heart_pierce
   name: 貫心
@@ -47,3 +56,6 @@
   recovery: 10
   cooldown: 110
   interruptible: true
+  parryable: true
+  blockable: true
+  target: single

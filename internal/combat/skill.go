@@ -2,6 +2,7 @@ package combat
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/s9891326/swordspire/internal/content"
 )
@@ -13,6 +14,8 @@ type Skill struct {
 	SPCost int
 	// Cooldown 自指令被接受的 tick 起算，經過這麼多 tick 後可再次施放。
 	Cooldown Tick
+	// Telegraph 是開始施放時附在事件上的預兆文字，沒有預兆時為空。
+	Telegraph string
 }
 
 // SkillFromContent 將資料檔的招式轉成引擎使用的定義。
@@ -27,10 +30,22 @@ func SkillFromContent(s content.Skill) Skill {
 			Hits:          s.Hits,
 			HitInterval:   Tick(s.HitInterval),
 			Interruptible: s.Interruptible,
+			Unparryable:   !s.Parryable,
+			Unblockable:   !s.Blockable,
+			Area:          s.Target == content.Area,
 		},
 		SPCost:   s.SPCost,
 		Cooldown: Tick(s.Cooldown),
 	}
+}
+
+// skill 回傳 f 擁有的指定劍技。
+func (f *fighter) skill(id string) (Skill, bool) {
+	i := slices.IndexFunc(f.Skills, func(s Skill) bool { return s.ID == id })
+	if i < 0 {
+		return Skill{}, false
+	}
+	return f.Skills[i], true
 }
 
 func (s Skill) validate() error {

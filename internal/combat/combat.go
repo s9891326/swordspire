@@ -34,6 +34,10 @@ type Rules struct {
 	SPRegenBusy int
 	// BreakDuration 是攻擊被招架後的破綻時間，至少 1。
 	BreakDuration Tick
+	// AIStaleTicks 是怪物招式閒置到選招權重加倍所需的 tick 數，0 表示不加成。
+	AIStaleTicks Tick
+	// ParryThreat 是招架成功增加的仇恨。
+	ParryThreat int
 }
 
 // Attack 是一種攻擊動作的定義。
@@ -45,6 +49,9 @@ type Attack struct {
 	Hits          int     // 判定次數，0 視為 1
 	HitInterval   Tick    // 相鄰兩段判定的間隔，多段時至少 1
 	Interruptible bool    // 前搖中受擊是否中斷
+	Unparryable   bool    // 招架無效
+	Unblockable   bool    // 格擋不減傷
+	Area          bool    // 每段判定打中所有存活的敵人，不鎖定目標
 }
 
 // Fighter 是參戰者進場時的設定。
@@ -60,6 +67,8 @@ type Fighter struct {
 	BasicAttack Attack
 	Skills      []Skill
 	Defenses    Defenses
+	// Moves 非空時由引擎的怪物 AI 在可行動時下指令，這種參戰者可以沒有普通攻擊。
+	Moves []Move
 }
 
 // Phase 是參戰者目前在動作生命週期中的階段。
@@ -88,7 +97,7 @@ type State struct {
 	// 防禦前搖為架勢生效的 tick，迴避與招架架勢為窗口關閉的 tick，
 	// 硬直與破綻時為結束的 tick；其他階段（含格擋架勢）為 0。
 	PhaseEnd Tick
-	TargetID string // 攻擊的前搖與判定中鎖定的目標
+	TargetID string // 單體攻擊的前搖與判定中鎖定的目標
 }
 
 type fighter struct {
@@ -100,6 +109,9 @@ type fighter struct {
 	// 尚未滿 1 點的格擋消耗；解除架勢後保留，避免反覆格擋規避消耗。
 	drainProgress int
 	parried       bool // 本 tick 招架成功
+	// 以下只用於怪物 AI。
+	usedAt map[string]Tick // 劍技 ID → 最近一次施放的 tick
+	threat map[string]int  // 敵人 ID → 仇恨
 }
 
 type action struct {
@@ -139,10 +151,13 @@ func New(rules Rules, fighters []Fighter, rng Random) (*Battle, error) {
 		f.Weaknesses = slices.Clone(f.Weaknesses)
 		f.Skills = slices.Clone(f.Skills)
 		f.Defenses = f.Defenses.clone()
+		f.Moves = slices.Clone(f.Moves)
 		entry := &fighter{
 			Fighter: f,
 			State:   State{HP: f.MaxHP, SP: f.MaxSP, Phase: PhaseReady},
 			readyAt: map[string]Tick{},
+			usedAt:  map[string]Tick{},
+			threat:  map[string]int{},
 		}
 		b.order = append(b.order, entry)
 		b.byID[f.ID] = entry
@@ -185,6 +200,8 @@ func (r Rules) validate() error {
 		return errors.New("SP 回復量必須滿足 0 <= 行動中 <= 可行動")
 	case r.BreakDuration < 1:
 		return errors.New("破綻時間必須至少 1 tick")
+	case r.AIStaleTicks < 0 || r.ParryThreat < 0:
+		return errors.New("招式閒置時間與招架仇恨不可為負")
 	}
 	return nil
 }
@@ -200,8 +217,10 @@ func (f Fighter) validate() error {
 	case f.MaxSP < 0 || f.Attack < 0 || f.Strength < 0 || f.Defense < 0:
 		return errors.New("SP、攻擊力、力量、防禦不可為負")
 	}
-	if err := f.BasicAttack.validate(); err != nil {
-		return fmt.Errorf("普通攻擊：%w", err)
+	if len(f.Moves) == 0 || f.BasicAttack != (Attack{}) {
+		if err := f.BasicAttack.validate(); err != nil {
+			return fmt.Errorf("普通攻擊：%w", err)
+		}
 	}
 	seen := map[string]bool{}
 	for _, s := range f.Skills {
@@ -212,6 +231,9 @@ func (f Fighter) validate() error {
 			return fmt.Errorf("劍技 %q 重複", s.ID)
 		}
 		seen[s.ID] = true
+	}
+	if err := validateMoves(f.Moves, seen); err != nil {
+		return err
 	}
 	return f.Defenses.validate()
 }

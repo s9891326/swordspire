@@ -2,6 +2,14 @@ package content
 
 import "slices"
 
+// TargetType 是招式的作用範圍。
+type TargetType string
+
+const (
+	Single TargetType = "single" // 單體
+	Area   TargetType = "area"   // 範圍：判定時所有存活的敵人
+)
+
 // Skill 是一個招式。時間單位是 tick（100ms）。
 type Skill struct {
 	ID            string
@@ -15,6 +23,9 @@ type Skill struct {
 	Recovery      int // 最後一段判定後的硬直
 	Cooldown      int // 自下指令起算
 	Interruptible bool
+	Parryable     bool
+	Blockable     bool
+	Target        TargetType
 }
 
 // Weapon 是一種武器與它的劍技。
@@ -31,9 +42,13 @@ type CombatRules struct {
 	SPRegenBusy int
 	// BreakDuration 是攻擊被招架後的破綻時間。
 	BreakDuration int
-	Dodge         Reaction
-	Parry         Reaction
-	Block         Block
+	// AIStaleTicks 是怪物招式閒置到選招權重加倍所需的 tick 數。
+	AIStaleTicks int
+	// ParryThreat 是招架成功增加的仇恨。
+	ParryThreat int
+	Dodge       Reaction
+	Parry       Reaction
+	Block       Block
 }
 
 // Reaction 是迴避或招架的數值。時間單位是 tick。
@@ -70,6 +85,9 @@ func parseSkill(o *object, id string) Skill {
 		Recovery:      o.integer("recovery", 0),
 		Cooldown:      o.integer("cooldown", 0),
 		Interruptible: o.boolean("interruptible"),
+		Parryable:     o.boolean("parryable"),
+		Blockable:     o.boolean("blockable"),
+		Target:        o.targetType("target"),
 	}
 }
 
@@ -97,6 +115,8 @@ func parseWeapon(o *object, id string, c *Content) Weapon {
 func parseCombatRules(o *object) CombatRules {
 	r := CombatRules{SPRegenIdle: o.integer("sp_regen_idle", 1), SPRegenBusy: o.integer("sp_regen_busy", 0)}
 	r.BreakDuration = o.integer("break_duration", 1)
+	r.AIStaleTicks = o.integer("ai_stale_ticks", 1)
+	r.ParryThreat = o.integer("parry_threat", 0)
 	r.Dodge = parseReaction(o, "dodge")
 	r.Parry = parseReaction(o, "parry")
 	r.Block = parseBlock(o, "block")

@@ -8,8 +8,10 @@
   weaknesses: [slash]
   moves:
     - skill: pounce_bite
+      weight: 3
       telegraph: 灰脊狼後腿蓄力，緊盯著獵物
     - skill: sweeping_claw
+      weight: 2
       telegraph: 灰脊狼抬起前爪，身體向側邊扭轉
   drops:
     - item: wolf_pelt

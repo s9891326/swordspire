@@ -20,6 +20,9 @@ const (
   recovery: 4
   cooldown: 0
   interruptible: true
+  parryable: true
+  blockable: true
+  target: single
 `
 	testItems = `- id: fang
   name: 狼牙
@@ -32,6 +35,8 @@ const (
   sp_regen_idle: 8
   sp_regen_busy: 3
   break_duration: 30
+  ai_stale_ticks: 100
+  parry_threat: 50
   dodge: {windup: 1, window: 6, recovery: 4, sp_cost: 15}
   parry: {windup: 1, window: 4, recovery: 6, sp_cost: 8}
   block: {windup: 1, recovery: 3, damage_multiplier: 0.3, sp_drain: 6, sp_per_hit: 10, break_recovery: 20}
@@ -45,6 +50,7 @@ const (
   weaknesses: [slash]
   moves:
     - skill: bite
+      weight: 2
       telegraph: 灰狼壓低身體
   drops:
     - item: fang
@@ -79,10 +85,11 @@ func TestLoad(t *testing.T) {
 		Skills: map[string]Skill{"bite": {
 			ID: "bite", Name: "撲咬", AttackType: Pierce, Windup: 5, Hits: 1, HitInterval: 1,
 			Multiplier: 1, Recovery: 4, Interruptible: true,
+			Parryable: true, Blockable: true, Target: Single,
 		}},
 		Weapons: map[string]Weapon{"fang_blade": {ID: "fang_blade", Name: "牙刃", SkillIDs: []string{"bite"}}},
 		Rules: CombatRules{
-			SPRegenIdle: 8, SPRegenBusy: 3, BreakDuration: 30,
+			SPRegenIdle: 8, SPRegenBusy: 3, BreakDuration: 30, AIStaleTicks: 100, ParryThreat: 50,
 			Dodge: Reaction{Windup: 1, Window: 6, Recovery: 4, SPCost: 15},
 			Parry: Reaction{Windup: 1, Window: 4, Recovery: 6, SPCost: 8},
 			Block: Block{Windup: 1, Recovery: 3, DamageMultiplier: 0.3, SPDrain: 6, SPPerHit: 10, BreakRecovery: 20},
@@ -93,7 +100,7 @@ func TestLoad(t *testing.T) {
 			Name:       "灰狼",
 			Stats:      Stats{HP: 120, Attack: 14, Defense: 0},
 			Weaknesses: []AttackType{Slash},
-			Moves:      []Move{{SkillID: "bite", Telegraph: "灰狼壓低身體"}},
+			Moves:      []Move{{SkillID: "bite", Weight: 2, Telegraph: "灰狼壓低身體"}},
 			Drops:      []Drop{{ItemID: "fang", Chance: 0.5}},
 		}},
 	}
@@ -173,10 +180,19 @@ func TestLoadErrors(t *testing.T) {
 		{"缺數值", replace("    defense: 0\n", ""), []string{"monsters/wolf.yaml:4: [0].stats.defense: 缺少必填欄位"}},
 		{"缺弱點", replace("  weaknesses: [slash]\n", ""), []string{"[0].weaknesses: 缺少必填欄位"}},
 		{"缺預兆", replace("      telegraph: 灰狼壓低身體\n", ""), []string{"monsters/wolf.yaml:9: [0].moves[0].telegraph: 缺少必填欄位"}},
+		{"缺權重", replace("      weight: 2\n", ""), []string{"monsters/wolf.yaml:9: [0].moves[0].weight: 缺少必填欄位"}},
+		{"權重為零", replace("weight: 2", "weight: 0"), []string{"[0].moves[0].weight: 必須是不小於 1 的整數"}},
+		{"怪物招式重複", replace("  drops:", "    - {skill: bite, weight: 1, telegraph: 低吼}\n  drops:"), []string{`[0].moves[1].skill: 重複的招式 "bite"`}},
+		{"缺可否招架", skill("  parryable: true\n", ""), []string{"skills/basic.yaml:1: [0].parryable: 缺少必填欄位"}},
+		{"缺可否格擋", skill("  blockable: true\n", ""), []string{"skills/basic.yaml:1: [0].blockable: 缺少必填欄位"}},
+		{"缺範圍", skill("  target: single\n", ""), []string{"skills/basic.yaml:1: [0].target: 缺少必填欄位"}},
+		{"未知範圍", skill("target: single", "target: all"), []string{`[0].target: 未知的範圍 "all"`}},
+		{"仇恨為負", rules("parry_threat: 50", "parry_threat: -1"), []string{"[0].parry_threat"}},
+		{"閒置時間為零", rules("ai_stale_ticks: 100", "ai_stale_ticks: 0"), []string{"[0].ai_stale_ticks"}},
 		{"缺掉落表", replace("  drops:\n    - item: fang\n      chance: 0.5\n", ""), []string{"[0].drops: 缺少必填欄位"}},
 		{"招式不存在", replace("skill: bite", "skill: claw"), []string{`monsters/wolf.yaml:9: [0].moves[0].skill: 找不到招式 "claw"`}},
-		{"道具不存在", replace("item: fang", "item: pelt"), []string{`monsters/wolf.yaml:12: [0].drops[0].item: 找不到道具 "pelt"`}},
-		{"沒有招式", replace("  moves:\n    - skill: bite\n      telegraph: 灰狼壓低身體\n", "  moves: []\n"), []string{"[0].moves: 至少需要一個招式"}},
+		{"道具不存在", replace("item: fang", "item: pelt"), []string{`monsters/wolf.yaml:13: [0].drops[0].item: 找不到道具 "pelt"`}},
+		{"沒有招式", replace("  moves:\n    - skill: bite\n      weight: 2\n      telegraph: 灰狼壓低身體\n", "  moves: []\n"), []string{"[0].moves: 至少需要一個招式"}},
 		{"未知欄位", replace("  name: 灰狼\n", "  name: 灰狼\n  nmae: 灰狼\n"), []string{"monsters/wolf.yaml:3: [0].nmae: 未知的欄位"}},
 		{"重複欄位", replace("  name: 灰狼\n", "  name: 灰狼\n  name: 白狼\n"), []string{"monsters/wolf.yaml:3: [0].name: 欄位重複"}},
 		{"空字串", replace("name: 灰狼", `name: ""`), []string{"[0].name: 必須是非空字串"}},

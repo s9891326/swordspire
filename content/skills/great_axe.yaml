@@ -11,6 +11,9 @@
   recovery: 10
   cooldown: 60
   interruptible: true
+  parryable: true
+  blockable: true
+  target: single
 
 - id: whirl_swing
   name: 旋風掄
@@ -23,6 +26,9 @@
   recovery: 12
   cooldown: 100
   interruptible: false
+  parryable: true
+  blockable: true
+  target: single
 
 - id: armor_crusher
   name: 碎甲擊
@@ -35,6 +41,9 @@
   recovery: 9
   cooldown: 70
   interruptible: true
+  parryable: true
+  blockable: true
+  target: single
 
 - id: steel_cleave
   name: 斷鋼
@@ -47,3 +56,6 @@
   recovery: 16
   cooldown: 150
   interruptible: false
+  parryable: true
+  blockable: true
+  target: single
