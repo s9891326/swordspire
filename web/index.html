@@ -53,6 +53,34 @@
           <form id="start-form">
             <button id="start" type="submit" disabled>出戰</button>
           </form>
+          <section id="party" aria-label="組隊">
+            <h2>組隊</h2>
+            <div id="party-none">
+              <form id="party-create">
+                <label><input id="party-public" type="checkbox" /> 公開隊伍</label>
+                <button type="submit">建立隊伍</button>
+              </form>
+              <form id="party-join">
+                <label>邀請碼 <input id="party-code" autocomplete="off" maxlength="6" size="8" required /></label>
+                <button type="submit">加入</button>
+              </form>
+              <form id="party-search">
+                <label>起始層 <input id="party-filter" type="number" min="1" placeholder="全部" /></label>
+                <button type="submit">查看公開隊伍</button>
+              </form>
+              <ul id="party-list" aria-label="公開隊伍"></ul>
+            </div>
+            <div id="party-own" hidden>
+              <p id="party-title"></p>
+              <ul id="party-members" aria-label="隊伍成員"></ul>
+              <label>起始層 <select id="party-floor"></select></label>
+              <div class="actions">
+                <button id="party-ready" type="button">準備</button>
+                <button id="party-depart" type="button">出發</button>
+                <button id="party-leave" type="button">離開隊伍</button>
+              </div>
+            </div>
+          </section>
         </div>
       </section>
       <section id="battle" hidden>

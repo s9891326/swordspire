@@ -21,6 +21,7 @@ import (
 	"github.com/s9891326/swordspire/internal/account"
 	"github.com/s9891326/swordspire/internal/battle"
 	"github.com/s9891326/swordspire/internal/content"
+	"github.com/s9891326/swordspire/internal/party"
 )
 
 // 伺服器主動中斷連線時使用的應用程式關閉碼，客戶端據此顯示原因。
@@ -94,6 +95,7 @@ type Gateway struct {
 	auth       Authenticator
 	characters Characters
 	opts       Options
+	parties    *party.Service
 
 	ctx    context.Context // Close 時取消
 	cancel context.CancelFunc
@@ -115,7 +117,8 @@ func New(c *content.Content, auth Authenticator, characters Characters, opts Opt
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Gateway{
 		content: c, auth: auth, characters: characters, opts: opts.withDefaults(), ctx: ctx, cancel: cancel,
-		online: make(map[int64]*connection),
+		parties: party.NewService(nil),
+		online:  make(map[int64]*connection),
 	}
 }
 
@@ -130,14 +133,16 @@ func (g *Gateway) Disconnect(sessionID string) {
 	}
 }
 
-// register 讓 c 成為帳號的有效連線，並中斷原本的連線。
-func (g *Gateway) register(accountID int64, c *connection) {
+// register 讓 c 成為帳號的有效連線，並中斷原本的連線。回傳這條連線的組隊身分。
+func (g *Gateway) register(accountID int64, c *connection) *party.Client {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if old := g.online[accountID]; old != nil {
 		old.kick(errReplaced)
 	}
 	g.online[accountID] = c
+	// 與連線的取代順序一致：最後登記的連線持有組隊身分。
+	return g.parties.Connect(accountID)
 }
 
 // unregister 移除 c；已被新連線取代時不動新連線。
@@ -202,7 +207,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	})
 
 	conn := &connection{sessionID: identity.SessionID, kick: kick}
-	g.register(identity.Account.ID, conn)
+	s.party = g.register(identity.Account.ID, conn)
 	defer g.unregister(identity.Account.ID, conn)
 	// 登記後再驗證一次：兩次驗證之間登出時，Disconnect 可能還看不到這條連線。
 	if _, err := g.auth.Authenticate(ctx, token); errors.Is(err, account.ErrUnauthorized) {
@@ -210,6 +215,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.wg.Go(func() { s.keepAlive(ctx) })
+	s.wg.Go(func() { s.forwardParty(ctx) })
 	err = s.read(ctx)
 	slog.Debug("WebSocket 連線結束", "account", identity.Account.ID, "error", err)
 
@@ -220,6 +226,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	kick(nil) // 釋放 context
 	// 連線多半已中斷，這裡只確保資源釋放。
 	_ = ws.CloseNow()
+	// 離開隊伍；ctx 已取消，轉送 goroutine 不會把 channel 關閉當成過慢。
+	g.parties.Disconnect(s.party)
 	s.wg.Wait()
 }
 
@@ -239,6 +247,7 @@ type session struct {
 	gateway   *Gateway
 	ws        *websocket.Conn
 	accountID int64
+	party     *party.Client
 	wg        sync.WaitGroup // 這條連線啟動的 goroutine
 
 	room *battle.Room
@@ -300,6 +309,9 @@ func (s *session) handle(ctx context.Context, req request) error {
 		return s.startBattle(ctx, req)
 	case typeReportStyle:
 		return s.setStyle(ctx, req)
+	case typePartyCreate, typePartyJoin, typePartyLeave, typePartyReady, typePartyKick,
+		typePartyTransfer, typePartyFloor, typePartyDepart, typePartyList:
+		return s.handleParty(ctx, req)
 	default:
 		return s.fail(ctx, req.Seq, codeUnknownType, "未知的訊息種類")
 	}

@@ -94,7 +94,34 @@ export interface Snapshot extends Update {
   floor: number;
 }
 
+/** party.state 中的隊伍，欄位定義以 internal/party/party.go 為準。 */
+export interface Party {
+  code: string;
+  public: boolean;
+  floor: number;
+  /** 全員都解鎖、可選的起始層。 */
+  floors: number[];
+  /** 自己的成員 ID。 */
+  you: string;
+  members: { id: string; name: string; level: number; weapon: string; ready: boolean; leader: boolean }[];
+}
+
+export interface PartyState {
+  party: Party | null;
+  reason?: "left" | "kicked" | "departed";
+}
+
+export interface PartySummary {
+  code: string;
+  floor: number;
+  leader: string;
+  members: number;
+  max: number;
+}
+
 export type ServerMessage =
+  | { type: "party.state"; data: PartyState }
+  | { type: "party.list"; data: { floor: number; parties: PartySummary[] } }
   | { type: "battle.snapshot"; data: Snapshot }
   | { type: "battle.events"; data: Update }
   | { type: "error"; seq?: number; data: { code: string; message: string } };

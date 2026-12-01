@@ -1,0 +1,86 @@
+// 組隊畫面。操作只送出意圖，畫面依伺服器回傳的狀態重畫。
+import { byId, make } from "./dom.ts";
+import { canDepart, isLeader, memberText, self, summaryText, titleText } from "./party.ts";
+import type { Party, PartySummary } from "./protocol.ts";
+
+type Send = (type: string, data: object) => void;
+
+function button(label: string, onClick: () => void): HTMLButtonElement {
+  const b = make("button", "", label) as HTMLButtonElement;
+  b.type = "button";
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+function row(text: string, ...actions: HTMLButtonElement[]): HTMLElement {
+  const item = make("li", "");
+  item.append(make("span", "", text), ...actions);
+  return item;
+}
+
+/** 綁定組隊畫面的固定操作，只需呼叫一次。 */
+export function bindParty(send: Send, current: () => Party | null): void {
+  byId<HTMLFormElement>("party-create").addEventListener("submit", (event) => {
+    event.preventDefault();
+    send("party.create", { public: byId<HTMLInputElement>("party-public").checked });
+  });
+  byId<HTMLFormElement>("party-join").addEventListener("submit", (event) => {
+    event.preventDefault();
+    send("party.join", { code: byId<HTMLInputElement>("party-code").value.trim() });
+  });
+  byId<HTMLFormElement>("party-search").addEventListener("submit", (event) => {
+    event.preventDefault();
+    // 欄位空白時是 0，代表不篩選。
+    send("party.list", { floor: Number(byId<HTMLInputElement>("party-filter").value) });
+  });
+  byId("party-ready").addEventListener("click", () => {
+    const party = current();
+    if (party) send("party.ready", { ready: !self(party)?.ready });
+  });
+  byId("party-depart").addEventListener("click", () => send("party.depart", {}));
+  byId("party-leave").addEventListener("click", () => send("party.leave", {}));
+  byId<HTMLSelectElement>("party-floor").addEventListener("change", (event) => {
+    send("party.floor", { floor: Number((event.target as HTMLSelectElement).value) });
+  });
+}
+
+export function renderParty(party: Party | null, connected: boolean, send: Send): void {
+  byId("party-none").hidden = party !== null;
+  byId("party-own").hidden = party === null;
+  if (party) {
+    const leader = isLeader(party);
+    byId("party-title").textContent = titleText(party);
+    byId("party-members").replaceChildren(
+      ...party.members.map((m) =>
+        leader && m.id !== party.you
+          ? row(
+              memberText(m),
+              button("轉移隊長", () => send("party.transfer", { member_id: m.id })),
+              button("移出", () => send("party.kick", { member_id: m.id })),
+            )
+          : row(memberText(m)),
+      ),
+    );
+    const floor = byId<HTMLSelectElement>("party-floor");
+    floor.replaceChildren(...party.floors.map((f) => new Option(`第 ${f} 層`, String(f))));
+    floor.value = String(party.floor);
+    byId("party-ready").textContent = self(party)?.ready ? "取消準備" : "準備";
+    byId("party-depart").hidden = !leader;
+  }
+  const controls = byId("party").querySelectorAll<HTMLButtonElement>("button, select, input");
+  for (const control of controls) control.disabled = !connected;
+  if (party) {
+    byId<HTMLSelectElement>("party-floor").disabled = !connected || !isLeader(party);
+    byId<HTMLButtonElement>("party-depart").disabled = !connected || !canDepart(party);
+  }
+}
+
+export function renderPartyList(parties: PartySummary[], send: Send): void {
+  const items = parties.map((s) =>
+    row(
+      summaryText(s),
+      button("加入", () => send("party.join", { code: s.code })),
+    ),
+  );
+  byId("party-list").replaceChildren(...(items.length > 0 ? items : [make("li", "", "沒有符合的公開隊伍。")]));
+}

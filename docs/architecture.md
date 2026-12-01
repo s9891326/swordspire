@@ -80,7 +80,10 @@ migrations/          資料庫 migration
 |---|---|---|
 | C→S | `battle.start` | 用自己的角色開始單人戰鬥（可省略的 `style`）；組隊與爬塔完成前的入口 |
 | C→S | `report.style` | 切換自己的戰報風格（`style`），伺服器回新的 `battle.snapshot` |
-| C→S | `party.create` / `party.join` / `party.ready` | 組隊 |
+| C→S | `party.create` / `party.join` / `party.leave` / `party.ready` | 建立（`public`）、用邀請碼加入（`code`）、離開、準備（`ready`） |
+| C→S | `party.kick` / `party.transfer` / `party.floor` / `party.depart` | 隊長操作：踢人與轉移（`member_id`）、選起始層（`floor`）、出發 |
+| C→S / S→C | `party.list` | 查詢公開隊伍（可省略的 `floor` 篩選）；回應用同一個 type |
+| S→C | `party.state` | 自己的隊伍狀態 |
 | C→S | `run.mode` / `run.continue` / `run.return` | 改戰鬥模式、繼續、回城 |
 | C→S | `chat.send` | 聊天 |
 | S→C | `run.intermission` | 整備點狀態與本趟收穫 |
@@ -88,16 +91,20 @@ migrations/          資料庫 migration
 | S→C | `battle.events` | 每個 tick 的事件批次 |
 | S→C | `error` | 錯誤碼與訊息，附原請求 `seq` |
 
-目前已實作 `battle.start`、`report.style`、`battle.snapshot`、`battle.events`、`error`。
+目前已實作 `battle.start`、`report.style`、`party.*`、`battle.snapshot`、`battle.events`、`error`。
 
 - 端點是 `GET /ws`，只接受同來源的瀏覽器連線與文字訊息。需帶有效的 session cookie，否則回 401。
 - 同一帳號只保留最新的連線。伺服器主動中斷時的關閉碼：`4001` 被新連線取代、`4002` 已登出、`1001` 伺服器關閉。
 - 客戶端訊息的 `seq` 是客戶端遞增的正整數；外層與 `data` 都拒絕未知欄位。伺服器訊息只有 `error` 帶 `seq`（格式錯誤到讀不出 `seq` 時省略）。
-- `error` 的 `data` 是 `code` 與 `message`；`code` 有 `bad_message`、`unknown_type`、`invalid_data`、`rate_limited`、`battle_in_progress`、`no_battle`、`no_character`、`internal`。
+- `error` 的 `data` 是 `code` 與 `message`；`code` 有 `bad_message`、`unknown_type`、`invalid_data`、`rate_limited`、`battle_in_progress`、`no_battle`、`no_character`、`internal`，以及組隊的 `in_party`、`not_in_party`、`party_not_found`、`party_full`、`party_kicked`、`not_leader`、`not_ready`、`floor_locked`、`no_member`。
 - `battle.snapshot`：`style`、`styles`（可選風格）、`floor`、`tick`、`ended`、`victory`、`fighters`、`lines`（目前為止的全部戰報）；分出勝負後附 `settlement`。
 - `battle.events`：`tick`、`ended`、`victory`、`fighters`、`lines`（這個 tick 新增的戰報）；狀態與戰報都沒變的 tick 不送。分出勝負的那一批附 `settlement`（是否保存成功、這場的經驗 / 晶幣 / 素材 / 熟練度、等級與屬性點變化、解鎖的劍技）。
 - `fighters` 每項含 ID、名稱、隊伍、HP / SP 與上限、階段、模式；攻擊前搖與判定中附 `action`（招式、預兆、目標、下一段判定 tick）。欄位定義見 `internal/battle/message.go`。
 - 一條連線同時只有一場戰鬥，分出勝負後才能再開；連線中斷即回收房間（重連由 PTY-05 加入）。
+- 沒有 `data` 欄位的組隊操作（`party.leave`、`party.depart`）仍需帶空物件。成功的組隊操作不另外回應，結果由 `party.state` 送給受影響的成員。
+- `party.state`：`party`（不在隊伍時為 null）、`reason`（`left`、`kicked`、`departed`，一般變更省略）。`party` 含 `code`、`public`、`floor`、`floors`（可選起始層）、`you`（自己的成員 ID）、`members`（`id`、`name`、`level`、`weapon`、`ready`、`leader`）。
+- `party.list` 回應：`floor`、`parties`（`code`、`floor`、`leader`、`members`、`max`）。
+- 組隊狀態由 `party.Service` 以單一鎖依序修改，成員看到一致的順序；跟不上進度的連線會被中斷。
 
 ## 尚未決定
 

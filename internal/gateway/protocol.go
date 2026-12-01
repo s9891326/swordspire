@@ -5,16 +5,31 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+
+	"github.com/s9891326/swordspire/internal/party"
 )
 
 // 客戶端可送的訊息種類。
 const (
 	typeBattleStart = "battle.start"
 	typeReportStyle = "report.style"
+
+	typePartyCreate   = "party.create"
+	typePartyJoin     = "party.join"
+	typePartyLeave    = "party.leave"
+	typePartyReady    = "party.ready"
+	typePartyKick     = "party.kick"
+	typePartyTransfer = "party.transfer"
+	typePartyFloor    = "party.floor"
+	typePartyDepart   = "party.depart"
+	typePartyList     = "party.list" // 回應使用同一個種類
 )
 
-// typeError 是伺服器回報錯誤的訊息種類。
-const typeError = "error"
+// 伺服器主動送出的訊息種類。
+const (
+	typeError      = "error" // 回報錯誤
+	typePartyState = "party.state"
+)
 
 // 錯誤碼。
 const (
@@ -54,6 +69,35 @@ type battleStart struct {
 
 type reportStyle struct {
 	Style string `json:"style"`
+}
+
+type partyCreate struct {
+	Public bool `json:"public"` // 是否列在公開隊伍列表
+}
+
+type partyJoin struct {
+	Code string `json:"code"`
+}
+
+type partyList struct {
+	Floor int `json:"floor"` // 省略或 0 時不篩選
+}
+
+type partyReady struct {
+	Ready *bool `json:"ready"`
+}
+
+type partyTarget struct {
+	MemberID string `json:"member_id"`
+}
+
+type partyFloor struct {
+	Floor int `json:"floor"`
+}
+
+type partyListData struct {
+	Floor   int             `json:"floor"`
+	Parties []party.Summary `json:"parties"`
 }
 
 // decodeStrict 解析單一 JSON 物件，拒絕未知欄位與多餘內容。
