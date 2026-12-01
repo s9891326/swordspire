@@ -63,8 +63,25 @@ jobs:
           echo "覆蓋率：${total}%"
           awk -v t="$total" 'BEGIN { exit !(t >= 80) }'
 
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
   merge:
-    needs: [build, lint, test]
+    needs: [build, lint, test, web]
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&

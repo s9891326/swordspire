@@ -45,6 +45,15 @@ migrations/          資料庫 migration
 
 目錄在實作到對應 issue 時才建立。
 
+開發時前端由 Vite 提供，`/api` 與 `/ws` 代理到本機伺服器（見 `web/vite.config.ts`）；正式部署如何提供靜態檔在 NFR-08 決定。
+
+前端只用 TypeScript 與 Vite，不用框架；畫面狀態與顯示規則（`web/src/state.ts`）與 DOM 分開，用 Node 內建的測試工具測試。
+
+## HTTP API
+
+- `GET /healthz`：健康檢查。
+- `GET /api/battle/options`：開戰前的選項。`weapons` 與 `styles` 每項含 `id`、`name`；`tick_ms` 是一個 tick 的毫秒數。
+
 ## 核心原則
 
 - **引擎是純函式式狀態機**：輸入「狀態＋指令＋tick」，輸出「新狀態＋事件」。亂數由外部注入。
@@ -81,4 +90,4 @@ migrations/          資料庫 migration
 
 ## 尚未決定
 
-部署環境、前端是否使用框架。
+部署環境。
