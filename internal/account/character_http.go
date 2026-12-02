@@ -40,7 +40,9 @@ type equipmentBody struct {
 	MaxDurability int               `json:"max_durability"`
 	SellPrice     int               `json:"sell_price"` // 商店收購價，0 代表不收購
 	Rarity        content.Rarity    `json:"rarity"`
-	Effects       []string          `json:"effects"` // 飾品特效說明，沒有特效時為空
+	Effects       []string          `json:"effects"`     // 飾品特效說明，沒有特效時為空
+	RepairCost    int               `json:"repair_cost"` // 修到全滿的晶幣，0 代表不需要修理
+	Salvage       []stackBody       `json:"salvage"`     // 分解可拆回的素材，空代表不能分解
 }
 
 type characterBody struct {
@@ -172,6 +174,7 @@ func (s *Characters) body(sheet Sheet) characterBody {
 			Attack: e.Attack, Defense: e.Defense, Strength: e.Strength, Agility: e.Agility,
 			Quality: cmp.Or(e.Quality, 100), Enhance: e.Enhance, EnhanceSteps: append([]string{}, e.EnhanceSteps...), Durability: e.Durability, MaxDurability: e.MaxDurability,
 			SellPrice: item.SellPrice, Rarity: item.Rarity, Effects: []string{},
+			RepairCost: s.RepairCost(e), Salvage: []stackBody{},
 		}
 		if body.Rarity == "" {
 			body.Rarity = content.RarityCommon // 內容移除後仍顯示持有的裝備
@@ -179,6 +182,10 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		if item.Equipment != nil {
 			body.Item.Name, body.Kind = item.Name, item.Equipment.Slot
 			body.Effects = append(body.Effects, item.Equipment.Effects.Describe()...)
+			back, _ := s.Salvage(e.ItemID)
+			for _, m := range back {
+				body.Salvage = append(body.Salvage, stackBody{Item: namedBody{ID: m.ItemID, Name: s.content.Items[m.ItemID].Name}, Quantity: m.Quantity})
+			}
 		}
 		out.Equipment = append(out.Equipment, body)
 	}
@@ -197,4 +204,9 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		})
 	}
 	return out
+}
+
+type stackBody struct {
+	Item     namedBody `json:"item"`
+	Quantity int       `json:"quantity"`
 }

@@ -181,6 +181,8 @@ type CharacterRules struct {
 	Forging ForgingRules
 	// Enhance 是武器強化的數值；沒有設定時不能強化。
 	Enhance EnhanceRules
+	// Upkeep 是裝備的修理、分解與全滅損耗。
+	Upkeep UpkeepRules
 }
 
 // BaseStats 是 1 級角色的能力值。
@@ -485,7 +487,7 @@ func parseAttributeRules(parent *object, key string) AttributeRules {
 }
 
 func parseCharacterRules(o *object, c *Content) CharacterRules {
-	r := CharacterRules{StarterItems: parseStarterItems(o, c), Forging: parseForging(o), Enhance: parseEnhance(o, c)}
+	r := CharacterRules{StarterItems: parseStarterItems(o, c), Forging: parseForging(o), Enhance: parseEnhance(o, c), Upkeep: parseUpkeep(o)}
 	if b := o.object("base"); b != nil {
 		r.Base = BaseStats{
 			HP: b.integer("hp", 1), SP: b.integer("sp", 0),

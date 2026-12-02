@@ -259,6 +259,8 @@ func TestRunBlocksCharacterChanges(t *testing.T) {
 		"/api/shop/buy": buy, "/api/shop/sell": buy, "/api/character/attributes": `{"strength":1}`,
 		"/api/character/equipment": `{"equipment_id":1,"slot":"main_hand"}`,
 		"/api/craft":               `{"request_id":"req-00000009","recipe_id":"craft_healing_potion"}`,
+		"/api/repair":              `{"request_id":"req-00000010"}`,
+		"/api/dismantle":           `{"request_id":"req-00000011","equipment_id":1}`,
 	} {
 		if code, got := post(path, body); code != http.StatusConflict || !strings.Contains(got, "in_run") {
 			t.Errorf("%s 爬塔中 = %d %s，want 409 in_run", path, code, got)

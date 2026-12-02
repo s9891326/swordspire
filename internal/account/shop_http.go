@@ -82,3 +82,17 @@ func (a *api) trade(w http.ResponseWriter, r *http.Request, run func(in tradeReq
 	}
 	writeJSON(w, http.StatusOK, a.opts.Characters.body(sheet))
 }
+
+// repair 修理裝備；equipment_id 省略（0）代表修理全部有損耗的裝備。
+func (a *api) repair(w http.ResponseWriter, r *http.Request) {
+	a.trade(w, r, func(in tradeRequest, accountID int64) (Sheet, error) {
+		return a.opts.Characters.Repair(r.Context(), accountID, in.RequestID, in.EquipmentID)
+	})
+}
+
+// dismantle 分解背包裡的一件裝備。
+func (a *api) dismantle(w http.ResponseWriter, r *http.Request) {
+	a.trade(w, r, func(in tradeRequest, accountID int64) (Sheet, error) {
+		return a.opts.Characters.Dismantle(r.Context(), accountID, in.RequestID, in.EquipmentID)
+	})
+}
