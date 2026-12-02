@@ -61,6 +61,7 @@ migrations/          資料庫 migration
 - `POST /api/character`：JSON `name`、`weapon`，建立角色，成功回 201 與角色。
 - `POST /api/character/attributes`：JSON `strength`、`agility`（可省略其一），分配屬性點，回更新後的角色。
 - `POST /api/character/equipment`：JSON `equipment_id`、`slot`（`main_hand`、`off_hand`、`body`、`accessory_1`、`accessory_2`，空字串代表卸下），回更新後的角色。角色回應的 `equipment` 列出每件裝備。
+- 爬塔期間（出發到回城或全滅，含整備點）`POST /api/character/attributes`、`/api/character/equipment`、`/api/shop/buy`、`/api/shop/sell` 回 409 `in_run`，由 WebSocket 閘道提供判斷（`HandlerOptions.Busy`）。
 - `GET /api/shop`：商店販售的道具（`id`、`name`、`kind`、`price`，裝備另有 `slot`）。`POST /api/shop/buy`：JSON `request_id`、`item_id`、`quantity`；`POST /api/shop/sell`：`request_id` 加上 `item_id` 與 `quantity`（素材與消耗品）或 `equipment_id`（背包裡的裝備）擇一。回更新後的角色；同一個 `request_id` 只執行一次，重送不重複扣款。角色回應的道具與裝備附 `sell_price`（0 代表不收購）。
 - 角色與商店 API 需登入，錯誤格式同帳號 API，另有 `no_character`（404）、`character_exists`、`name_taken`（409）。欄位定義見 `internal/account/character_http.go`。
 - 帳號 API 的錯誤是 `code` 與 `message`；`code` 有 `invalid_input`（400、415）、`username_taken`（409）、`bad_credentials`、`unauthorized`（401）、`internal`（500）。
@@ -69,7 +70,7 @@ migrations/          資料庫 migration
 
 - **引擎是純函式式狀態機**：輸入「狀態＋指令＋tick」，輸出「新狀態＋事件」。亂數由外部注入。
 - **房間狀態只由房間 goroutine 修改**：其他元件透過 channel 傳指令。
-- **結算只做一次**：房間 goroutine 在分出勝負時呼叫結算函式保存結果，完成後才送出結束訊息、接受下一場。
+- **每次結算只做一次**：房間 goroutine 在過關、回城、全滅時各呼叫一次結算函式保存結果；這趟結束的結算完成後才送出結束訊息、接受下一趟。
 - **事件與文案分離**：引擎送結構化事件，由文案模板依玩家選擇的風格轉成戰報。
 
 ## WebSocket 訊息格式
@@ -80,31 +81,32 @@ migrations/          資料庫 migration
 
 | 方向 | type | 用途 |
 |---|---|---|
-| C→S | `battle.start` | 用自己的角色開始單人戰鬥（可省略的 `style`），組隊中不可用；爬塔完成前的入口 |
+| C→S | `battle.start` | 用自己的角色開始單人爬塔（可省略的 `style`），組隊中不可用 |
 | C→S | `report.style` | 切換自己的戰報風格（`style`），伺服器回新的 `battle.snapshot` |
 | C→S | `party.create` / `party.join` / `party.leave` / `party.ready` | 建立（`public`）、用邀請碼加入（`code`）、離開、準備（`ready`、可省略的 `style`） |
 | C→S | `party.mode` | 在城鎮改自己的戰鬥模式（`mode`：`attack`、`defend`） |
 | C→S | `party.kick` / `party.transfer` / `party.floor` / `party.depart` | 隊長操作：踢人與轉移（`member_id`）、選起始層（`floor`）、出發 |
 | C→S / S→C | `party.list` | 查詢公開隊伍（可省略的 `floor` 篩選）；回應用同一個 type |
 | S→C | `party.state` | 自己的隊伍狀態 |
-| C→S | `run.mode` / `run.continue` / `run.return` | 整備點改戰鬥模式、繼續、回城 |
+| C→S | `run.mode` / `run.continue` / `run.return` | 整備點：改自己的戰鬥模式（`mode`）、隊長讓全隊繼續、隊長讓全隊回城（單人出戰時是本人）；`run.continue` 與 `run.return` 的 `data` 需為空物件 |
 | C→S | `chat.send` | 隊伍聊天（`text`） |
 | S→C | `chat.messages` | 隊伍聊天訊息 |
-| S→C | `run.intermission` | 整備點狀態與本趟收穫 |
+| S→C | `run.intermission` | 進入整備點（或在整備點接回）時的收穫 |
 | S→C | `battle.snapshot` | 完整狀態（進場、重連） |
 | S→C | `battle.events` | 每個 tick 的事件批次 |
 | S→C | `error` | 錯誤碼與訊息，附原請求 `seq` |
 
-目前已實作 `battle.start`、`report.style`、`party.*`、`chat.send`、`chat.messages`、`battle.snapshot`、`battle.events`、`error`。
+目前已實作 `battle.start`、`report.style`、`party.*`、`run.*`、`chat.send`、`chat.messages`、`battle.snapshot`、`battle.events`、`run.intermission`、`error`。
 
 - 端點是 `GET /ws`，只接受同來源的瀏覽器連線與文字訊息。需帶有效的 session cookie，否則回 401。
 - 同一帳號只保留最新的連線。伺服器主動中斷時的關閉碼：`4001` 被新連線取代、`4002` 已登出、`1001` 伺服器關閉。
 - 客戶端訊息的 `seq` 是客戶端遞增的正整數；外層與 `data` 都拒絕未知欄位。伺服器訊息只有 `error` 帶 `seq`（格式錯誤到讀不出 `seq` 時省略）。
-- `error` 的 `data` 是 `code` 與 `message`；`code` 有 `bad_message`、`unknown_type`、`invalid_data`、`rate_limited`、`battle_in_progress`、`no_battle`、`no_character`、`internal`，以及組隊的 `in_party`、`not_in_party`、`party_not_found`、`party_full`、`party_kicked`、`not_leader`、`not_ready`、`floor_locked`、`no_member`、`no_attacker`。
-- `battle.snapshot`：`style`、`styles`（可選風格）、`floor`、`you`（自己的角色 ID）、`tick`、`ended`、`victory`、`fighters`、`lines`（目前為止的全部戰報）；分出勝負後附 `settlement`。
-- `battle.events`：`tick`、`ended`、`victory`、`fighters`、`lines`（這個 tick 新增的戰報）；狀態與戰報都沒變的 tick 不送。分出勝負的那一批附自己角色的 `settlement`（是否保存成功、這場的經驗 / 晶幣 / 掉落 / 消耗道具 / 熟練度、等級與屬性點變化、解鎖的劍技）。
+- `error` 的 `data` 是 `code` 與 `message`；`code` 有 `bad_message`、`unknown_type`、`invalid_data`、`rate_limited`、`battle_in_progress`、`no_battle`、`no_character`、`internal`，以及組隊的 `in_party`、`not_in_party`、`party_not_found`、`party_full`、`party_kicked`、`not_leader`、`not_ready`、`floor_locked`、`no_member`、`no_attacker`，整備點的 `not_resting`（不在整備點）、`too_soon`（停留未滿 1 秒）。
+- `battle.snapshot`：`style`、`styles`（可選風格）、`you`（自己的角色 ID），加上 `battle.events` 的欄位，其中 `lines` 是目前為止的全部戰報。
+- `battle.events`：`phase`（`fight` 關卡進行中、`rest` 整備點、`over` 這趟結束）、`floor`（目前樓層）、`tick`（房間累計的 tick，戰鬥與整備點連續遞增）、`ended`（這趟結束）、`victory`（結束時 true 是回城、false 是全滅）、`fighters`、`lines`（這個 tick 新增的戰報）；狀態與戰報都沒變的 tick 不送。這趟結束的那一批附自己角色整趟累計的 `settlement`（是否保存成功、經驗 / 晶幣 / 掉落 / 消耗道具 / 熟練度、等級與屬性點變化、解鎖的劍技，全滅時另有 `lost_coins`、`lost_items`）。
+- `run.intermission`：`cleared`（剛通過的樓層）、`next`、`continue_at`（隊長可按繼續的 tick，與 `battle.events` 的 `tick` 同一時鐘）、`gained`（這一關入帳的結算）、`haul`（`coins`、`items`：本趟尚未帶回的收穫，每位觀看者看到自己的）。進入整備點時緊接在該批 `battle.events` 之後送出；在整備點重連時緊接在 `battle.snapshot` 之後。
 - `fighters` 每項含 ID、名稱、隊伍、HP / SP 與上限、階段、模式；攻擊前搖與判定中附 `action`（招式、預兆、目標、下一段判定 tick）。欄位定義見 `internal/battle/message.go`。
-- 一條連線同時只觀看一場戰鬥，分出勝負後才能再開。房間不因沒有觀看者而停止；分出勝負後，沒有觀看者且沒有角色還在重連時限內才回收。
+- 一條連線同時只觀看一趟爬塔，這趟結束後才能再開。房間不因沒有觀看者而停止；這趟結束後，沒有觀看者且沒有角色還在重連時限內才回收。房間的階段是戰鬥（`fight`）→ 整備點（`rest`）→ 戰鬥……，直到隊長回城、全滅，或全員離線超過時限而自動回城；每一關建立新的引擎戰鬥，上一關的 HP / SP 以 `Carry` 帶入，戰報事件的 tick 加上該關的起點後接在同一份事件列表。
 - 重連：閘道記錄每個帳號最近一場仍存在的戰鬥，新連線建立時向房間要求接回，成功即收到 `battle.snapshot`，客戶端不需送訊息。時限由房間以 tick 計算，超過時通知組隊系統移除保留的位置。
 - 隊長出發時，全隊連線在房間啟動前訂閱同一個房間，各自收到 `battle.snapshot`，之後依相同順序收到 `battle.events`。`party.state` 與戰鬥訊息由不同 goroutine 送出，兩者之間沒有固定順序。
 - 沒有 `data` 欄位的組隊操作（`party.leave`、`party.depart`）仍需帶空物件。成功的組隊操作不另外回應，結果由 `party.state` 送給受影響的成員。

@@ -1,0 +1,43 @@
+// 整備點畫面：本趟收穫、自己的模式，隊長可按繼續或回城。操作只送出意圖。
+import { restLines } from "./character.ts";
+import { byId, make } from "./dom.ts";
+import type { BattleMode, Fighter, Intermission } from "./protocol.ts";
+
+type Send = (type: string, data: object) => void;
+
+/** 綁定整備點的固定操作，只需呼叫一次。 */
+export function bindRest(send: Send): void {
+  byId<HTMLSelectElement>("rest-mode").addEventListener("change", (event) => {
+    send("run.mode", { mode: (event.target as HTMLSelectElement).value as BattleMode });
+  });
+  byId("rest-continue").addEventListener("click", () => send("run.continue", {}));
+  byId("rest-return").addEventListener("click", () => send("run.return", {}));
+}
+
+export interface RestView {
+  rest: Intermission | null;
+  /** 自己的角色；顯示自己目前的模式。 */
+  me: Fighter | undefined;
+  /** 單人出戰或自己是隊長。 */
+  leader: boolean;
+  connected: boolean;
+  /** 隊長還要等多少毫秒才能按繼續。 */
+  delayMs: number;
+}
+
+/** 重畫整備點；不在整備點時隱藏。 */
+export function renderRest(view: RestView): void {
+  const { rest } = view;
+  byId("rest").hidden = rest === null;
+  if (!rest) return;
+  byId("rest-title").textContent = `整備點：第 ${rest.cleared} 層已通過`;
+  byId("rest-haul").replaceChildren(...restLines(rest).map((line) => make("li", "", line)));
+  const mode = byId<HTMLSelectElement>("rest-mode");
+  if (view.me?.mode) mode.value = view.me.mode;
+  mode.disabled = !view.connected;
+  byId("rest-wait").hidden = view.leader;
+  byId("rest-actions").hidden = !view.leader;
+  byId<HTMLButtonElement>("rest-continue").textContent = `繼續上一層（第 ${rest.next} 層）`;
+  byId<HTMLButtonElement>("rest-continue").disabled = !view.connected || view.delayMs > 0;
+  byId<HTMLButtonElement>("rest-return").disabled = !view.connected;
+}

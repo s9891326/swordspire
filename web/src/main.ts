@@ -5,14 +5,15 @@ import { allocate, createCharacter, equip, fetchCharacter, settlementLines } fro
 import { byId, make } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
 import { appendLines, clearLines, replaceLines } from "./log.ts";
-import { reasonText } from "./party.ts";
+import { isLeader, reasonText } from "./party.ts";
 import { bindParty, renderParty, renderPartyList } from "./partyView.ts";
 import { loadStyle, saveStyle } from "./preference.ts";
 import type { Catalog, Character, Option as Choice, Party, ServerMessage, Settlement, ShopItem } from "./protocol.ts";
+import { bindRest, renderRest } from "./restView.ts";
 import { renderSheet } from "./sheet.ts";
 import { buy, fetchShop, RequestIds, sellEquipment, sellItem } from "./shop.ts";
 import { bindTabs, renderShop, showTab } from "./shopView.ts";
-import { type Anchor, applyMessage, type Battle, DEFAULT_STYLE, telegraphs } from "./state.ts";
+import { type Anchor, applyMessage, type Battle, continueDelayMs, DEFAULT_STYLE, telegraphs } from "./state.ts";
 import { renderTelegraphs, updateCountdowns } from "./telegraph.ts";
 
 const storage = () => window.localStorage;
@@ -69,6 +70,7 @@ function updateControls(): void {
   styleSelect.disabled = !catalog || starting;
   renderParty(party, connected(), send);
   showChat(party !== null, connected());
+  if (battle) renderRestPoint(battle);
 }
 
 function show(screen: "auth" | "lobby" | "battle"): void {
@@ -159,11 +161,25 @@ function renderBattle(current: Battle): void {
   renderFighters(current.fighters, current.you);
   renderTelegraphs(telegraphs(current));
   tickCountdowns();
-  showResult(current.ended ? (current.victory ? "勝利！" : "全滅……") : "", current.settlement);
+  renderRestPoint(current);
+  const result = current.victory ? "平安回城！" : "全滅……";
+  showResult(current.ended ? result : "", current.settlement);
+}
+
+/** 整備點的畫面；繼續鈕在停留時間夠了之後才能按。 */
+function renderRestPoint(current: Battle): void {
+  renderRest({
+    rest: current.rest,
+    me: current.fighters.find((f) => f.id === current.you),
+    leader: party === null || isLeader(party),
+    connected: connected(),
+    delayMs: current.rest && catalog ? continueDelayMs(current.rest, anchor, performance.now(), catalog.tick_ms) : 0,
+  });
 }
 
 function tickCountdowns(): void {
   if (catalog) updateCountdowns(anchor, performance.now(), catalog.tick_ms);
+  if (battle?.rest) renderRestPoint(battle);
 }
 
 function selectStyle(style: string): void {
@@ -204,6 +220,10 @@ function receive(message: ServerMessage): void {
   battle = applyMessage(battle, message);
   if (!battle) return;
   anchor = { tick: battle.tick, at: performance.now() };
+  if (message.type === "run.intermission") {
+    renderBattle(battle);
+    return;
+  }
   if (message.type === "battle.events") {
     renderBattle(battle);
     appendLines(message.data.lines);
@@ -386,6 +406,7 @@ bindTabs((tab) => {
 });
 showTab("pack");
 bindParty(send, () => party, () => styleSelect.value);
+bindRest(send);
 bindChat(send);
 
 // 倒數的更新頻率與伺服器 tick 相同。

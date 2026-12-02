@@ -54,6 +54,7 @@ const (
   ai_stale_ticks: 100
   parry_threat: 50
   reconnect_ticks: 600
+  rest_min_ticks: 10
   switch: {damage_multiplier: 1.5, sp_restore: 20}
   dodge: {windup: 1, window: 6, recovery: 4, sp_cost: 15}
   parry: {windup: 1, window: 4, recovery: 6, sp_cost: 8}
@@ -149,7 +150,7 @@ func TestLoad(t *testing.T) {
 			},
 			OpponentID:   "wolf",
 			PartyScaling: PartyScaling{HPPerMember: 0.5, HastePerMember: 0.1},
-			SPRegenIdle:  8, SPRegenBusy: 3, BreakDuration: 30, AIStaleTicks: 100, ParryThreat: 50, ReconnectTicks: 600,
+			SPRegenIdle:  8, SPRegenBusy: 3, BreakDuration: 30, AIStaleTicks: 100, ParryThreat: 50, ReconnectTicks: 600, RestMinTicks: 10,
 			Switch: SwitchRules{DamageMultiplier: 1.5, SPRestore: 20},
 			Dodge:  Reaction{Windup: 1, Window: 6, Recovery: 4, SPCost: 15},
 			Parry:  Reaction{Windup: 1, Window: 4, Recovery: 6, SPCost: 8},

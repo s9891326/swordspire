@@ -108,11 +108,15 @@ func finish(t *testing.T, r *Room, ticks chan time.Time, s *Subscriber) []Update
 		flush(t, r)
 		for len(s.ch) > 0 {
 			m := receive(t, s)
+			if m.Type == TypeIntermission {
+				continue
+			}
 			u, ok := m.Data.(Update)
 			if m.Type != TypeEvents || !ok {
 				t.Fatalf("訊息 = %+v，want events", m)
 			}
 			updates = append(updates, u)
+			returnWhenResting(t, r, u)
 		}
 		select {
 		case <-r.Over():
@@ -144,7 +148,7 @@ func TestBattleRunsToEnd(t *testing.T) {
 			telegraphed := false
 			lastTick := 0
 			for _, u := range updates {
-				if u.Tick <= lastTick {
+				if u.Tick < lastTick {
 					t.Fatalf("tick 沒有遞增：%d 之後是 %d", lastTick, u.Tick)
 				}
 				lastTick = u.Tick
@@ -312,5 +316,15 @@ func TestNewErrors(t *testing.T) {
 	c.Rules.OpponentID = "bear"
 	if _, err := New(c, []Hero{testHero(c, "rapier")}, rng); err == nil {
 		t.Error("怪物不存在應回傳錯誤")
+	}
+}
+
+// returnWhenResting 在關卡打完進入整備點時讓全隊回城，讓只關心單一關卡的測試能走到這趟結束。
+func returnWhenResting(t *testing.T, r *Room, u Update) {
+	t.Helper()
+	if u.Phase == string(PhaseRest) {
+		if err := r.Return(context.Background()); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

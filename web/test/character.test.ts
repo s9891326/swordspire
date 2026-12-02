@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { equipmentRows, itemsText, levelText, settlementLines, skillText } from "../src/character.ts";
+import { equipmentRows, itemsText, levelText, restLines, settlementLines, skillText } from "../src/character.ts";
 import type { Character, Settlement } from "../src/protocol.ts";
 
 const settlement: Settlement = {
@@ -26,7 +26,7 @@ test("升級與解鎖劍技另起一行", () => {
 });
 
 test("保存失敗時不顯示收穫", () => {
-  assert.deepEqual(settlementLines({ ...settlement, saved: false }), ["結算存檔失敗，這場的收穫沒有保存。"]);
+  assert.deepEqual(settlementLines({ ...settlement, saved: false }), ["結算存檔失敗，這趟的收穫沒有保存。"]);
 });
 
 test("角色狀態文字", () => {
@@ -65,4 +65,24 @@ test("裝備列表與可用操作", () => {
       ],
     },
   ]);
+});
+
+test("全滅時列出失去的收穫", () => {
+  const lines = settlementLines({
+    ...settlement, coins: 6, items: [], lost_coins: 6, lost_items: [{ name: "狼皮", quantity: 2 }],
+  });
+  assert.ok(lines.includes("全滅，失去本趟收穫：晶幣 6・狼皮 ×2"), lines.join("\n"));
+});
+
+test("整備點列出已入帳的經驗與尚未帶回的收穫", () => {
+  const rest = {
+    cleared: 1, next: 2, continue_at: 20,
+    gained: { ...settlement, coins: 0, items: [], levels_gained: 1, level: 2 },
+    haul: { coins: 12, items: [{ name: "狼皮", quantity: 1 }] },
+  };
+  assert.deepEqual(restLines(rest), [
+    "經驗 +20（已入帳），升到 2 級！",
+    "本趟收穫（回城才帶回，全滅會失去素材與一半晶幣）：晶幣 12・狼皮 ×1",
+  ]);
+  assert.deepEqual(restLines({ ...rest, gained: undefined }), [restLines(rest)[1]]);
 });

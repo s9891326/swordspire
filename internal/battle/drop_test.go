@@ -53,7 +53,14 @@ func TestPartyDropsAreIndependent(t *testing.T) {
 		flush(t, r)
 		for i, s := range subs {
 			for len(s.ch) > 0 {
-				u := receive(t, s).Data.(Update)
+				m := receive(t, s)
+				if m.Type == TypeIntermission {
+					continue
+				}
+				u := m.Data.(Update)
+				if i == 0 {
+					returnWhenResting(t, r, u)
+				}
 				if u.Ended {
 					ends[i], ended = u, true
 				}

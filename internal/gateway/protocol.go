@@ -27,6 +27,10 @@ const (
 	typePartyList     = "party.list" // 回應使用同一個種類
 
 	typeChatSend = "chat.send"
+
+	typeRunMode     = "run.mode"     // 整備點改自己的戰鬥模式
+	typeRunContinue = "run.continue" // 隊長讓全隊繼續上一層
+	typeRunReturn   = "run.return"   // 隊長讓全隊回城
 )
 
 // 伺服器主動送出的訊息種類。
@@ -46,6 +50,10 @@ const (
 	codeNoBattle         = "no_battle"
 	codeNoCharacter      = "no_character"
 	codeInParty          = "in_party"
+	codeNotLeader        = "not_leader"
+	codeNotResting       = "not_resting" // 不在整備點
+	codeTooSoon          = "too_soon"    // 整備點停留時間不夠
+	codeNoAttacker       = "no_attacker"
 	codeInternal         = "internal"
 )
 
@@ -129,4 +137,8 @@ func decodeStrict(data []byte, v any) error {
 		return errors.New("物件之後還有多餘內容")
 	}
 	return nil
+}
+
+type runMode struct {
+	Mode combat.Mode `json:"mode"`
 }

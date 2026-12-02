@@ -132,6 +132,9 @@ func (c *client) departure() (party.State, battle.Snapshot) {
 // formParty 建立一支隊伍並讓所有人準備好，第一位是隊長。
 func formParty(t *testing.T, clients ...*client) {
 	t.Helper()
+	for _, c := range clients[1:] {
+		c.autoReturn = false
+	}
 	clients[0].send(`{"type":"party.create","seq":1,"data":{}}`)
 	code := clients[0].partyState().Party.Code
 	for i, c := range clients[1:] {
@@ -241,7 +244,7 @@ func TestPartyBattle(t *testing.T) {
 				}
 			}
 		}
-		if got := len(characters.settled()); got != 3*(round+1) {
+		if got := len(characters.settled()); got != 6*(round+1) {
 			t.Fatalf("結算 %d 次", got)
 		}
 	}
@@ -279,8 +282,8 @@ func TestPartyMemberDisconnectsInBattle(t *testing.T) {
 			returned = s.Reason == party.ReasonReturned
 		}
 	}
-	if got := len(characters.settled()); got != 2 {
-		t.Errorf("結算 %d 次，want 2", got)
+	if got := len(characters.settled()); got != 4 {
+		t.Errorf("結算 %d 次，want 4（每位角色過關與回城各一次）", got)
 	}
 }
 

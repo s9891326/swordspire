@@ -117,6 +117,21 @@
         </div>
         <div id="telegraphs" aria-live="assertive"></div>
         <div id="log" role="log" aria-label="戰報" tabindex="0"></div>
+        <div id="rest" hidden>
+          <h3 id="rest-title"></h3>
+          <ul id="rest-haul" aria-label="本趟收穫"></ul>
+          <label>我的戰鬥模式
+            <select id="rest-mode">
+              <option value="attack">自動戰鬥</option>
+              <option value="defend">自動防禦</option>
+            </select>
+          </label>
+          <p id="rest-wait" hidden>等待隊長決定繼續或回城。</p>
+          <div id="rest-actions">
+            <button id="rest-continue" type="button">繼續上一層</button>
+            <button id="rest-return" type="button">回城</button>
+          </div>
+        </div>
         <div id="result" hidden>
           <strong id="result-text"></strong>
           <ul id="settlement" aria-label="結算"></ul>

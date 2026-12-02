@@ -24,7 +24,19 @@ func testParty(c *content.Content, n int, results map[string]Result) []Hero {
 		heroes[i].Settle = func(_ context.Context, r Result) (Settlement, error) {
 			mu.Lock()
 			defer mu.Unlock()
-			results[id] = r
+			// 過關與回城各保存一次，結果累計起來才是整趟。
+			acc := results[id]
+			acc.Victory = r.Victory
+			acc.Hits += r.Hits
+			acc.Reward.Exp += r.Reward.Exp
+			acc.Reward.Coins += r.Reward.Coins
+			if acc.Reward.Items == nil {
+				acc.Reward.Items = map[string]int{}
+			}
+			for item, n := range r.Reward.Items {
+				acc.Reward.Items[item] += n
+			}
+			results[id] = acc
 			return Settlement{Proficiency: r.Hits}, nil
 		}
 	}
@@ -71,7 +83,14 @@ func TestPartySharesEvents(t *testing.T) {
 		flush(t, r)
 		for i, s := range subs {
 			for len(s.ch) > 0 {
-				u := receive(t, s).Data.(Update)
+				m := receive(t, s)
+				if m.Type == TypeIntermission {
+					continue
+				}
+				u := m.Data.(Update)
+				if i == 0 {
+					returnWhenResting(t, r, u)
+				}
 				updates[i] = append(updates[i], u)
 				ended = ended || u.Ended
 			}

@@ -30,6 +30,8 @@ type client struct {
 	t    *testing.T
 	ctx  context.Context
 	conn *websocket.Conn
+	// autoReturn 讓客戶端在整備點自動回城；隊員（不是隊長）不可使用。
+	autoReturn bool
 }
 
 type message struct {
@@ -73,7 +75,7 @@ func dialAs(t *testing.T, url, token string) *client {
 	}
 	conn.SetReadLimit(1 << 20)
 	t.Cleanup(func() { _ = conn.CloseNow() })
-	return &client{t: t, ctx: ctx, conn: conn}
+	return &client{t: t, ctx: ctx, conn: conn, autoReturn: true}
 }
 
 func (c *client) send(text string) {
@@ -85,15 +87,24 @@ func (c *client) send(text string) {
 
 func (c *client) receive() message {
 	c.t.Helper()
-	_, data, err := c.conn.Read(c.ctx)
-	if err != nil {
-		c.t.Fatal(err)
+	for {
+		_, data, err := c.conn.Read(c.ctx)
+		if err != nil {
+			c.t.Fatal(err)
+		}
+		var m message
+		if err := json.Unmarshal(data, &m); err != nil {
+			c.t.Fatal(err)
+		}
+		// 整備點訊息由 receive 處理：隊長（或單人）立刻回城，讓只關心一關的測試能走到這趟結束。
+		if m.Type == battle.TypeIntermission {
+			if c.autoReturn {
+				c.send(`{"type":"run.return","seq":9999,"data":{}}`)
+			}
+			continue
+		}
+		return m
 	}
-	var m message
-	if err := json.Unmarshal(data, &m); err != nil {
-		c.t.Fatal(err)
-	}
-	return m
 }
 
 func (c *client) snapshot() battle.Snapshot {

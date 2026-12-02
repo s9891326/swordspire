@@ -99,7 +99,7 @@ func openStore(ctx context.Context, url string) (*storage.Store, error) {
 func newHandler(c *content.Content, accounts *account.Service, characters *account.Characters, cookieSecure bool) (http.Handler, *gateway.Gateway) {
 	ws := gateway.New(c, accounts, characters, gateway.Options{})
 	api := account.NewHandler(accounts, account.HandlerOptions{
-		SecureCookie: cookieSecure, OnLogout: ws.Disconnect, Characters: characters,
+		SecureCookie: cookieSecure, OnLogout: ws.Disconnect, Characters: characters, Busy: ws.InRun,
 	})
 	return server.NewHandler(ws, http.HandlerFunc(ws.ServeCatalog), api), ws
 }

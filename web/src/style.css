@@ -397,3 +397,26 @@ main,
 #shop-sell .empty {
   color: var(--muted);
 }
+
+#rest {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--system);
+  border-radius: 0.5rem;
+}
+
+#rest h3 {
+  margin: 0;
+}
+
+#rest-haul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+#rest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}

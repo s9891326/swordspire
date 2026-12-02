@@ -1,11 +1,16 @@
 package battle
 
-import "github.com/s9891326/swordspire/internal/narrate"
+import (
+	"slices"
+
+	"github.com/s9891326/swordspire/internal/narrate"
+)
 
 // 房間送出的訊息種類。
 const (
-	TypeSnapshot = "battle.snapshot" // 完整狀態，進場與切換風格時
-	TypeEvents   = "battle.events"   // 有變化的 tick
+	TypeSnapshot     = "battle.snapshot"  // 完整狀態，進場與切換風格時
+	TypeEvents       = "battle.events"    // 有變化的 tick
+	TypeIntermission = "run.intermission" // 進入整備點時的收穫
 )
 
 // Message 是房間送給訂閱者的一則訊息；Data 是 Snapshot 或 Update。
@@ -18,16 +23,18 @@ type Message struct {
 type Snapshot struct {
 	Style  string        `json:"style"`
 	Styles []StyleOption `json:"styles"` // 可選的風格
-	Floor  int           `json:"floor"`
-	You    string        `json:"you"` // 觀看者自己的角色 ID
+	You    string        `json:"you"`    // 觀看者自己的角色 ID
 	Update
 }
 
 // Update 是某個 tick 的狀態。在 battle.events 中 Lines 只含這個 tick 新增的戰報。
 type Update struct {
+	// Phase 是房間階段：fight（關卡進行中）、rest（整備點）、over（這趟結束）。
+	Phase    string    `json:"phase"`
+	Floor    int       `json:"floor"` // 目前的樓層
 	Tick     int       `json:"tick"`
-	Ended    bool      `json:"ended"`
-	Victory  bool      `json:"victory"` // 只在 Ended 時有意義
+	Ended    bool      `json:"ended"`   // 這趟結束（回城或全滅）
+	Victory  bool      `json:"victory"` // 只在 Ended 時有意義：true 是回城，false 是全滅
 	Fighters []Fighter `json:"fighters"`
 	Lines    []Line    `json:"lines"`
 	// Settlement 是觀看者自己角色的結算，分出勝負後附上。
@@ -46,6 +53,9 @@ type Settlement struct {
 	LevelsGained int        `json:"levels_gained"`
 	PointsGained int        `json:"points_gained"`
 	Unlocked     []string   `json:"unlocked"` // 這次解鎖的劍技名稱
+	// 全滅時失去的本趟晶幣與素材。
+	LostCoins int        `json:"lost_coins,omitempty"`
+	LostItems []ItemGain `json:"lost_items,omitempty"`
 }
 
 // ItemGain 是取得的一種道具。
@@ -89,4 +99,48 @@ type Line struct {
 	Tick     int              `json:"tick"`
 	Category narrate.Category `json:"category"`
 	Text     string           `json:"text"`
+}
+
+// Intermission 是進入整備點時送給觀看者的內容；Haul 與 Gained 都是觀看者自己的。
+type Intermission struct {
+	Cleared int `json:"cleared"` // 剛打完的樓層
+	Next    int `json:"next"`    // 繼續時的樓層
+	// ContinueAt 是隊長可以按繼續的 tick（與 battle.events 的 tick 同一時鐘）。
+	ContinueAt int         `json:"continue_at"`
+	Gained     *Settlement `json:"gained,omitempty"` // 這一關入帳的經驗等；沒有保存函式時省略
+	Haul       Haul        `json:"haul"`
+}
+
+// Haul 是本趟尚未帶回城鎮的收穫。
+type Haul struct {
+	Coins int        `json:"coins"`
+	Items []ItemGain `json:"items"`
+}
+
+// merge 把一次保存的結算併入整趟的結算。
+func (s *Settlement) merge(add Settlement) {
+	s.Saved = s.Saved && add.Saved
+	s.Exp += add.Exp
+	s.Coins += add.Coins
+	s.Proficiency += add.Proficiency
+	if add.Level > 0 {
+		s.Level = add.Level
+	}
+	s.LevelsGained += add.LevelsGained
+	s.PointsGained += add.PointsGained
+	s.Items = mergeGains(s.Items, add.Items)
+	s.Used = mergeGains(s.Used, add.Used)
+	s.Unlocked = append(s.Unlocked, add.Unlocked...)
+}
+
+// mergeGains 依名稱合併數量，保持第一次出現的順序。
+func mergeGains(have, add []ItemGain) []ItemGain {
+	for _, g := range add {
+		if i := slices.IndexFunc(have, func(h ItemGain) bool { return h.Name == g.Name }); i >= 0 {
+			have[i].Quantity += g.Quantity
+		} else {
+			have = append(have, g)
+		}
+	}
+	return have
 }
