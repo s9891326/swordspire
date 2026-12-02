@@ -100,6 +100,13 @@
   forging:
     gain: 1
     points_per_step: 4
+  # 裝備維護（CRF-05、06）：修理每點耐久的晶幣（裝備每強化一級再加 surcharge 的比例）、
+  # 全滅時身上每件裝備額外損失的耐久比例（佔上限）、分解時拆回配方素材的比例（各素材捨去）。
+  upkeep:
+    repair_coins_per_point: 1
+    repair_enhance_surcharge: 0.1
+    wipe_loss_ratio: 0.2
+    salvage_ratio: 0.5
   # 武器強化（CRF-03、04）：levels 第 N 項是 +(N−1) → +N 的基礎成功率與每次嘗試的晶幣（成敗都扣）。
   # 失敗降 1 級並還原該級加成，不會損毀。boost 是額外加入的素材，每個提高 per_item 的成功率。
   enhance:

@@ -38,6 +38,10 @@ export interface Equipment {
   rarity?: "common" | "fine" | "rare" | "epic" | "legendary";
   /** 飾品特效說明。 */
   effects?: string[];
+  /** 修到全滿的晶幣，0 代表不需要修理。 */
+  repair_cost: number;
+  /** 分解可拆回的素材，空代表不能分解。 */
+  salvage?: { item: Option; quantity: number }[];
 }
 
 /** /api/character 的回應，欄位定義以 internal/account/character_http.go 為準。 */

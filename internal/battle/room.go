@@ -96,6 +96,7 @@ type Result struct {
 	Reward  combat.Reward // 要入帳的經驗、晶幣與掉落
 	Hits    int           // 角色命中的段數，用於武器熟練度
 	Wear    int           // 這一關主手武器消耗的耐久
+	Wiped   bool          // 這一關全滅
 	// UnlockFloor 大於 0 時，是這一關擊敗樓層 BOSS 而解鎖的起始層。
 	UnlockFloor int
 	Used        map[string]int // 消耗掉的道具 ID → 數量，勝敗都要扣除
@@ -609,7 +610,7 @@ func (r *Room) attackWear(skillID string) int {
 func (r *Room) endStage(ctx context.Context, victory bool) {
 	results := make([]Result, len(r.players))
 	for i, id := range r.players {
-		results[i] = Result{Victory: victory, Hits: r.hits[id], Wear: r.wear[id], Used: r.used[id]}
+		results[i] = Result{Victory: victory, Wiped: !victory, Hits: r.hits[id], Wear: r.wear[id], Used: r.used[id]}
 		if victory && r.content.Rules.IsBossFloor(r.floor) {
 			results[i].UnlockFloor = r.floor + 1 // 所有參戰者都解鎖，倒地的也算
 		}

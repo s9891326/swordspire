@@ -15,6 +15,8 @@ import { craft, fetchRecipes } from "./craft.ts";
 import { renderCraft } from "./craftView.ts";
 import { enhance, fetchEnhanceRules, outcomeText } from "./enhance.ts";
 import { renderEnhance } from "./enhanceView.ts";
+import { dismantle, repair } from "./upkeep.ts";
+import { renderUpkeep } from "./upkeepView.ts";
 import { buy, fetchShop, RequestIds, sellEquipment, sellItem } from "./shop.ts";
 import { bindTabs, renderShop, showTab } from "./shopView.ts";
 import { type Anchor, applyMessage, type Battle, continueDelayMs, DEFAULT_STYLE, telegraphs } from "./state.ts";
@@ -108,6 +110,10 @@ function renderTown(): void {
   if (!character) return;
   renderCraft(recipes, character, saving, (recipeId) => void trade(`craft:${recipeId}`, (id) => craft(recipeId, 1, id)).then(loadRecipes));
   renderEnhance(enhanceRules, character, saving, (equipmentId, direction, boosters) => void upgrade(equipmentId, direction, boosters));
+  renderUpkeep(character, saving, {
+    repair: (equipmentId) => void trade(`repair:${equipmentId}`, (id) => repair(equipmentId, id)),
+    dismantle: (equipmentId) => void trade(`dismantle:${equipmentId}`, (id) => dismantle(equipmentId, id)),
+  });
   renderShop(stock, character, saving, {
     buy: (itemId, quantity) => void trade(`buy:${itemId}:${quantity}`, (id) => buy(itemId, quantity, id)),
     sell: (key, quantity, equipmentId) => {

@@ -67,6 +67,8 @@ func NewHandler(service *Service, opts HandlerOptions) http.Handler {
 		mux.HandleFunc("POST /api/craft", a.idle(a.craft))
 		mux.HandleFunc("GET /api/enhance", a.enhanceRules)
 		mux.HandleFunc("POST /api/enhance", a.idle(a.enhance))
+		mux.HandleFunc("POST /api/repair", a.idle(a.repair))
+		mux.HandleFunc("POST /api/dismantle", a.idle(a.dismantle))
 	}
 	return mux
 }
