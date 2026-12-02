@@ -69,7 +69,7 @@
 | T23 | 配方製作與品質浮動 | CRF-01、02 | T18 | [#52](https://github.com/s9891326/swordspire/issues/52) ✅ |
 | T24 | 武器強化 | CRF-03、04 | T23 | [#54](https://github.com/s9891326/swordspire/issues/54) ✅ |
 | T25 | 耐久、修理、分解 | CRF-05、06 | T23 | [#56](https://github.com/s9891326/swordspire/issues/56) ✅ |
-| T26 | 部位破壞、召喚小怪、最後一擊獎勵 | BOS-06～08 | T21 | |
+| T26 | 部位破壞、召喚小怪、最後一擊獎勵 | BOS-06～08 | T21 | [#58](https://github.com/s9891326/swordspire/issues/58) ✅ |
 
 ### M5 擴充與上線
 

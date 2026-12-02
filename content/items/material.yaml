@@ -23,3 +23,18 @@
   name: 獸王裂牙
   sell_price: 80
   kind: material
+
+- id: king_claw
+  name: 獸王裂爪
+  sell_price: 45
+  kind: material
+
+- id: king_tusk
+  name: 獸王巨牙
+  sell_price: 55
+  kind: material
+
+- id: king_heart
+  name: 獸王心核
+  sell_price: 160
+  kind: material

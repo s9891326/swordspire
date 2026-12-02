@@ -80,7 +80,12 @@
           weight: 2
           telegraph: 深吸一口氣，胸口鼓起
           heavy: true
+        - skill: call_cubs
+          weight: 2
+          telegraph: 仰天長嚎
+          heavy: true
     - hp_below: 0.25
+
       line: 獸王雙眼轉為血紅，發出嘶啞的低吼
       moves:
         - skill: rending_claw
@@ -98,6 +103,28 @@
     after: 6000
     attack_multiplier: 1.8
     line: 獸王徹底發狂
+  parts:
+    - id: left_claw
+      name: 左前爪
+      hp: 1800
+      types: [slash]
+      seals: [frenzied_claws] # 破壞後封鎖狂亂連爪
+      drops:
+        - item: king_claw
+          chance: 1
+    - id: tusk
+      name: 獠牙
+      hp: 2200
+      types: [pierce, blunt]
+      weaken: # 破壞後獸王撲咬的傷害降低
+        - skill: king_pounce
+          multiplier: 0.6
+      drops:
+        - item: king_tusk
+          chance: 1
+  last_hit_drop: # 擊倒獸王的角色額外取得
+    item: king_heart
+    chance: 1
   rewards:
     exp: 300
     coins: 200
@@ -112,3 +139,23 @@
       chance: 0.2
     - item: riposte_badge
       chance: 0.25
+
+# 裂牙獸王召喚的幼獸：不在任何樓層的敵人清單中，沒有獎勵，獸王倒地時一併消失。
+- id: fang_cub
+  name: 裂牙幼獸
+  stats:
+    hp: 140
+    attack: 12
+    defense: 2
+  weaknesses: [slash]
+  moves:
+    - skill: pounce_bite
+      weight: 3
+      telegraph: 幼獸壓低身子，齜牙盯著獵物
+    - skill: sweeping_claw
+      weight: 2
+      telegraph: 幼獸揚起前爪，來回撥動
+  rewards:
+    exp: 0
+    coins: 0
+  drops: []

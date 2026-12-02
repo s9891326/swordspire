@@ -86,6 +86,17 @@ type Fighter struct {
 	Phase string `json:"phase"`
 	Mode  string `json:"mode,omitempty"`   // 怪物沒有戰鬥模式
 	Act   *Act   `json:"action,omitempty"` // 只在攻擊的前搖與判定中
+	// Parts 是怪物可破壞的部位；沒有部位時省略。
+	Parts []Part `json:"parts,omitempty"`
+}
+
+// Part 是怪物部位的耐久。
+type Part struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	HP     int    `json:"hp"` // 破壞後為 0
+	MaxHP  int    `json:"max_hp"`
+	Broken bool   `json:"broken"`
 }
 
 // Act 是參戰者進行中的攻擊。

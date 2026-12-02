@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"reflect"
+
 	"math/rand/v2"
 	"slices"
 	"strconv"
@@ -297,6 +299,9 @@ func (r *Room) newStage() error {
 		if err != nil {
 			return fmt.Errorf("建立戰鬥房間: %w", err)
 		}
+		if err := combat.SummonsFromContent(&monster, def, c); err != nil {
+			return fmt.Errorf("建立戰鬥房間: %w", err)
+		}
 		monster = combat.ScaleForParty(monster, c.Rules.PartyScaling, len(r.players))
 		r.opponents = append(r.opponents, def)
 		r.fighters = append(r.fighters, monster)
@@ -581,6 +586,12 @@ func (r *Room) advance(ctx context.Context) []combat.Event {
 			}
 		case combat.EventHit:
 			r.hits[e.ActorID]++
+		case combat.EventSummoned:
+			// 小怪是戰鬥中途加入的：補上狀態列與戰報用的名稱。
+			if f, ok := r.battle.Fighter(e.TargetID); ok {
+				r.fighters = append(r.fighters, f)
+				r.actors[f.ID] = narrate.Actor{Name: r.content.Monsters[e.MonsterID].Name, Team: monsterTeam, MaxHP: f.MaxHP}
+			}
 		case combat.EventItemUsed:
 			if r.used[e.ActorID] == nil {
 				r.used[e.ActorID] = map[string]int{}
@@ -596,6 +607,32 @@ func (r *Room) advance(ctx context.Context) []combat.Event {
 	return events
 }
 
+// bossDrops 回傳過關時的額外掉落：被破壞部位的掉落（每位角色各自擲骰），
+// 以及擊倒怪物的角色獨得的最後一擊掉落（角色 ID → 掉落）。全滅時沒有。
+func (r *Room) bossDrops(victory bool) (parts []content.Drop, lastHits map[string][]content.Drop) {
+	if !victory {
+		return nil, nil
+	}
+	lastHits = map[string][]content.Drop{}
+	for i, def := range r.opponents {
+		id := monsterID(i)
+		for _, state := range r.battle.Parts(id) {
+			if !state.Broken {
+				continue
+			}
+			for _, p := range def.Parts {
+				if p.ID == state.ID {
+					parts = append(parts, p.Drops...)
+				}
+			}
+		}
+		if killer := r.battle.Killer(id); def.LastHitDrop != nil && killer != "" && r.actors[killer].Team == playerTeam {
+			lastHits[killer] = append(lastHits[killer], *def.LastHitDrop)
+		}
+	}
+	return parts, lastHits
+}
+
 // attackWear 是出一次手消耗的武器耐久：普通攻擊最少，劍技較多。
 func (r *Room) attackWear(skillID string) int {
 	rules := r.content.Rules.WeaponWear
@@ -609,6 +646,7 @@ func (r *Room) attackWear(skillID string) int {
 // 進入本趟收穫，進入整備點（全員離線時直接回城）。全滅：失去全部素材與一半晶幣，這趟結束。
 func (r *Room) endStage(ctx context.Context, victory bool) {
 	results := make([]Result, len(r.players))
+	partDrops, lastHits := r.bossDrops(victory)
 	for i, id := range r.players {
 		results[i] = Result{Victory: victory, Wiped: !victory, Hits: r.hits[id], Wear: r.wear[id], Used: r.used[id]}
 		if victory && r.content.Rules.IsBossFloor(r.floor) {
@@ -622,6 +660,12 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 		}
 		// 擲骰留在房間 goroutine 依角色順序進行，結果可由種子重現。
 		reward := combat.RollReward(r.opponents, r.rng)
+		reward.AddItems(combat.RollDrops(partDrops, r.rng))
+		for _, d := range lastHits[id] {
+			if d.Chance >= 1 || r.rng.Float64() < d.Chance {
+				reward.Items[d.ItemID]++
+			}
+		}
 		results[i].Reward.Exp = reward.Exp
 		r.haul[id].Add(reward)
 		state, _ := r.battle.State(id)
@@ -824,6 +868,9 @@ func (r *Room) states() []Fighter {
 			HP: state.HP, MaxHP: f.MaxHP, SP: state.SP, MaxSP: f.MaxSP,
 			Phase: string(state.Phase), Mode: string(r.modes[f.ID]),
 		}
+		for _, p := range r.battle.Parts(f.ID) {
+			out[i].Parts = append(out[i].Parts, Part{ID: p.ID, Name: p.Name, HP: p.HP, MaxHP: p.MaxHP, Broken: p.Broken})
+		}
 		if state.Phase == combat.PhaseWindup || state.Phase == combat.PhaseActive {
 			if act, ok := r.acts[f.ID]; ok {
 				act.ImpactTick = int(state.PhaseEnd + r.offset)
@@ -855,14 +902,7 @@ func (r *Room) actionName(skillID, itemID string) string {
 	return r.content.Template(content.StyleMixed, "label_basic_attack", 0)
 }
 
-func sameFighter(a, b Fighter) bool {
-	actA, actB := a.Act, b.Act
-	a.Act, b.Act = nil, nil
-	if a != b || (actA == nil) != (actB == nil) {
-		return false
-	}
-	return actA == nil || *actA == *actB
-}
+func sameFighter(a, b Fighter) bool { return reflect.DeepEqual(a, b) }
 
 // Player 回傳觀看者的角色 ID。
 func (s *Subscriber) Player() string { return s.player }

@@ -1,13 +1,15 @@
 // 參戰者卡片。卡片只建立一次，之後更新內容，血條的過場動畫才不會中斷。
 import { byId, make } from "./dom.ts";
 import type { Fighter } from "./protocol.ts";
-import { modeName, percent, PLAYER_TEAM, statusText } from "./state.ts";
+import { modeName, partText, percent, PLAYER_TEAM, statusText } from "./state.ts";
+
 
 interface Card {
   root: HTMLElement;
   name: HTMLElement;
   mode: HTMLElement;
   status: HTMLElement;
+  parts: HTMLElement;
   hp: Bar;
   sp: Bar;
 }
@@ -37,10 +39,11 @@ function makeCard(): Card {
   const mode = make("span", "mode");
   head.append(name, mode);
   const status = make("div", "status");
+  const parts = make("ul", "parts");
   const hp = makeBar("hp", "HP");
   const sp = makeBar("sp", "SP");
-  root.append(head, hp.root, sp.root, status);
-  return { root, name, mode, status, hp, sp };
+  root.append(head, hp.root, sp.root, parts, status);
+  return { root, name, mode, status, parts, hp, sp };
 }
 
 function setBar(bar: Bar, value: number, max: number): void {
@@ -68,6 +71,11 @@ export function renderFighters(fighters: Fighter[], you: string): void {
     card.mode.textContent = f.mode ? modeName(f.mode) : "";
     card.mode.hidden = !f.mode;
     card.status.textContent = statusText(f);
+    card.parts.hidden = !f.parts?.length;
+    card.parts.replaceChildren(
+      ...(f.parts ?? []).map((p) => make("li", p.broken ? "part broken" : "part", partText(p))),
+
+    );
     card.root.dataset.phase = f.phase;
     card.root.toggleAttribute("data-self", f.id === you);
     setBar(card.hp, f.hp, f.max_hp);

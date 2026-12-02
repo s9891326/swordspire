@@ -163,3 +163,25 @@
   parryable: true
   blockable: true
   target: single
+
+# 召喚招式：判定時不造成傷害，而是加入 summon.count 隻小怪（施放者名下最多 summon.max 隻）。
+# 必須是 area；若可打斷，前搖被打斷就不會召喚。
+- id: call_cubs
+  name: 呼喚幼獸
+  motion: 仰天長嚎，召來身旁的幼獸
+  attack_type: blunt
+  windup: 25
+  hits: 1
+  hit_interval: 1
+  multiplier: 1.0
+  sp_cost: 0
+  recovery: 15
+  cooldown: 400
+  interruptible: false # 不可打斷：正確的應對是清除小怪
+  parryable: false
+  blockable: false
+  target: area
+  summon:
+    monster: fang_cub
+    count: 2
+    max: 4

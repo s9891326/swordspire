@@ -25,7 +25,11 @@
     mode_changed: ["◆ {actor} → 自動戰鬥"]
     phase_change: ["◆ {actor} 階段轉換｜{line}"]
     enrage: ["◆ {actor} 狂暴｜{line}"]
+    part_broken: ["◆ {actor} 破壞 {target} 的 {part}"]
+    summoned: ["⚠ {actor} 召喚 {target}"]
+    last_hit: ["◆ 最後一擊｜{actor} → {target}"]
     victory: ["◆ 過關"]
+
     wipe: ["◆ 全滅"]
     label_basic_attack: ["普攻"]
     label_area: ["全體"]

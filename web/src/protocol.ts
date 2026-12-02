@@ -88,7 +88,19 @@ export interface Fighter {
   phase: string;
   mode?: string;
   action?: Act;
+  /** 怪物可破壞的部位；沒有部位時省略。 */
+  parts?: Part[];
 }
+
+export interface Part {
+  id: string;
+  name: string;
+  /** 破壞後為 0。 */
+  hp: number;
+  max_hp: number;
+  broken: boolean;
+}
+
 
 export type Category = "ally" | "enemy" | "warning" | "system";
 

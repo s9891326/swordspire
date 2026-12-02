@@ -435,3 +435,18 @@ main,
   display: block;
   font-size: 0.85em;
 }
+
+.parts {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.8rem;
+}
+
+.parts .part.broken {
+  color: var(--warning);
+  text-decoration: line-through;
+}

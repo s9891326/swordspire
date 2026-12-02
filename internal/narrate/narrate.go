@@ -128,6 +128,12 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 		key, category = "phase_change", Warning
 	case combat.EventEnraged:
 		key, category = "enrage", Warning
+	case combat.EventPartBroken:
+		key, category = "part_broken", System
+	case combat.EventSummoned:
+		key, category = "summoned", Warning
+	case combat.EventLastHit:
+		key, category = "last_hit", System
 	case combat.EventModeChanged:
 		key, category = "mode_changed", System
 	case combat.EventBattleEnded:
@@ -182,7 +188,9 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 		"max_hp":    strconv.Itoa(n.actors[hpOwner].MaxHP),
 		"telegraph": e.Telegraph,
 		"line":      e.Line,
-		"marks":     marks,
+		"part":      e.Part,
+
+		"marks": marks,
 	}
 }
 

@@ -357,6 +357,10 @@ func TestProjectMonsters(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", id, err)
 		}
+		if err := SummonsFromContent(&m, def, c); err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+
 		fight := func() []Event {
 			battle := newAIBattle(t, rules, rand.New(rand.NewPCG(1, 2)),
 				testFighter("a", "players"), testFighter("b", "players"), m)

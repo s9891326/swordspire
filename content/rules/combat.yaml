@@ -62,6 +62,7 @@
     strength_baseline: 4
     break_per_strength: 0.5 # 每點力量延長招架破綻的 tick
     break_cap: 20
+    part_per_strength: 0.03 # 每點超過基準的力量讓對怪物部位的傷害增加的比例
   # 敵人依隊伍人數縮放，以超過 1 人的每位成員計。
   party_scaling:
     hp_per_member: 1.0 # HP 增加的比例

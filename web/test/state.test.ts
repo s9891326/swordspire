@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadStyle, saveStyle } from "../src/preference.ts";
 import type { Fighter, Line, Snapshot } from "../src/protocol.ts";
-import { applyMessage, continueDelayMs, percent, secondsLeft, statusText, telegraphs } from "../src/state.ts";
+import { applyMessage, continueDelayMs, partText, percent, secondsLeft, statusText, telegraphs } from "../src/state.ts";
 
 const hero: Fighter = {
   id: "p1", name: "冒險者", team: "players",
@@ -116,4 +116,9 @@ test("繼續鈕在停留時間過後才能按", () => {
   assert.equal(continueDelayMs(rest, anchor, 1400, 100), 600);
   assert.equal(continueDelayMs(rest, anchor, 2000, 100), 0);
   assert.equal(continueDelayMs(rest, anchor, 9000, 100), 0);
+});
+
+test("部位列文字：未破壞顯示耐久，破壞後標示已破壞", () => {
+  assert.equal(partText({ id: "claw", name: "左前爪", hp: 800, max_hp: 1800, broken: false }), "左前爪：800/1800");
+  assert.equal(partText({ id: "claw", name: "左前爪", hp: 0, max_hp: 1800, broken: true }), "左前爪：已破壞");
 });

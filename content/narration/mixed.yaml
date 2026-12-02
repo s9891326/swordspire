@@ -1,5 +1,5 @@
 # 「混合」戰報風格（預設）。每種事件至少 3 種句型，依該事件出現次數輪用。
-# 代換欄位：{actor} {target} {skill} {motion} {damage} {heal} {hp} {max_hp} {telegraph} {marks}
+# 代換欄位：{actor} {target} {skill} {motion} {damage} {heal} {hp} {max_hp} {telegraph} {line} {marks} {part}
 # 以招架、迴避為主詞的事件，{actor} 是防守方、{target} 是出招方。
 - id: mixed
   name: 混合
@@ -92,7 +92,20 @@
       - "◆ {actor}徹底失控：{line} [狂暴]"
       - "◆ 時間拖得太久，{actor}發狂般撲來：{line} [狂暴]"
       - "◆ 殺氣暴漲，{actor}已無所顧忌：{line} [狂暴]"
+    part_broken:
+      - "◆ {actor}的攻勢撕開了{target}的{part}，部位破壞！ [{part} 破壞]"
+      - "◆ 喀啦一聲，{target}的{part}在{actor}的重擊下碎裂 [{part} 破壞]"
+      - "◆ {actor}集中火力，終於打爛了{target}的{part} [{part} 破壞]"
+    summoned:
+      - "⚠ {actor}一聲長嚎，{target}從陰影中竄出 [召喚 {target}]"
+      - "⚠ 嚎叫聲未落，{target}已伏在{actor}身旁 [召喚 {target}]"
+      - "⚠ {actor}召來了{target}，戰場上多了一個對手 [召喚 {target}]"
+    last_hit:
+      - "◆ {actor}搶下最後一擊，{target}轟然倒地！ [最後一擊]"
+      - "◆ {actor}一擊定音，{target}再也站不起來 [最後一擊]"
+      - "◆ 塵埃落定，終結{target}的是{actor}的這一擊 [最後一擊]"
     victory:
+
       - "◆ 最後一個敵人倒下，隊伍拿下了這一關 [過關]"
       - "◆ 塵埃落定，站到最後的是我方 [過關]"
       - "◆ 四周重歸寂靜，通往上方的路打開了 [過關]"
