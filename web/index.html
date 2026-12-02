@@ -51,6 +51,7 @@
           <nav id="town-nav" aria-label="城鎮選單">
             <button type="button" data-tab="pack" aria-selected="true">背包</button>
             <button type="button" data-tab="shop" aria-selected="false">商店</button>
+            <button type="button" data-tab="craft" aria-selected="false">製作</button>
             <button type="button" data-tab="party" aria-selected="false">組隊</button>
             <button type="button" data-tab="depart" aria-selected="false">出發進塔</button>
           </nav>
@@ -65,6 +66,10 @@
             <ul id="shop-buy" aria-label="商店商品"></ul>
             <h2>賣出</h2>
             <ul id="shop-sell" aria-label="可賣的道具"></ul>
+          </div>
+          <div id="town-craft" hidden>
+            <p id="craft-status"></p>
+            <ul id="craft-list" aria-label="配方"></ul>
           </div>
           <div id="town-depart" hidden>
           <form id="start-form">

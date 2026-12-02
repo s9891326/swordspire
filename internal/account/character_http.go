@@ -1,6 +1,7 @@
 package account
 
 import (
+	"cmp"
 	"maps"
 	"net/http"
 	"slices"
@@ -32,6 +33,7 @@ type equipmentBody struct {
 	Defense       int               `json:"defense"`
 	Strength      int               `json:"strength"`
 	Agility       int               `json:"agility"`
+	Quality       int               `json:"quality"` // 品質百分比，標準為 100
 	Enhance       int               `json:"enhance"`
 	Durability    int               `json:"durability"`
 	MaxDurability int               `json:"max_durability"`
@@ -57,6 +59,7 @@ type characterBody struct {
 	Items         []itemBody      `json:"items"`
 	Equipment     []equipmentBody `json:"equipment"`
 	Proficiency   int             `json:"proficiency"` // 目前武器的熟練度
+	Forging       int             `json:"forging"`     // 鍛造熟練度
 	Skills        []skillBody     `json:"skills"`      // 目前武器的所有劍技
 }
 
@@ -157,16 +160,16 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		Strength: sheet.Stats.Strength, Agility: sheet.Stats.Agility,
 		Coins:       sheet.Coins,
 		Items:       []itemBody{},
-		Proficiency: sheet.Proficiency[sheet.WeaponID],
-		Skills:      []skillBody{},
-		Equipment:   []equipmentBody{},
+		Proficiency: sheet.Proficiency[sheet.WeaponID], Forging: sheet.Forging,
+		Skills:    []skillBody{},
+		Equipment: []equipmentBody{},
 	}
 	for _, e := range sheet.Equipment {
 		item := s.content.Items[e.ItemID]
 		body := equipmentBody{
 			ID: e.ID, Item: namedBody{ID: e.ItemID, Name: e.ItemID}, Slot: e.Slot,
 			Attack: e.Attack, Defense: e.Defense, Strength: e.Strength, Agility: e.Agility,
-			Enhance: e.Enhance, Durability: e.Durability, MaxDurability: e.MaxDurability,
+			Quality: cmp.Or(e.Quality, 100), Enhance: e.Enhance, Durability: e.Durability, MaxDurability: e.MaxDurability,
 			SellPrice: item.SellPrice, Rarity: item.Rarity, Effects: []string{},
 		}
 		if body.Rarity == "" {

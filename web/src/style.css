@@ -420,3 +420,18 @@ main,
   flex-wrap: wrap;
   gap: 0.6rem;
 }
+
+#craft-list {
+  padding: 0;
+  list-style: none;
+}
+
+#craft-list .empty,
+.recipe-cost {
+  color: var(--muted);
+}
+
+.recipe-cost {
+  display: block;
+  font-size: 0.85em;
+}

@@ -225,7 +225,7 @@ func TestShopHandler(t *testing.T) {
 	check(token, "POST", "/api/shop/sell", `{"request_id":"req-00000005","equipment_id":2,"quantity":2}`, 400, "一次只能賣一件")
 }
 
-// 爬塔期間不能分配屬性、換裝與買賣，其他操作不受影響。
+// 爬塔期間不能分配屬性、換裝、買賣與製作，其他操作不受影響。
 func TestRunBlocksCharacterChanges(t *testing.T) {
 	s, store, _ := newCharacters(t)
 	accounts := NewService(newMemStore(), Options{Hash: cheap})
@@ -258,6 +258,7 @@ func TestRunBlocksCharacterChanges(t *testing.T) {
 	for path, body := range map[string]string{
 		"/api/shop/buy": buy, "/api/shop/sell": buy, "/api/character/attributes": `{"strength":1}`,
 		"/api/character/equipment": `{"equipment_id":1,"slot":"main_hand"}`,
+		"/api/craft":               `{"request_id":"req-00000009","recipe_id":"craft_healing_potion"}`,
 	} {
 		if code, got := post(path, body); code != http.StatusConflict || !strings.Contains(got, "in_run") {
 			t.Errorf("%s 爬塔中 = %d %s，want 409 in_run", path, code, got)

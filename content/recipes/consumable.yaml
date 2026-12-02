@@ -1,0 +1,17 @@
+# 消耗品配方：沒有品質，quantity 是一次製作的產出數量（省略為 1）。
+- id: craft_healing_potion
+  item: healing_potion
+  quantity: 2
+  coins: 12
+  materials: [{item: wolf_fang, quantity: 1}]
+
+- id: craft_antidote
+  item: antidote
+  quantity: 2
+  coins: 15
+  materials: [{item: boar_tusk, quantity: 1}]
+
+- id: craft_revive_crystal
+  item: revive_crystal
+  coins: 100
+  materials: [{item: king_fang, quantity: 1}, {item: beetle_shell, quantity: 3}]
