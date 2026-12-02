@@ -21,7 +21,7 @@
 | `rules/` | 固定一筆 `id: combat`：`party_scaling`（`hp_per_member` ≥ 0、`haste_per_member` 0 以上且小於 0.2，見 03-party.md）、`sp_regen_idle` ≥ 1、`sp_regen_busy` ≥ 0 且小於 `sp_regen_idle`（每秒回復點數）、`ai_stale_ticks` ≥ 1、`parry_threat` ≥ 0、`switch`（`damage_multiplier` ≥ 1、`sp_restore` ≥ 0）、`revive_hp_ratio` 大於 0 且不超過 1，以及破綻、防禦與自動戰鬥數值（見 02-combat.md） |
 | `narration/` | `id`、`name`、`templates`（戰報句型清單，格式見 02-combat.md）；必須有 `mixed` 與 `brief` |
 
-- 所有欄位必填；沒有弱點或掉落時寫 `[]`。未知欄位視為錯誤。
+- 所有欄位必填，只有 `phases`、`enrage` 與招式的 `heavy` 可省略（見 BOSS 一節）；沒有弱點或掉落時寫 `[]`。未知欄位視為錯誤。
 - `id` 為小寫英數與底線、英文開頭，同一分類內不可重複。
 - 道具等其他欄位（價格等）由實作對應功能的項目擴充。
 
@@ -37,6 +37,30 @@
 - 範圍招式（`target: area`）：不鎖定目標，每段判定打中該 tick 所有存活敵人，各自結算迴避、招架、格擋。任一人招架成功即讓攻擊者進入破綻並取消剩餘段數，同段的其他人照常結算。判定時已無敵人則落空。
 
 灰脊狼（暫定）：撲咬權重 3，單體、可招架、不可格擋；橫掃爪權重 2，範圍、可招架、可格擋；兩招皆可打斷。
+
+### BOSS 階段、預兆與狂暴（BOS-01～04）
+
+怪物資料檔可選填 `phases` 與 `enrage`；沒有這兩項的怪物與一般怪物完全相同。
+
+```yaml
+moves:                      # 第一階段（100%）
+  - {skill: sweeping_claw, weight: 2, telegraph: 右爪泛起紅光}
+phases:                     # 選填，hp_below 依序遞減
+  - hp_below: 0.6           # HP 降到上限的 60%（含）以下時進入
+    line: 獸王仰天長嚎        # 進入階段時的台詞
+    moves:
+      - {skill: ground_roar, weight: 1, telegraph: 深吸一口氣，胸口鼓起, heavy: true}
+enrage:                     # 選填
+  after: 6000               # 戰鬥第幾個 tick 起狂暴
+  attack_multiplier: 1.8    # 大於 1；狂暴後每段判定的傷害乘上此倍率
+  line: 獸王徹底發狂
+```
+
+- **階段（BOS-01）**：`phases` 的 `hp_below` 為大於 0、小於 1 的比例，必須逐階遞減；`moves` 與 `line` 必填，`moves` 規則同怪物的 `moves`。HP 降到「上限 × `hp_below`」（含）以下即進入該階段並送出階段事件（帶階段編號與台詞）；一次跨過多個門檻時直接進入最深的階段，只送一個事件；已被擊敗不換階段，也不會回到前一階段。進行中的動作照常完成，換用新招式組從下一次選招開始。同一招式出現在多個階段時，預兆文字與 `heavy` 必須相同；階段不改變怪物的能力值。
+- **預兆（BOS-02）**：沿用怪物 `moves` 的 `telegraph`（開始出招的事件已帶預兆文字與判定 tick）。標記 `heavy: true` 的大招，其招式的 `windup` 必須為 20～40 tick（2～4 秒），讓玩家有反應時間；前搖不受隊伍人數縮放影響。
+- **範圍攻擊（BOS-03）**：`target: area` 的招式依 MON-03 的規則結算：每段判定對每位存活敵人各自結算迴避、招架、格擋；任一人招架成功即讓攻擊者進入破綻並取消剩餘段數；全員迴避則全部落空。自動戰鬥角色各自依能力與模式決定如何應對。
+- **狂暴（BOS-04）**：戰鬥 tick 到達 `after` 時送出狂暴事件（帶台詞），只送一次；該 tick 起的判定傷害乘上 `attack_multiplier`（乘在招式倍率上，防禦照常扣除）。爬塔的每一關各自計時。
+- 戰報新增 `phase_change`、`enrage` 兩種句型（代換欄位新增 `{line}`，為台詞）。
 
 ## 2. BOSS 機制
 

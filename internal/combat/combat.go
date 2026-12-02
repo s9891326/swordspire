@@ -106,6 +106,9 @@ type Fighter struct {
 	Moves []Move
 	// Auto 非 nil 時由引擎依戰鬥模式下指令，不可與 Moves 並用。
 	Auto *Auto
+	// Phases 是怪物的後續階段，Moves 是第一階段；Enrage 為 nil 表示不會狂暴。
+	Phases []BossPhase
+	Enrage *Enrage
 	// Carry 非 nil 時以這些 HP 與 SP 進場，而不是全滿；用於爬塔的下一關。
 	Carry *Vitals
 }
@@ -159,8 +162,10 @@ type fighter struct {
 	parriers []*fighter // 造成這次破綻的招架者
 	switched bool       // 這次破綻已有隊友接手
 	// 以下只用於怪物 AI。
-	usedAt map[string]Tick // 劍技 ID → 最近一次施放的 tick
-	threat map[string]int  // 敵人 ID → 仇恨
+	usedAt  map[string]Tick // 劍技 ID → 最近一次施放的 tick
+	phase   int             // 已進入的後續階段數
+	enraged bool            // 已狂暴
+	threat  map[string]int  // 敵人 ID → 仇恨
 	// 以下只用於自動戰鬥。
 	mode    Mode       // 目前生效的戰鬥模式，非自動戰鬥角色為空
 	pending []pending  // 已決定、等待下指令的防禦
@@ -209,7 +214,10 @@ func New(rules Rules, fighters []Fighter, rng Random) (*Battle, error) {
 		f.Weaknesses = slices.Clone(f.Weaknesses)
 		f.Skills = slices.Clone(f.Skills)
 		f.Defenses = f.Defenses.clone()
+
 		f.Moves = slices.Clone(f.Moves)
+		f.Phases = f.clonePhases()
+		f.Enrage = clonePointer(f.Enrage)
 		f.Items = slices.Clone(f.Items)
 		f.Auto = clonePointer(f.Auto)
 		f.Carry = clonePointer(f.Carry)
@@ -322,6 +330,9 @@ func (f Fighter) validate() error {
 			return fmt.Errorf("道具 %q 重複", i.ID)
 		}
 		items[i.ID] = true
+	}
+	if err := f.validatePhases(seen); err != nil {
+		return err
 	}
 	if err := validateMoves(f.Moves, seen); err != nil {
 		return err

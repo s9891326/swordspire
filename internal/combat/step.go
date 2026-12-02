@@ -49,6 +49,8 @@ const (
 	EventGuardBroken     EventKind = "guard_broken"     // ActorID 的 SP 歸零而破防
 	EventSwitched        EventKind = "switched"         // ActorID 接手招架者 TargetID
 	EventModeChanged     EventKind = "mode_changed"     // ActorID 臨時改為 Mode
+	EventPhaseChanged    EventKind = "phase_changed"    // ActorID 進入第 Phase 階段，台詞見 Line
+	EventEnraged         EventKind = "enraged"          // ActorID 狂暴，台詞見 Line
 	EventRevived         EventKind = "revived"          // ActorID 過關後起身，HP 為 TargetHP
 	EventItemUsed        EventKind = "item_used"        // ActorID 的道具對 TargetID 生效
 	EventBattleEnded     EventKind = "battle_ended"     // 戰鬥結束，勝方是 Team
@@ -95,11 +97,14 @@ type Event struct {
 	Telegraph  string // 預兆文字
 	Mode       Mode   // 只用於 EventModeChanged
 	Team       string // 只用於 EventBattleEnded，同歸於盡時為空
+	Phase      int    // 只用於 EventPhaseChanged，進入的階段（從 1 起算）
+	Line       string // 只用於 EventPhaseChanged 與 EventEnraged 的台詞
 }
 
 // Step 推進一個 tick 並回傳這個 tick 發生的事件，依序處理：
 //
 //  1. 處理到期的階段：硬直與破綻結束、防禦架勢生效、防禦窗口關閉。
+//     接著到達狂暴時限的怪物狂暴。
 //  2. 依傳入順序處理指令，接著依進場順序讓可行動的怪物 AI 下指令，
 //     再依進場順序讓自動戰鬥角色下指令。攻擊被接受時，被指向的自動戰鬥角色立即決定防禦。
 //  3. 結算本 tick 到期的判定。同一 tick 的判定視為同時發生：
@@ -108,7 +113,7 @@ type Event struct {
 //     範圍攻擊打中此時所有存活的敵人。
 //     接著依進場順序讓到期的道具生效；同一 tick 倒地者的道具不生效。
 //     招架者的隊友命中先前 tick 起破綻的敵人時享有切換加成。
-//  4. 某隊未倒地者只剩自動防禦時，改為自動戰鬥。
+//  4. HP 降到門檻的怪物進入下一階段。某隊未倒地者只剩自動防禦時，改為自動戰鬥。
 //  5. 依各人此時的階段回復 SP；格擋中改為消耗 SP，歸零即破防。
 //  6. 有人倒地且存活的隊伍不超過一個時戰鬥結束：勝方倒地的角色起身，送出結束事件。
 //
@@ -120,6 +125,7 @@ func (b *Battle) Step(commands ...Command) []Event {
 	for _, f := range b.order {
 		events = append(events, b.expire(f)...)
 	}
+	events = append(events, b.enrage()...)
 	for _, c := range commands {
 		events = append(events, b.accept(c)...)
 	}
@@ -168,6 +174,7 @@ func (b *Battle) Step(commands ...Command) []Event {
 		}
 	}
 
+	events = append(events, b.advancePhases()...)
 	events = append(events, b.switchModes()...)
 
 	for _, f := range b.order {
@@ -367,6 +374,9 @@ func (b *Battle) hit(actor, target *fighter, e *Event) {
 	}
 	if e.Switch {
 		in.Break = b.rules.SwitchMultiplier
+	}
+	if actor.enraged {
+		in.Multiplier *= actor.Enrage.Multiplier
 	}
 	if b.rng.Float64() < b.rules.CriticalChance+actor.CriticalBonus {
 		e.Critical = true

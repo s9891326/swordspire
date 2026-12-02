@@ -35,7 +35,31 @@ type Monster struct {
 	Moves      []Move
 	Drops      []Drop
 	Rewards    Rewards
+	// Phases 是 BOSS 的後續階段，HPBelow 由大到小；沒有階段的怪物為空。Moves 是第一階段。
+	Phases []Phase
+	// Enrage 為 nil 表示不會狂暴。
+	Enrage *Enrage
 }
+
+// Phase 是 BOSS 的一個後續階段：HP 降到上限的 HPBelow 倍（含）以下時換用這組招式。
+type Phase struct {
+	HPBelow float64 // 大於 0、小於 1
+	Line    string  // 進入階段時的台詞
+	Moves   []Move
+}
+
+// Enrage 是狂暴：戰鬥超過 After tick 後，怪物的傷害乘上 AttackMultiplier。
+type Enrage struct {
+	After            int
+	AttackMultiplier float64 // 大於 1
+	Line             string
+}
+
+// 大招（heavy）的前搖範圍，單位是 tick：2 到 4 秒。
+const (
+	HeavyWindupMin = 20
+	HeavyWindupMax = 40
+)
 
 // Rewards 是擊敗怪物固定取得的經驗與晶幣。
 type Rewards struct {
@@ -55,6 +79,7 @@ type Move struct {
 	SkillID   string
 	Weight    int    // AI 選招權重
 	Telegraph string // 發動前顯示的預兆文字
+	Heavy     bool   // 大招：前搖須為 HeavyWindupMin 到 HeavyWindupMax
 }
 
 // Drop 是掉落表的一項。
@@ -171,20 +196,34 @@ func parseMonster(o *object, id string, c *Content) Monster {
 	if moves != nil && len(moves) == 0 {
 		o.failField("moves", "至少需要一個招式")
 	}
-	for _, e := range moves {
-		mo := e.object()
-		if mo == nil {
+	m.Moves = parseMoves(moves, c)
+
+	for _, e := range o.optionalList("phases") {
+		p := e.object()
+		if p == nil {
 			continue
 		}
-		skill := mo.str("skill")
-		if _, ok := c.Skills[skill]; skill != "" && !ok {
-			mo.failField("skill", "找不到招式 %q", skill)
+		phase := Phase{HPBelow: p.openRatio("hp_below"), Line: p.str("line")}
+		list := p.list("moves")
+		if list != nil && len(list) == 0 {
+			p.failField("moves", "至少需要一個招式")
 		}
-		if skill != "" && slices.ContainsFunc(m.Moves, func(prev Move) bool { return prev.SkillID == skill }) {
-			mo.failField("skill", "重複的招式 %q", skill)
+		phase.Moves = parseMoves(list, c)
+		prev := 1.0
+		if n := len(m.Phases); n > 0 {
+			prev = m.Phases[n-1].HPBelow
 		}
-		m.Moves = append(m.Moves, Move{SkillID: skill, Weight: mo.integer("weight", 1), Telegraph: mo.str("telegraph")})
-		mo.done()
+		if phase.HPBelow != 0 && phase.HPBelow >= prev {
+			p.failField("hp_below", "必須小於前一階段的門檻 %v", prev)
+		}
+		p.done()
+		m.Phases = append(m.Phases, phase)
+	}
+	checkTelegraphs(m, o)
+
+	if en := o.optionalObject("enrage"); en != nil {
+		m.Enrage = &Enrage{After: en.integer("after", 1), AttackMultiplier: en.multiplier("attack_multiplier"), Line: en.str("line")}
+		en.done()
 	}
 
 	if r := o.object("rewards"); r != nil {
@@ -320,4 +359,51 @@ func (l *loader) readList(name string) []element {
 		root.fail("清單是空的")
 	}
 	return items
+}
+
+// parseMoves 讀取一組招式。
+func parseMoves(list []element, c *Content) []Move {
+	var moves []Move
+	for _, e := range list {
+		mo := e.object()
+		if mo == nil {
+			continue
+		}
+		skill := mo.str("skill")
+		def, known := c.Skills[skill]
+		if skill != "" && !known {
+			mo.failField("skill", "找不到招式 %q", skill)
+		}
+		if skill != "" && slices.ContainsFunc(moves, func(prev Move) bool { return prev.SkillID == skill }) {
+			mo.failField("skill", "重複的招式 %q", skill)
+		}
+		move := Move{SkillID: skill, Weight: mo.integer("weight", 1), Telegraph: mo.str("telegraph"), Heavy: mo.optionalBoolean("heavy")}
+		if move.Heavy && known && (def.Windup < HeavyWindupMin || def.Windup > HeavyWindupMax) {
+			mo.failField("heavy", "大招 %q 的前搖是 %d tick，必須介於 %d 與 %d", skill, def.Windup, HeavyWindupMin, HeavyWindupMax)
+		}
+		moves = append(moves, move)
+		mo.done()
+	}
+	return moves
+}
+
+// checkTelegraphs 確認同一招式在各階段的預兆文字與大招標記一致：引擎每個招式只有一份預兆。
+func checkTelegraphs(m Monster, o *object) {
+	first := map[string]Move{}
+	groups := [][]Move{m.Moves}
+	for _, p := range m.Phases {
+		groups = append(groups, p.Moves)
+	}
+	for _, g := range groups {
+		for _, mv := range g {
+			if prev, ok := first[mv.SkillID]; ok && (prev.Telegraph != mv.Telegraph || prev.Heavy != mv.Heavy) {
+				o.child("phases", o.fields["phases"]).fail("招式 %q 在各階段的預兆文字與 heavy 必須相同", mv.SkillID)
+			}
+		}
+		for _, mv := range g {
+			if _, ok := first[mv.SkillID]; !ok {
+				first[mv.SkillID] = mv
+			}
+		}
+	}
 }

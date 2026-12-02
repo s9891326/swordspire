@@ -23,6 +23,8 @@
     item_revive: ["✚ {actor} {skill} → {target}｜復活｜HP {hp}/{max_hp}"]
     revived: ["◆ {actor} 起身｜HP {hp}/{max_hp}"]
     mode_changed: ["◆ {actor} → 自動戰鬥"]
+    phase_change: ["◆ {actor} 階段轉換｜{line}"]
+    enrage: ["◆ {actor} 狂暴｜{line}"]
     victory: ["◆ 過關"]
     wipe: ["◆ 全滅"]
     label_basic_attack: ["普攻"]
