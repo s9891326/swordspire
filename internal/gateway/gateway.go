@@ -428,7 +428,7 @@ func (g *Gateway) hero(accountID int64, sheet account.Sheet) battle.Hero {
 	return battle.Hero{
 		Name: sheet.Name, WeaponID: sheet.WeaponID, SkillIDs: sheet.SkillIDs,
 		HP: sheet.Stats.HP, SP: sheet.Stats.SP, Attack: sheet.Stats.Attack, Defense: sheet.Stats.Defense,
-		Strength: sheet.Stats.Strength, Agility: sheet.Stats.Agility,
+		Strength: sheet.Stats.Strength, Agility: sheet.Stats.Agility, Effects: sheet.Stats.Effects,
 		Items:   maps.Clone(sheet.Items),
 		Settle:  g.settle(accountID, sheet.WeaponID),
 		Abandon: func() { g.parties.Expire(accountID) },

@@ -94,3 +94,29 @@ test("結算列出武器耐久，歸零時提醒損壞", () => {
   assert.ok(broken.includes("武器損壞！下次出發攻擊力減半，請換一把武器"));
   assert.deepEqual(settlementLines({ ...settlement, wear: 0, durability: 240, max_durability: 240 }), settlementLines(settlement));
 });
+
+test("裝備顯示稀有度與飾品特效，普通不標示", () => {
+  const base = { attack: 0, defense: 0, strength: 0, agility: 0, enhance: 0, durability: 60, max_durability: 60 };
+  const c = {
+    equipment: [
+      {
+        ...base,
+        id: 1,
+        item: { id: "r", name: "反擊徽章" },
+        kind: "accessory",
+        slot: "accessory_1",
+        strength: 1,
+        rarity: "rare",
+        effects: ["招架後 3.0 秒內攻擊 +25%"],
+      },
+      { ...base, id: 2, item: { id: "b", name: "護衣" }, kind: "body", slot: "body", defense: 2, rarity: "common", effects: [] },
+    ],
+  } as unknown as Character;
+  assert.deepEqual(
+    equipmentRows(c).map((r) => r.text),
+    [
+      "［身體］護衣・防禦 +2・耐久 60/60",
+      "［飾品一］【稀有】反擊徽章・力量 +1・招架後 3.0 秒內攻擊 +25%・耐久 60/60",
+    ],
+  );
+});

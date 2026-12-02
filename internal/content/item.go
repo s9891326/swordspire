@@ -1,6 +1,11 @@
 package content
 
-import "slices"
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+)
 
 // ItemKind 是道具分類。
 type ItemKind string
@@ -20,10 +25,26 @@ type Item struct {
 	// Price 是商店的販售價（玩家買入），0 代表商店不販售；SellPrice 是商店的收購價，0 代表不收購。
 	Price     int
 	SellPrice int
+	// Rarity 是稀有度，省略時為普通。
+	Rarity Rarity
 	// Consumable 只用於消耗品，Equipment 只用於裝備。
 	Consumable *Consumable
 	Equipment  *Equipment
 }
+
+// Rarity 是道具的稀有度，由低到高。
+type Rarity string
+
+// 稀有度。
+const (
+	RarityCommon    Rarity = "common"    // 普通
+	RarityFine      Rarity = "fine"      // 精良
+	RarityRare      Rarity = "rare"      // 稀有
+	RarityEpic      Rarity = "epic"      // 史詩
+	RarityLegendary Rarity = "legendary" // 傳說
+)
+
+var rarities = []Rarity{RarityCommon, RarityFine, RarityRare, RarityEpic, RarityLegendary}
 
 // Effect 是消耗品的效果。
 type Effect string
@@ -70,6 +91,46 @@ type Equipment struct {
 	Strength   int
 	Agility    int
 	Durability int // 耐久上限
+	// Effects 是飾品特效，只有飾品可以設定。
+	Effects Effects
+}
+
+// Effects 是飾品特效的數值；沒有設定的特效為零值。多件飾品的特效以 Add 合併。
+type Effects struct {
+	// DodgeChance 加在自動戰鬥的迴避機率上，0 到 1。
+	DodgeChance float64
+	// SPRegen 是每 10 tick 額外回復的 SP。
+	SPRegen int
+	// ParryAttack 是招架成功後攻擊力提升的比例，持續 ParryDuration tick。
+	ParryAttack   float64
+	ParryDuration int
+}
+
+// Describe 回傳每種已設定的特效說明，供角色頁顯示。
+func (e Effects) Describe() []string {
+	var out []string
+	if e.DodgeChance > 0 {
+		out = append(out, fmt.Sprintf("自動迴避率 +%s%%", percent(e.DodgeChance)))
+	}
+	if e.SPRegen > 0 {
+		out = append(out, fmt.Sprintf("SP 回復 +%d／秒", e.SPRegen))
+	}
+	if e.ParryAttack > 0 {
+		out = append(out, fmt.Sprintf("招架後 %.1f 秒內攻擊 +%s%%", float64(e.ParryDuration)/10, percent(e.ParryAttack)))
+	}
+	return out
+}
+
+func percent(v float64) string { return strconv.FormatFloat(v*100, 'f', -1, 64) }
+
+// Add 回傳合併 o 之後的特效：機率、回復量與提升比例相加，持續時間取較長者。
+func (e Effects) Add(o Effects) Effects {
+	return Effects{
+		DodgeChance:   e.DodgeChance + o.DodgeChance,
+		SPRegen:       e.SPRegen + o.SPRegen,
+		ParryAttack:   e.ParryAttack + o.ParryAttack,
+		ParryDuration: max(e.ParryDuration, o.ParryDuration),
+	}
 }
 
 // ItemStack 是一種道具與數量。
@@ -81,6 +142,7 @@ type ItemStack struct {
 func parseItem(o *object, id string) Item {
 	item := Item{ID: id, Name: o.str("name"), Kind: ItemKind(o.str("kind")),
 		Price: o.optionalInteger("price", 0), SellPrice: o.optionalInteger("sell_price", 0)}
+	item.Rarity = parseRarity(o)
 	if item.Price > 0 && item.SellPrice > item.Price {
 		o.failField("sell_price", "收購價 %d 不可高於販售價 %d", item.SellPrice, item.Price)
 	}
@@ -94,6 +156,23 @@ func parseItem(o *object, id string) Item {
 		o.failField("kind", "未知的分類 %q（可用 %s、%s、%s）", item.Kind, KindMaterial, KindConsumable, KindEquipment)
 	}
 	return item
+}
+
+// parseRarity 讀取稀有度；省略時為普通。
+func parseRarity(o *object) Rarity {
+	if _, ok := o.fields["rarity"]; !ok {
+		return RarityCommon
+	}
+	r := Rarity(o.str("rarity"))
+	if r != "" && !slices.Contains(rarities, r) {
+		names := make([]string, len(rarities))
+		for i, v := range rarities {
+			names[i] = string(v)
+		}
+		o.failField("rarity", "未知的稀有度 %q（可用 %s）", r, strings.Join(names, "、"))
+		return RarityCommon
+	}
+	return r
 }
 
 func parseConsumable(parent *object, key string) *Consumable {
@@ -133,7 +212,32 @@ func parseEquipment(parent *object, key string) *Equipment {
 	e.Strength = o.integer("strength", 0)
 	e.Agility = o.integer("agility", 0)
 	e.Durability = o.integer("durability", 1)
+	if fx := o.optionalObject("effects"); fx != nil {
+		if e.Slot != SlotAccessory {
+			o.failField("effects", "只有飾品可以設定特效")
+		}
+		e.Effects = parseEffects(fx)
+	}
 	return e
+}
+
+// parseEffects 讀取飾品特效；至少要設定一種。
+func parseEffects(o *object) Effects {
+	defer o.done()
+	var fx Effects
+	if _, ok := o.fields["dodge_chance"]; ok {
+		fx.DodgeChance = o.chance("dodge_chance")
+	}
+	fx.SPRegen = o.optionalInteger("sp_regen", 1)
+	if p := o.optionalObject("parry_attack"); p != nil {
+		fx.ParryAttack = p.positive("ratio")
+		fx.ParryDuration = p.integer("duration", 1)
+		p.done()
+	}
+	if len(o.keys) == 0 {
+		o.child("effects", o.node).fail("至少要設定一種特效")
+	}
+	return fx
 }
 
 // parseStarterEquipment 讀取武器的起始裝備：部位不重複、手持裝備需屬於這把武器，且一定要有主手。

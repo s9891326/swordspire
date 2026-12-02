@@ -187,10 +187,18 @@ func (f *fighter) guarding(kind CommandKind) bool {
 	return f.Phase == PhaseGuard && f.action.kind == kind
 }
 
+// boosted 回報 f 在 tick 這一刻是否享有招架後的攻擊提升。
+func (f *fighter) boosted(tick Tick) bool {
+	return f.ParryBoost != nil && f.boostedUntil > 0 && tick <= f.boostedUntil
+}
+
 // parry 讓 actor 的攻擊被 target 招架：取消剩餘段數並進入破綻。
 func (b *Battle) parry(actor, target *fighter) []Event {
 	// 招架者的窗口到本 tick 所有判定結束後才關閉。
 	target.parried = true
+	if boost := target.ParryBoost; boost != nil {
+		target.boostedUntil = b.tick + boost.Duration
+	}
 	actor.addThreat(target.ID, b.rules.ParryThreat)
 	// 同一 tick 內已被擊敗的攻擊者不處理。
 	if actor.Phase == PhaseDefeated {

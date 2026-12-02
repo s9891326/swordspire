@@ -81,10 +81,11 @@ type Hero struct {
 	Strength int
 	Agility  int
 	Defense  int
-	SkillIDs []string       // 可使用的劍技，需屬於這把武器
-	Mode     combat.Mode    // 出發時選擇的戰鬥模式，空值是自動戰鬥
-	Items    map[string]int // 帶進戰鬥的道具 ID → 數量；戰鬥中用不到的道具忽略
-	Settle   Settle         // nil 時不保存這位角色的結果
+	Effects  content.Effects // 飾品特效，已合併
+	SkillIDs []string        // 可使用的劍技，需屬於這把武器
+	Mode     combat.Mode     // 出發時選擇的戰鬥模式，空值是自動戰鬥
+	Items    map[string]int  // 帶進戰鬥的道具 ID → 數量；戰鬥中用不到的道具忽略
+	Settle   Settle          // nil 時不保存這位角色的結果
 	// Abandon 在角色超過重連時限時由房間 goroutine 呼叫，不可呼叫這個房間的方法；可為 nil。
 	Abandon func()
 }
@@ -235,6 +236,7 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand, opts ...Option) (*Ro
 		if err != nil {
 			return nil, fmt.Errorf("建立戰鬥房間: %w", err)
 		}
+		applyEffects(&player, hero.Effects)
 		r.base = append(r.base, player)
 		r.players = append(r.players, id)
 		r.chosen[id], r.modes[id] = mode, mode
@@ -249,6 +251,15 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand, opts ...Option) (*Ro
 		return nil, err
 	}
 	return r, nil
+}
+
+// applyEffects 把飾品特效套用到角色上。
+func applyEffects(f *combat.Fighter, fx content.Effects) {
+	f.SPRegenBonus = fx.SPRegen
+	f.Auto.DodgeBonus = fx.DodgeChance
+	if fx.ParryAttack > 0 {
+		f.ParryBoost = &combat.ParryBoost{Ratio: fx.ParryAttack, Duration: combat.Tick(fx.ParryDuration)}
+	}
 }
 
 // newStage 依目前的樓層、帶入的 HP / SP 與道具建立這一關的戰鬥。

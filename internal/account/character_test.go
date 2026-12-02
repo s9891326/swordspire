@@ -73,6 +73,8 @@ func newCharacters(t *testing.T) (*Characters, memCharacters, *content.Content) 
 		t.Fatal(err)
 	}
 	store := memCharacters{}
+	// 收據以 store 的位址為鍵；舊 store 被回收後位址可能重用，所以每個新 store 都清掉舊收據。
+	clear(receipts)
 	return NewCharacters(store, c), store, c
 }
 

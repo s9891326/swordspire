@@ -378,6 +378,9 @@ func (b *Battle) hit(actor, target *fighter, e *Event) {
 	if actor.enraged {
 		in.Multiplier *= actor.Enrage.Multiplier
 	}
+	if actor.boosted(b.tick) {
+		in.Multiplier *= 1 + actor.ParryBoost.Ratio
+	}
 	if b.rng.Float64() < b.rules.CriticalChance+actor.CriticalBonus {
 		e.Critical = true
 		in.Critical = b.rules.CriticalMultiplier

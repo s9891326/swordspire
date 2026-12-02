@@ -46,3 +46,26 @@
   sell_price: 60
   kind: equipment
   equipment: {slot: accessory, attack: 0, defense: 0, strength: 2, agility: 0, durability: 60}
+
+# 飾品特效 effects：dodge_chance（自動迴避率加成）、sp_regen（每秒額外 SP）、
+# parry_attack（招架後 duration tick 內攻擊提升 ratio）。稀有度 rarity 省略時為 common。
+- id: wind_ring
+  name: 疾風指環
+  sell_price: 80
+  rarity: fine
+  kind: equipment
+  equipment: {slot: accessory, attack: 0, defense: 0, strength: 0, agility: 1, durability: 60, effects: {dodge_chance: 0.08}}
+
+- id: calm_pendant
+  name: 靜息墜飾
+  sell_price: 120
+  rarity: rare
+  kind: equipment
+  equipment: {slot: accessory, attack: 0, defense: 0, strength: 0, agility: 0, durability: 60, effects: {sp_regen: 3}}
+
+- id: riposte_badge
+  name: 反擊徽章
+  sell_price: 200
+  rarity: rare
+  kind: equipment
+  equipment: {slot: accessory, attack: 0, defense: 0, strength: 1, agility: 0, durability: 60, effects: {parry_attack: {ratio: 0.25, duration: 30}}}

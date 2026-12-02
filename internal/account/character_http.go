@@ -36,6 +36,8 @@ type equipmentBody struct {
 	Durability    int               `json:"durability"`
 	MaxDurability int               `json:"max_durability"`
 	SellPrice     int               `json:"sell_price"` // 商店收購價，0 代表不收購
+	Rarity        content.Rarity    `json:"rarity"`
+	Effects       []string          `json:"effects"` // 飾品特效說明，沒有特效時為空
 }
 
 type characterBody struct {
@@ -165,10 +167,14 @@ func (s *Characters) body(sheet Sheet) characterBody {
 			ID: e.ID, Item: namedBody{ID: e.ItemID, Name: e.ItemID}, Slot: e.Slot,
 			Attack: e.Attack, Defense: e.Defense, Strength: e.Strength, Agility: e.Agility,
 			Enhance: e.Enhance, Durability: e.Durability, MaxDurability: e.MaxDurability,
-			SellPrice: item.SellPrice,
+			SellPrice: item.SellPrice, Rarity: item.Rarity, Effects: []string{},
+		}
+		if body.Rarity == "" {
+			body.Rarity = content.RarityCommon // 內容移除後仍顯示持有的裝備
 		}
 		if item.Equipment != nil {
 			body.Item.Name, body.Kind = item.Name, item.Equipment.Slot
+			body.Effects = append(body.Effects, item.Equipment.Effects.Describe()...)
 		}
 		out.Equipment = append(out.Equipment, body)
 	}

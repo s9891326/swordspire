@@ -30,6 +30,10 @@ export interface Equipment {
   max_durability: number;
   /** 商店收購價，0 代表不收購。 */
   sell_price: number;
+  /** 稀有度；舊資料沒有這個欄位時視為普通。 */
+  rarity?: "common" | "fine" | "rare" | "epic" | "legendary";
+  /** 飾品特效說明。 */
+  effects?: string[];
 }
 
 /** /api/character 的回應，欄位定義以 internal/account/character_http.go 為準。 */

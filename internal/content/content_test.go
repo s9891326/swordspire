@@ -2,6 +2,7 @@ package content
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"reflect"
 	"slices"
@@ -172,10 +173,10 @@ func TestLoad(t *testing.T) {
 			Level:        LevelCurve{Max: 20, ExpBase: 60, ExpStep: 40},
 		},
 		Items: map[string]Item{
-			"fang": {ID: "fang", Name: "狼牙", Kind: KindMaterial},
-			"tonic": {ID: "tonic", Name: "藥水", Kind: KindConsumable,
+			"fang": {ID: "fang", Name: "狼牙", Kind: KindMaterial, Rarity: RarityCommon},
+			"tonic": {ID: "tonic", Name: "藥水", Kind: KindConsumable, Rarity: RarityCommon,
 				Consumable: &Consumable{Effect: EffectHeal, Ratio: 0.5, Windup: 5, Recovery: 3, Cooldown: 80}},
-			"blade": {ID: "blade", Name: "短刃", Kind: KindEquipment,
+			"blade": {ID: "blade", Name: "短刃", Kind: KindEquipment, Rarity: RarityCommon,
 				Equipment: &Equipment{Slot: SlotMainHand, WeaponID: "fang_blade", Attack: 10, Durability: 50}},
 		},
 		Monsters: map[string]Monster{"wolf": {
@@ -362,6 +363,36 @@ func TestLoadErrors(t *testing.T) {
 			"未知道具分類",
 			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: junk}\n"},
 			[]string{`[0].kind: 未知的分類 "junk"`},
+		},
+		{
+			"未知的稀有度",
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: material, rarity: mythic}\n"},
+			[]string{`[0].rarity: 未知的稀有度 "mythic"`},
+		},
+		{
+			"非飾品設定特效",
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: body, durability: 5, effects: {sp_regen: 2}}}\n"},
+			[]string{"[0].equipment.effects: 只有飾品可以設定特效"},
+		},
+		{
+			"特效不可為空",
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: accessory, durability: 5, effects: {}}}\n"},
+			[]string{"至少要設定一種特效"},
+		},
+		{
+			"迴避率超過 1",
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: accessory, durability: 5, effects: {dodge_chance: 1.5}}}\n"},
+			[]string{"[0].equipment.effects.dodge_chance"},
+		},
+		{
+			"招架提升缺持續時間",
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: accessory, durability: 5, effects: {parry_attack: {ratio: 0.2}}}}\n"},
+			[]string{"duration: 缺少必填欄位"},
+		},
+		{
+			"未知的特效",
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: accessory, durability: 5, effects: {luck: 3}}}\n"},
+			[]string{"luck: 未知的欄位"},
 		},
 		{
 			"收購價高於販售價",
@@ -618,5 +649,47 @@ func TestFloorRules(t *testing.T) {
 		if _, ok := r.FloorMonsters(floor); ok {
 			t.Errorf("FloorMonsters(%d) 應該沒有內容", floor)
 		}
+	}
+}
+
+func TestProjectAccessoryEffects(t *testing.T) {
+	c, err := Load(os.DirFS("../../content"))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	tests := []struct {
+		id     string
+		rarity Rarity
+		want   Effects
+	}{
+		{"wind_ring", RarityFine, Effects{DodgeChance: 0.08}},
+		{"calm_pendant", RarityRare, Effects{SPRegen: 3}},
+		{"riposte_badge", RarityRare, Effects{ParryAttack: 0.25, ParryDuration: 30}},
+		{"fang_charm", RarityCommon, Effects{}},
+	}
+	for _, tt := range tests {
+		it := c.Items[tt.id]
+		if it.Rarity != tt.rarity || it.Equipment == nil || it.Equipment.Effects != tt.want {
+			t.Errorf("%s: rarity %q effects %+v，want %q %+v", tt.id, it.Rarity, it.Equipment, tt.rarity, tt.want)
+		}
+	}
+}
+
+func TestEffectsAddAndDescribe(t *testing.T) {
+	a := Effects{DodgeChance: 0.08, SPRegen: 3, ParryAttack: 0.25, ParryDuration: 30}
+	b := Effects{DodgeChance: 0.05, ParryAttack: 0.1, ParryDuration: 50}
+	got := a.Add(b)
+	want := Effects{DodgeChance: 0.13, SPRegen: 3, ParryAttack: 0.35, ParryDuration: 50}
+	if math.Abs(got.DodgeChance-want.DodgeChance) > 1e-9 || math.Abs(got.ParryAttack-want.ParryAttack) > 1e-9 ||
+		got.SPRegen != want.SPRegen || got.ParryDuration != want.ParryDuration {
+		t.Errorf("Add = %+v，want %+v", got, want)
+	}
+	desc := a.Describe()
+	wantDesc := []string{"自動迴避率 +8%", "SP 回復 +3／秒", "招架後 3.0 秒內攻擊 +25%"}
+	if !slices.Equal(desc, wantDesc) {
+		t.Errorf("Describe = %v，want %v", desc, wantDesc)
+	}
+	if got := (Effects{}).Describe(); len(got) != 0 {
+		t.Errorf("沒有特效時 Describe = %v", got)
 	}
 }
