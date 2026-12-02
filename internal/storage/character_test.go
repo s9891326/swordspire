@@ -182,8 +182,11 @@ func TestUpdateCharacterOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	sword := account.Equipment{ItemID: "iron_sword", Attack: 8, Durability: 100, MaxDurability: 100}
-	hero := account.Character{Name: "Snow", WeaponID: "sword_shield", Level: 1, Coins: 100, Equipment: []account.Equipment{sword}}
+	hero := account.Character{Name: "Snow", WeaponID: "sword_shield", Level: 1, Equipment: []account.Equipment{sword}}
 	if err := s.CreateCharacter(ctx, a.ID, hero); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateCharacter(ctx, a.ID, func(c *account.Character) error { c.Coins = 100; return nil }); err != nil {
 		t.Fatal(err)
 	}
 	pay := func(c *account.Character) error { c.Coins -= 30; return nil }
