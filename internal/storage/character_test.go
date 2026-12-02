@@ -170,3 +170,56 @@ func TestEquipment(t *testing.T) {
 		t.Errorf("失敗後 = %+v, %v", after, err)
 	}
 }
+
+func TestUpdateCharacterOnce(t *testing.T) {
+	ctx := context.Background()
+	s := open(t, storagetest.URL(t))
+	if err := s.Migrate(ctx, migrations.Files); err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.CreateAccount(ctx, "alice", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sword := account.Equipment{ItemID: "iron_sword", Attack: 8, Durability: 100, MaxDurability: 100}
+	hero := account.Character{Name: "Snow", WeaponID: "sword_shield", Level: 1, Coins: 100, Equipment: []account.Equipment{sword}}
+	if err := s.CreateCharacter(ctx, a.ID, hero); err != nil {
+		t.Fatal(err)
+	}
+	pay := func(c *account.Character) error { c.Coins -= 30; return nil }
+
+	// 同一個請求編號同時送出多次，只執行一次。
+	var wg sync.WaitGroup
+	for range 6 {
+		wg.Go(func() {
+			if _, err := s.UpdateCharacterOnce(ctx, a.ID, "req-00000001", pay); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if c, err := s.Character(ctx, a.ID); err != nil || c.Coins != 70 {
+		t.Fatalf("重送後 = %+v, %v", c, err)
+	}
+
+	// 失敗會連同請求編號一起回復，之後可以重試。
+	boom := errors.New("boom")
+	if _, err := s.UpdateCharacterOnce(ctx, a.ID, "req-00000002", func(*account.Character) error { return boom }); !errors.Is(err, boom) {
+		t.Fatalf("err = %v", err)
+	}
+	if c, err := s.UpdateCharacterOnce(ctx, a.ID, "req-00000002", pay); err != nil || c.Coins != 40 {
+		t.Fatalf("重試 = %+v, %v", c, err)
+	}
+
+	// 從清單移除的裝備會被刪除（賣出）。
+	c, err := s.UpdateCharacterOnce(ctx, a.ID, "req-00000003", func(c *account.Character) error {
+		c.Equipment = nil
+		return nil
+	})
+	if err != nil || len(c.Equipment) != 0 {
+		t.Fatalf("賣出 = %+v, %v", c, err)
+	}
+	if got, err := s.Character(ctx, a.ID); err != nil || len(got.Equipment) != 0 {
+		t.Fatalf("讀回 = %+v, %v", got, err)
+	}
+}

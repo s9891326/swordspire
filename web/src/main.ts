@@ -8,12 +8,15 @@ import { appendLines, clearLines, replaceLines } from "./log.ts";
 import { reasonText } from "./party.ts";
 import { bindParty, renderParty, renderPartyList } from "./partyView.ts";
 import { loadStyle, saveStyle } from "./preference.ts";
-import type { Catalog, Character, Option as Choice, Party, ServerMessage, Settlement } from "./protocol.ts";
+import type { Catalog, Character, Option as Choice, Party, ServerMessage, Settlement, ShopItem } from "./protocol.ts";
 import { renderSheet } from "./sheet.ts";
+import { buy, fetchShop, RequestIds, sellEquipment, sellItem } from "./shop.ts";
+import { bindTabs, renderShop, showTab } from "./shopView.ts";
 import { type Anchor, applyMessage, type Battle, DEFAULT_STYLE, telegraphs } from "./state.ts";
 import { renderTelegraphs, updateCountdowns } from "./telegraph.ts";
 
 const storage = () => window.localStorage;
+const unreachable = "無法連到伺服器";
 
 const styleSelect = byId<HTMLSelectElement>("style");
 const weaponSelect = byId<HTMLSelectElement>("weapon");
@@ -28,8 +31,11 @@ let battle: Battle | null = null;
 let character: Character | null = null;
 /** 目前所在的隊伍；連線中斷就離開隊伍。 */
 let party: Party | null = null;
-/** 建立角色或分配屬性點的請求尚未回應。 */
+/** 建立角色、分配屬性點或買賣的請求尚未回應。 */
 let saving = false;
+/** 商店販售的道具；第一次打開商店時才讀取。 */
+let stock: ShopItem[] = [];
+const requestIds = new RequestIds();
 /** 已送出 battle.start、還沒收到回應。 */
 let starting = false;
 let seq = 0;
@@ -85,7 +91,39 @@ function showCharacter(next: Character | null): void {
   byId("create-form").hidden = next !== null;
   byId("sheet").hidden = next === null;
   if (next) renderSheet(next, (id, slot) => void save(() => equip(id, slot)));
+  renderTown();
   updateControls();
+}
+
+/** 重畫商店；商品還沒讀到時畫空的。 */
+function renderTown(): void {
+  if (!character) return;
+  renderShop(stock, character, saving, {
+    buy: (itemId, quantity) => void trade(`buy:${itemId}:${quantity}`, (id) => buy(itemId, quantity, id)),
+    sell: (key, quantity, equipmentId) => {
+      const request =
+        equipmentId === undefined
+          ? (id: string) => sellItem(key, quantity, id)
+          : (id: string) => sellEquipment(equipmentId, id);
+      void trade(`sell:${key}:${quantity}`, request);
+    },
+  });
+}
+
+async function loadStock(): Promise<void> {
+  if (stock.length > 0) return;
+  try {
+    stock = await fetchShop();
+    renderTown();
+  } catch {
+    notify("無法讀取商店商品。");
+  }
+}
+
+/** 買賣：連線中斷時重試沿用同一個請求編號，伺服器才不會重複扣款。 */
+async function trade(key: string, request: (requestId: string) => Promise<Character>): Promise<void> {
+  const reached = await save(() => request(requestIds.next(key)));
+  if (reached) requestIds.settled();
 }
 
 async function refreshCharacter(): Promise<void> {
@@ -96,19 +134,24 @@ async function refreshCharacter(): Promise<void> {
   }
 }
 
-/** 執行一個會改變角色的請求。 */
-async function save(request: () => Promise<Character>): Promise<void> {
-  if (saving) return;
+/** 執行一個會改變角色的請求；回傳是否收到伺服器的明確回應（成功或拒絕）。 */
+async function save(request: () => Promise<Character>): Promise<boolean> {
+  if (saving) return false;
   saving = true;
   notify("");
   updateControls();
+  let reached = true;
   try {
     showCharacter(await request());
   } catch (error) {
-    notify(error instanceof Error && !(error instanceof TypeError) ? error.message : "無法連到伺服器");
+    const known = error instanceof Error && !(error instanceof TypeError) && error.message !== unreachable;
+    reached = known;
+    notify(known ? (error as Error).message : unreachable);
   }
   saving = false;
+  renderTown();
   updateControls();
+  return reached;
 }
 
 function renderBattle(current: Battle): void {
@@ -338,6 +381,10 @@ byId("again").addEventListener("click", () => {
   void refreshCharacter();
 });
 retryButton.addEventListener("click", () => void boot());
+bindTabs((tab) => {
+  if (tab === "shop") void loadStock();
+});
+showTab("pack");
 bindParty(send, () => party, () => styleSelect.value);
 bindChat(send);
 

@@ -35,6 +35,7 @@ type equipmentBody struct {
 	Enhance       int               `json:"enhance"`
 	Durability    int               `json:"durability"`
 	MaxDurability int               `json:"max_durability"`
+	SellPrice     int               `json:"sell_price"` // 商店收購價，0 代表不收購
 }
 
 type characterBody struct {
@@ -64,8 +65,9 @@ type namedBody struct {
 
 type itemBody struct {
 	namedBody
-	Kind     content.ItemKind `json:"kind"`
-	Quantity int              `json:"quantity"`
+	Kind      content.ItemKind `json:"kind"`
+	Quantity  int              `json:"quantity"`
+	SellPrice int              `json:"sell_price"` // 商店收購價，0 代表不收購
 }
 
 type skillBody struct {
@@ -163,6 +165,7 @@ func (s *Characters) body(sheet Sheet) characterBody {
 			ID: e.ID, Item: namedBody{ID: e.ItemID, Name: e.ItemID}, Slot: e.Slot,
 			Attack: e.Attack, Defense: e.Defense, Strength: e.Strength, Agility: e.Agility,
 			Enhance: e.Enhance, Durability: e.Durability, MaxDurability: e.MaxDurability,
+			SellPrice: item.SellPrice,
 		}
 		if item.Equipment != nil {
 			body.Item.Name, body.Kind = item.Name, item.Equipment.Slot
@@ -174,7 +177,7 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		if item, ok := s.content.Items[id]; ok {
 			name, kind = item.Name, item.Kind
 		}
-		out.Items = append(out.Items, itemBody{namedBody: namedBody{ID: id, Name: name}, Kind: kind, Quantity: sheet.Items[id]})
+		out.Items = append(out.Items, itemBody{namedBody: namedBody{ID: id, Name: name}, Kind: kind, Quantity: sheet.Items[id], SellPrice: s.content.Items[id].SellPrice})
 	}
 	for i, id := range weapon.SkillIDs {
 		out.Skills = append(out.Skills, skillBody{

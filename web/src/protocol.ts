@@ -28,6 +28,8 @@ export interface Equipment {
   enhance: number;
   durability: number;
   max_durability: number;
+  /** 商店收購價，0 代表不收購。 */
+  sell_price: number;
 }
 
 /** /api/character 的回應，欄位定義以 internal/account/character_http.go 為準。 */
@@ -46,7 +48,7 @@ export interface Character {
   strength: number;
   agility: number;
   coins: number;
-  items: (Option & { kind: "material" | "consumable"; quantity: number })[];
+  items: (Option & { kind: "material" | "consumable"; quantity: number; sell_price: number })[];
   equipment: Equipment[];
   proficiency: number;
   skills: (Option & { unlock_at: number; unlocked: boolean })[];
@@ -177,3 +179,11 @@ export type ServerMessage =
   | { type: "battle.snapshot"; data: Snapshot }
   | { type: "battle.events"; data: Update }
   | { type: "error"; seq?: number; data: { code: string; message: string } };
+
+/** /api/shop 的一項販售道具。 */
+export interface ShopItem extends Option {
+  kind: "material" | "consumable" | "equipment";
+  /** 裝備的部位。 */
+  slot?: Equipment["kind"];
+  price: number;
+}

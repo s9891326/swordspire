@@ -355,6 +355,16 @@ func TestLoadErrors(t *testing.T) {
 			[]string{`[0].kind: 未知的分類 "junk"`},
 		},
 		{
+			"收購價高於販售價",
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: material, price: 5, sell_price: 6}\n"},
+			[]string{"[0].sell_price: 收購價 6 不可高於販售價 5"},
+		},
+		{
+			"價格為負數",
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: material, price: -1}\n"},
+			[]string{"[0].price:"},
+		},
+		{
 			"消耗品缺效果數值",
 			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: consumable, consumable: {effect: heal, windup: 1, recovery: 0, cooldown: 0}}\n"},
 			[]string{"[0].consumable.ratio: 缺少必填欄位"},
@@ -448,5 +458,21 @@ func TestLoadProjectContent(t *testing.T) {
 		if len(w.SkillIDs) != 4 {
 			t.Errorf("%s 的劍技數 = %d，want 4", id, len(w.SkillIDs))
 		}
+	}
+}
+
+func TestProjectItemPrices(t *testing.T) {
+	c, err := Load(os.DirFS("../../content"))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	// 起始裝備與起始消耗品商店都買得到，賣價不高於買價（Load 已驗證）。
+	for _, id := range []string{"healing_potion", "revive_crystal", "iron_sword", "iron_rapier", "iron_great_axe", "leather_armor"} {
+		if it := c.Items[id]; it.Price <= 0 || it.SellPrice <= 0 {
+			t.Errorf("%s 買價 %d 賣價 %d", id, it.Price, it.SellPrice)
+		}
+	}
+	if it := c.Items["wolf_pelt"]; it.Price != 0 || it.SellPrice <= 0 {
+		t.Errorf("素材只收購不販售：%+v", it)
 	}
 }
