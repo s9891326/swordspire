@@ -26,6 +26,8 @@ type Auto struct {
 	ParryChance float64
 	DodgeChance float64
 	BlockChance float64
+	// DodgeBonus 是飾品加在迴避機率上的值，0 到 1；武器不使用迴避（機率為 0）時沒有作用。
+	DodgeBonus float64
 }
 
 // AutoRules 是自動戰鬥共用的數值。
@@ -117,7 +119,7 @@ func (a Auto) validate() error {
 		return fmt.Errorf("未知的戰鬥模式 %q", a.Mode)
 	case a.Agility < 0:
 		return errors.New("敏捷不可為負")
-	case !within(a.ParryChance, 0, 1) || !within(a.DodgeChance, 0, 1) || !within(a.BlockChance, 0, 1):
+	case !within(a.ParryChance, 0, 1) || !within(a.DodgeChance, 0, 1) || !within(a.BlockChance, 0, 1) || !within(a.DodgeBonus, 0, 1):
 		return errors.New("防禦機率必須介於 0 到 1")
 	}
 	return nil
@@ -212,21 +214,21 @@ func (b *Battle) chooseDefense(f *fighter, attack Attack) (CommandKind, Tick, bo
 		return min(limit, base)
 	}
 	// 敏捷加成只套用在招架與迴避。
-	agile := func(base, bonus float64) float64 {
+	agile := func(base, bonus, extra float64) float64 {
 		if base == 0 {
 			return 0
 		}
-		return chance(base+float64(f.Auto.Agility)*rules.AgilityChance, bonus, rules.ReactionCap)
+		return chance(base+extra+float64(f.Auto.Agility)*rules.AgilityChance, bonus, rules.ReactionCap)
 	}
 	succeed := func(p float64) bool { return p > 0 && b.rng.Float64() < p }
 
 	d := f.Defenses
 	if r := d.Parry; r != nil && !attack.Unparryable && f.SP >= r.SPCost &&
-		succeed(agile(f.Auto.ParryChance, rules.DefendParryBonus)) {
+		succeed(agile(f.Auto.ParryChance, rules.DefendParryBonus, 0)) {
 		return CommandParry, r.Windup, true
 	}
 	if r := d.Dodge; r != nil && f.SP >= r.SPCost &&
-		succeed(agile(f.Auto.DodgeChance, rules.DefendDodgeBonus)) {
+		succeed(agile(f.Auto.DodgeChance, rules.DefendDodgeBonus, f.Auto.DodgeBonus)) {
 		return CommandDodge, r.Windup, true
 	}
 	if blk := d.Block; blk != nil && !attack.Unblockable && f.SP >= 1 &&

@@ -60,6 +60,8 @@ export const slotNames: Record<Slot, string> = {
   accessory_2: "飾品二",
 };
 
+const rarityNames = { common: "普通", fine: "精良", rare: "稀有", epic: "史詩", legendary: "傳說" };
+
 export interface EquipmentRow {
   id: number;
   text: string;
@@ -84,9 +86,10 @@ export function equipmentLabel(e: Equipment): string {
   ]
     .filter(([, value]) => value !== 0)
     .map(([name, value]) => `${name} +${value}`);
-  const name = e.enhance > 0 ? `${e.item.name} +${e.enhance}` : e.item.name;
+  const grade = e.rarity && e.rarity !== "common" ? `【${rarityNames[e.rarity]}】` : "";
+  const name = `${grade}${e.enhance > 0 ? `${e.item.name} +${e.enhance}` : e.item.name}`;
   const place = e.slot ? slotNames[e.slot] : "背包";
-  return [`［${place}］${name}`, ...bonuses, `耐久 ${e.durability}/${e.max_durability}`].join("・");
+  return [`［${place}］${name}`, ...bonuses, ...(e.effects ?? []), `耐久 ${e.durability}/${e.max_durability}`].join("・");
 }
 
 /** 部位與武器是否相符由伺服器判定；主手只能替換，不能卸下。 */

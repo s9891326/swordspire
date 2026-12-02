@@ -71,6 +71,8 @@ type Stats struct {
 	Defense  int
 	Strength int
 	Agility  int
+	// Effects 是穿在身上的飾品特效合併後的結果。
+	Effects content.Effects
 }
 
 // Sheet 是角色狀態與由遊戲數值算出的能力。
@@ -289,7 +291,11 @@ func (s *Characters) sheet(c Character) (Sheet, error) {
 		sheet.Stats.Defense += e.Defense
 		sheet.Stats.Strength += e.Strength
 		sheet.Stats.Agility += e.Agility
+		if def := s.content.Items[e.ItemID].Equipment; def != nil && def.Slot == content.SlotAccessory {
+			sheet.Stats.Effects = sheet.Stats.Effects.Add(def.Effects)
+		}
 	}
+	sheet.Stats.Effects.DodgeChance = min(1, sheet.Stats.Effects.DodgeChance)
 	for i, id := range w.SkillIDs {
 		if c.Proficiency[c.WeaponID] >= w.UnlockAt[i] {
 			sheet.SkillIDs = append(sheet.SkillIDs, id)

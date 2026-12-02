@@ -23,6 +23,8 @@
       chance: 0.15
     - item: revive_crystal
       chance: 0.03
+    - item: calm_pendant
+      chance: 0.04
 
 - id: thorn_boar
   name: 荊棘野豬
@@ -50,6 +52,8 @@
       chance: 0.1
     - item: revive_crystal
       chance: 0.03
+    - item: wind_ring
+      chance: 0.04
 
 - id: fang_king
   name: 裂牙獸王
@@ -106,3 +110,5 @@
       chance: 0.3
     - item: fang_charm
       chance: 0.2
+    - item: riposte_badge
+      chance: 0.25

@@ -102,6 +102,10 @@ type Fighter struct {
 	CriticalBonus float64
 	// BreakBonus 是招架成功時延長敵人破綻的時間。
 	BreakBonus Tick
+	// SPRegenBonus 是每 10 tick 額外回復的 SP，可行動與其他階段都適用。
+	SPRegenBonus int
+	// ParryBoost 非 nil 時，招架成功後的一段時間內這位參戰者的攻擊傷害提高。
+	ParryBoost *ParryBoost
 	// Moves 非空時由引擎的怪物 AI 在可行動時下指令，這種參戰者可以沒有普通攻擊。
 	Moves []Move
 	// Auto 非 nil 時由引擎依戰鬥模式下指令，不可與 Moves 並用。
@@ -111,6 +115,12 @@ type Fighter struct {
 	Enrage *Enrage
 	// Carry 非 nil 時以這些 HP 與 SP 進場，而不是全滿；用於爬塔的下一關。
 	Carry *Vitals
+}
+
+// ParryBoost 是招架成功後的攻擊提升。
+type ParryBoost struct {
+	Ratio    float64 // 傷害增加的比例，大於 0
+	Duration Tick    // 招架成功的 tick 到 tick+Duration 之間（含兩端）的判定享有提升，至少 1
 }
 
 // Vitals 是參戰者進場時的 HP 與 SP。
@@ -157,6 +167,7 @@ type fighter struct {
 	// 尚未滿 1 點的格擋消耗；解除架勢後保留，避免反覆格擋規避消耗。
 	drainProgress int
 	parried       bool // 本 tick 招架成功
+	boostedUntil  Tick // 招架後攻擊提升的最後一個 tick；0 表示從未招架成功
 	// 以下描述最近一次破綻，只在 PhaseBroken 時有意義。
 	brokenAt Tick       // 破綻開始的 tick
 	parriers []*fighter // 造成這次破綻的招架者
@@ -221,6 +232,7 @@ func New(rules Rules, fighters []Fighter, rng Random) (*Battle, error) {
 		f.Items = slices.Clone(f.Items)
 		f.Auto = clonePointer(f.Auto)
 		f.Carry = clonePointer(f.Carry)
+		f.ParryBoost = clonePointer(f.ParryBoost)
 		entry := &fighter{
 			Fighter:     f,
 			State:       State{HP: f.MaxHP, SP: f.MaxSP, Phase: PhaseReady},
@@ -299,8 +311,10 @@ func (f Fighter) validate() error {
 		return errors.New("HP 上限必須至少為 1")
 	case !within(f.CriticalBonus, 0, 1):
 		return errors.New("暴擊率加成必須介於 0 到 1")
-	case f.BreakBonus < 0:
-		return errors.New("破綻加成不可為負")
+	case f.BreakBonus < 0 || f.SPRegenBonus < 0:
+		return errors.New("破綻加成與 SP 回復加成不可為負")
+	case f.ParryBoost != nil && (!(f.ParryBoost.Ratio > 0) || f.ParryBoost.Duration < 1):
+		return errors.New("招架後攻擊提升的比例必須大於 0、持續時間至少 1")
 	case f.MaxSP < 0 || f.Attack < 0 || f.Strength < 0 || f.Defense < 0:
 		return errors.New("SP、攻擊力、力量、防禦不可為負")
 	case f.Carry != nil && (f.Carry.HP < 1 || f.Carry.HP > f.MaxHP || f.Carry.SP < 0 || f.Carry.SP > f.MaxSP):
