@@ -8,9 +8,11 @@ import { appendLines, clearLines, replaceLines } from "./log.ts";
 import { isLeader, reasonText } from "./party.ts";
 import { bindParty, renderParty, renderPartyList } from "./partyView.ts";
 import { loadStyle, saveStyle } from "./preference.ts";
-import type { Catalog, Character, Option as Choice, Party, ServerMessage, Settlement, ShopItem } from "./protocol.ts";
+import type { Catalog, Character, Option as Choice, Party, Recipes, ServerMessage, Settlement, ShopItem } from "./protocol.ts";
 import { bindRest, renderRest } from "./restView.ts";
 import { renderSheet } from "./sheet.ts";
+import { craft, fetchRecipes } from "./craft.ts";
+import { renderCraft } from "./craftView.ts";
 import { buy, fetchShop, RequestIds, sellEquipment, sellItem } from "./shop.ts";
 import { bindTabs, renderShop, showTab } from "./shopView.ts";
 import { type Anchor, applyMessage, type Battle, continueDelayMs, DEFAULT_STYLE, telegraphs } from "./state.ts";
@@ -36,6 +38,7 @@ let party: Party | null = null;
 let saving = false;
 /** 商店販售的道具；第一次打開商店時才讀取。 */
 let stock: ShopItem[] = [];
+let recipes: Recipes | null = null;
 const requestIds = new RequestIds();
 /** 已送出 battle.start、還沒收到回應。 */
 let starting = false;
@@ -97,9 +100,10 @@ function showCharacter(next: Character | null): void {
   updateControls();
 }
 
-/** 重畫商店；商品還沒讀到時畫空的。 */
+/** 重畫商店與製作頁；商品與配方還沒讀到時畫空的。 */
 function renderTown(): void {
   if (!character) return;
+  renderCraft(recipes, character, saving, (recipeId) => void trade(`craft:${recipeId}`, (id) => craft(recipeId, 1, id)).then(loadRecipes));
   renderShop(stock, character, saving, {
     buy: (itemId, quantity) => void trade(`buy:${itemId}:${quantity}`, (id) => buy(itemId, quantity, id)),
     sell: (key, quantity, equipmentId) => {
@@ -122,7 +126,16 @@ async function loadStock(): Promise<void> {
   }
 }
 
-/** 買賣：連線中斷時重試沿用同一個請求編號，伺服器才不會重複扣款。 */
+async function loadRecipes(): Promise<void> {
+  try {
+    recipes = await fetchRecipes();
+    renderTown();
+  } catch {
+    notify("無法讀取製作配方。");
+  }
+}
+
+/** 買賣與製作：連線中斷時重試沿用同一個請求編號，伺服器才不會重複扣款。 */
 async function trade(key: string, request: (requestId: string) => Promise<Character>): Promise<void> {
   const reached = await save(() => request(requestIds.next(key)));
   if (reached) requestIds.settled();
@@ -403,6 +416,7 @@ byId("again").addEventListener("click", () => {
 retryButton.addEventListener("click", () => void boot());
 bindTabs((tab) => {
   if (tab === "shop") void loadStock();
+  if (tab === "craft") void loadRecipes();
 });
 showTab("pack");
 bindParty(send, () => party, () => styleSelect.value);

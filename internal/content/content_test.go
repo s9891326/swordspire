@@ -134,6 +134,7 @@ func TestLoad(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	want := &Content{
+		Recipes: map[string]Recipe{},
 		Skills: map[string]Skill{"bite": {
 			ID: "bite", Name: "撲咬", AttackType: Pierce, Windup: 5, Hits: 1, HitInterval: 1,
 			Multiplier: 1, Recovery: 4, Interruptible: true,
@@ -691,5 +692,97 @@ func TestEffectsAddAndDescribe(t *testing.T) {
 	}
 	if got := (Effects{}).Describe(); len(got) != 0 {
 		t.Errorf("沒有特效時 Describe = %v", got)
+	}
+}
+
+func TestLoadRecipes(t *testing.T) {
+	const recipes = `- id: forge_blade
+  item: blade
+  coins: 20
+  materials: [{item: fang, quantity: 3}]
+  quality: {min: 90, max: 110}
+- id: brew_tonic
+  item: tonic
+  quantity: 2
+  coins: 5
+  materials: [{item: fang, quantity: 1}]
+`
+	c, err := Load(testFS(map[string]string{"recipes/basic.yaml": recipes}))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	want := map[string]Recipe{
+		"forge_blade": {ID: "forge_blade", ItemID: "blade", Quantity: 1, Coins: 20,
+			Materials: []ItemStack{{"fang", 3}}, Quality: &QualityRange{Min: 90, Max: 110}},
+		"brew_tonic": {ID: "brew_tonic", ItemID: "tonic", Quantity: 2, Coins: 5, Materials: []ItemStack{{"fang", 1}}},
+	}
+	if !reflect.DeepEqual(c.Recipes, want) {
+		t.Errorf("Recipes = %+v，want %+v", c.Recipes, want)
+	}
+}
+
+func TestLoadRecipeErrors(t *testing.T) {
+	const ok = "  coins: 5\n  materials: [{item: fang, quantity: 1}]\n"
+	tests := []struct{ name, recipe, want string }{
+		{"找不到產物", "- id: r\n  item: nope\n" + ok, "找不到道具"},
+		{"缺素材", "- id: r\n  item: tonic\n  coins: 5\n", "materials: 缺少必填欄位"},
+		{"素材清單是空的", "- id: r\n  item: tonic\n  coins: 5\n  materials: []\n", "至少需要一種素材"},
+		{"素材不是素材類", "- id: r\n  item: tonic\n  coins: 5\n  materials: [{item: tonic, quantity: 1}]\n", "找不到素材"},
+		{"素材重複", "- id: r\n  item: tonic\n  coins: 5\n  materials: [{item: fang, quantity: 1}, {item: fang, quantity: 2}]\n", "重複的素材"},
+		{"素材數量為零", "- id: r\n  item: tonic\n  coins: 5\n  materials: [{item: fang, quantity: 0}]\n", "quantity"},
+		{"裝備缺品質", "- id: r\n  item: blade\n" + ok, "製作裝備需要設定品質範圍"},
+		{"裝備設數量", "- id: r\n  item: blade\n  quantity: 2\n" + ok + "  quality: {min: 90, max: 110}\n", "裝備一次只製作一件"},
+		{"藥水設品質", "- id: r\n  item: tonic\n" + ok + "  quality: {min: 90, max: 110}\n", "只有裝備有品質"},
+		{"下限高於上限", "- id: r\n  item: blade\n" + ok + "  quality: {min: 120, max: 110}\n", "不可高於上限"},
+		{"品質為零", "- id: r\n  item: blade\n" + ok + "  quality: {min: 0, max: 110}\n", "min"},
+		{"晶幣為負", "- id: r\n  item: tonic\n  coins: -1\n  materials: [{item: fang, quantity: 1}]\n", "coins"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Load(testFS(map[string]string{"recipes/basic.yaml": tt.recipe}))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("err = %v，want 含 %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestForgingFloor(t *testing.T) {
+	q := QualityRange{Min: 85, Max: 115}
+	r := ForgingRules{Gain: 1, PointsPerStep: 4}
+	for _, tt := range []struct{ points, want int }{{0, 85}, {3, 85}, {4, 86}, {40, 95}, {120, 115}, {1000, 115}} {
+		if got := r.Floor(q, tt.points); got != tt.want {
+			t.Errorf("Floor(%d) = %d，want %d", tt.points, got, tt.want)
+		}
+	}
+	if got := (ForgingRules{}).Floor(q, 500); got != 85 {
+		t.Errorf("沒有設定熟練度數值時 Floor = %d，want 85", got)
+	}
+}
+
+func TestScaleStat(t *testing.T) {
+	for _, tt := range []struct{ base, quality, want int }{{8, 100, 8}, {8, 85, 7}, {8, 115, 9}, {0, 120, 0}, {300, 107, 321}, {2, 110, 2}, {2, 125, 3}} {
+		if got := ScaleStat(tt.base, tt.quality); got != tt.want {
+			t.Errorf("ScaleStat(%d, %d) = %d，want %d", tt.base, tt.quality, got, tt.want)
+		}
+	}
+}
+
+func TestProjectRecipes(t *testing.T) {
+	c, err := Load(os.DirFS("../../content"))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(c.Recipes) == 0 {
+		t.Fatal("content/ 沒有任何配方")
+	}
+	if c.Character.Forging.Gain < 1 || c.Character.Forging.PointsPerStep < 1 {
+		t.Errorf("Forging = %+v，應設定鍛造熟練度數值", c.Character.Forging)
+	}
+	for _, r := range c.Recipes {
+		item := c.Items[r.ItemID]
+		if (item.Kind == KindEquipment) != (r.Quality != nil) {
+			t.Errorf("%s: 品質範圍與產物分類不一致", r.ID)
+		}
 	}
 }

@@ -41,17 +41,26 @@ type Equipment struct {
 	Defense       int
 	Strength      int
 	Agility       int
+	Quality       int // 品質百分比；製作時隨機，其他來源為 100
 	Enhance       int // 強化等級
 	Durability    int
 	MaxDurability int
 }
 
-// newEquipment 依道具定義建立一件放在背包的裝備。
+// newEquipment 依道具定義建立一件放在背包的標準品質（100%）裝備。
 func newEquipment(itemID string, def content.Equipment) Equipment {
+	return newEquipmentAt(itemID, def, 100)
+}
+
+// newEquipmentAt 依道具定義與品質百分比建立一件放在背包的裝備；耐久上限至少為 1。
+func newEquipmentAt(itemID string, def content.Equipment, quality int) Equipment {
+	durability := max(1, content.ScaleStat(def.Durability, quality))
 	return Equipment{
-		ItemID: itemID,
-		Attack: def.Attack, Defense: def.Defense, Strength: def.Strength, Agility: def.Agility,
-		Durability: def.Durability, MaxDurability: def.Durability,
+		ItemID: itemID, Quality: quality,
+		Attack:  content.ScaleStat(def.Attack, quality),
+		Defense: content.ScaleStat(def.Defense, quality), Strength: content.ScaleStat(def.Strength, quality),
+		Agility:    content.ScaleStat(def.Agility, quality),
+		Durability: durability, MaxDurability: durability,
 	}
 }
 

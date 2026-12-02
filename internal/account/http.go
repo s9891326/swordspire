@@ -24,7 +24,7 @@ type HandlerOptions struct {
 	OnLogout func(sessionID string)
 	// Characters 非 nil 時提供角色 API。
 	Characters *Characters
-	// Busy 非 nil 且回傳 true 時，這個帳號正在爬塔（含整備點），不能分配屬性、換裝與買賣。
+	// Busy 非 nil 且回傳 true 時，這個帳號正在爬塔（含整備點），不能分配屬性、換裝、買賣與製作。
 	Busy func(accountID int64) bool
 }
 
@@ -63,6 +63,8 @@ func NewHandler(service *Service, opts HandlerOptions) http.Handler {
 		mux.HandleFunc("GET /api/shop", a.shop)
 		mux.HandleFunc("POST /api/shop/buy", a.idle(a.buy))
 		mux.HandleFunc("POST /api/shop/sell", a.idle(a.sell))
+		mux.HandleFunc("GET /api/recipes", a.recipes)
+		mux.HandleFunc("POST /api/craft", a.idle(a.craft))
 	}
 	return mux
 }
@@ -211,7 +213,7 @@ func (a *api) idle(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		if a.opts.Busy(identity.Account.ID) {
-			writeError(w, http.StatusConflict, "in_run", "爬塔期間不能分配屬性、換裝或買賣，回城後再整理")
+			writeError(w, http.StatusConflict, "in_run", "爬塔期間不能分配屬性、換裝、買賣或製作，回城後再整理")
 			return
 		}
 		next(w, r)

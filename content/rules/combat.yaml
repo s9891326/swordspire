@@ -96,3 +96,7 @@
     max: 50
     exp_base: 60
     exp_step: 40
+  # 鍛造熟練度：每製作一件裝備增加 gain；每 points_per_step 點讓品質下限提高 1 個百分點（最高到配方上限）。
+  forging:
+    gain: 1
+    points_per_step: 4

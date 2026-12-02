@@ -111,8 +111,8 @@ func (s *Store) update(ctx context.Context, accountID int64, requestID string, c
 		if _, err := tx.Exec(ctx,
 			`UPDATE characters SET level = $2, exp = $3, unspent_points = $4,
 			 strength_points = $5, agility_points = $6, coins = $7, weapon_id = $8,
-			 unlocked_floor = $9 WHERE id = $1`,
-			id, c.Level, c.Exp, c.UnspentPoints, c.StrengthPoints, c.AgilityPoints, c.Coins, c.WeaponID, max(1, c.UnlockedFloor)); err != nil {
+			 unlocked_floor = $9, forging = $10 WHERE id = $1`,
+			id, c.Level, c.Exp, c.UnspentPoints, c.StrengthPoints, c.AgilityPoints, c.Coins, c.WeaponID, max(1, c.UnlockedFloor), c.Forging); err != nil {
 			return err
 		}
 		for weapon, points := range c.Proficiency {
@@ -174,13 +174,18 @@ func writeEquipment(ctx context.Context, tx pgx.Tx, characterID int64, equipment
 	}
 	for i := range equipment {
 		e := &equipment[i]
+		quality := e.Quality
+		if quality == 0 {
+			quality = 100 // 沒有設定品質的裝備視為標準品質
+			e.Quality = quality
+		}
 		args := []any{characterID, e.ItemID, string(e.Slot), e.Attack, e.Defense, e.Strength, e.Agility,
-			e.Enhance, e.Durability, e.MaxDurability}
+			quality, e.Enhance, e.Durability, e.MaxDurability}
 		if e.ID == 0 {
 			if err := tx.QueryRow(ctx,
 				`INSERT INTO character_equipment
-				 (character_id, item_id, slot, attack, defense, strength, agility, enhance, durability, max_durability)
-				 VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+				 (character_id, item_id, slot, attack, defense, strength, agility, quality, enhance, durability, max_durability)
+				 VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
 				args...).Scan(&e.ID); err != nil {
 				return err
 			}
@@ -188,8 +193,8 @@ func writeEquipment(ctx context.Context, tx pgx.Tx, characterID int64, equipment
 		}
 		tag, err := tx.Exec(ctx,
 			`UPDATE character_equipment SET item_id = $2, slot = NULLIF($3, ''), attack = $4, defense = $5,
-			 strength = $6, agility = $7, enhance = $8, durability = $9, max_durability = $10
-			 WHERE character_id = $1 AND id = $11`,
+			 strength = $6, agility = $7, quality = $8, enhance = $9, durability = $10, max_durability = $11
+			 WHERE character_id = $1 AND id = $12`,
 			append(args, e.ID)...)
 		if err != nil {
 			return err
@@ -204,7 +209,7 @@ func writeEquipment(ctx context.Context, tx pgx.Tx, characterID int64, equipment
 // readEquipment 依取得順序讀取角色的裝備。
 func readEquipment(ctx context.Context, tx pgx.Tx, characterID int64) ([]account.Equipment, error) {
 	rows, err := tx.Query(ctx,
-		`SELECT id, item_id, COALESCE(slot, ''), attack, defense, strength, agility, enhance, durability, max_durability
+		`SELECT id, item_id, COALESCE(slot, ''), attack, defense, strength, agility, quality, enhance, durability, max_durability
 		 FROM character_equipment WHERE character_id = $1 ORDER BY id`, characterID)
 	if err != nil {
 		return nil, err
@@ -212,7 +217,7 @@ func readEquipment(ctx context.Context, tx pgx.Tx, characterID int64) ([]account
 	var out []account.Equipment
 	var e account.Equipment
 	var slot string
-	if _, err := pgx.ForEachRow(rows, []any{&e.ID, &e.ItemID, &slot, &e.Attack, &e.Defense, &e.Strength, &e.Agility,
+	if _, err := pgx.ForEachRow(rows, []any{&e.ID, &e.ItemID, &slot, &e.Attack, &e.Defense, &e.Strength, &e.Agility, &e.Quality,
 		&e.Enhance, &e.Durability, &e.MaxDurability}, func() error {
 		e.Slot = account.Slot(slot)
 		out = append(out, e)
@@ -228,9 +233,9 @@ func readCharacter(ctx context.Context, tx pgx.Tx, accountID int64, lock string)
 	var id int64
 	var c account.Character
 	err := tx.QueryRow(ctx,
-		`SELECT id, name, weapon_id, level, exp, unspent_points, strength_points, agility_points, coins, unlocked_floor
+		`SELECT id, name, weapon_id, level, exp, unspent_points, strength_points, agility_points, coins, unlocked_floor, forging
 		 FROM characters WHERE account_id = $1 `+lock, accountID).
-		Scan(&id, &c.Name, &c.WeaponID, &c.Level, &c.Exp, &c.UnspentPoints, &c.StrengthPoints, &c.AgilityPoints, &c.Coins, &c.UnlockedFloor)
+		Scan(&id, &c.Name, &c.WeaponID, &c.Level, &c.Exp, &c.UnspentPoints, &c.StrengthPoints, &c.AgilityPoints, &c.Coins, &c.UnlockedFloor, &c.Forging)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, account.Character{}, account.ErrNoCharacter
 	}

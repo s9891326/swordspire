@@ -44,6 +44,7 @@ type Character struct {
 	Coins int
 	// UnlockedFloor 是已解鎖的最高起始層，1 起算；0 視為 1（尚未保存過的資料）。
 	UnlockedFloor int
+	Forging       int            // 鍛造熟練度
 	Proficiency   map[string]int // 武器 ID → 熟練度
 	Items         map[string]int // 素材與消耗品的道具 ID → 數量
 	Equipment     []Equipment    // 持有的裝備，含穿在身上的
@@ -112,6 +113,7 @@ type Progress struct {
 type Characters struct {
 	store   CharacterStore
 	content *content.Content
+	roll    Roller // nil 代表使用 math/rand/v2
 }
 
 // NewCharacters 建立 Characters。

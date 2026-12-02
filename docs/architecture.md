@@ -61,7 +61,8 @@ migrations/          資料庫 migration
 - `POST /api/character`：JSON `name`、`weapon`，建立角色，成功回 201 與角色。
 - `POST /api/character/attributes`：JSON `strength`、`agility`（可省略其一），分配屬性點，回更新後的角色。
 - `POST /api/character/equipment`：JSON `equipment_id`、`slot`（`main_hand`、`off_hand`、`body`、`accessory_1`、`accessory_2`，空字串代表卸下），回更新後的角色。角色回應的 `equipment` 列出每件裝備。
-- 爬塔期間（出發到回城或全滅，含整備點）`POST /api/character/attributes`、`/api/character/equipment`、`/api/shop/buy`、`/api/shop/sell` 回 409 `in_run`，由 WebSocket 閘道提供判斷（`HandlerOptions.Busy`）。
+- 爬塔期間（出發到回城或全滅，含整備點）`POST /api/character/attributes`、`/api/character/equipment`、`/api/shop/buy`、`/api/shop/sell`、`/api/craft` 回 409 `in_run`，由 WebSocket 閘道提供判斷（`HandlerOptions.Busy`）。
+- `GET /api/recipes`：製作配方（`id`、產物 `item`、`kind`、`slot`、`rarity`、`quantity`、`coins`、`materials`〔需求 `quantity` 與持有 `owned`〕、裝備的 `quality`〔`min` 含鍛造熟練度加成、`max`、`base_min`〕、`can_craft`）與角色的 `forging`。`POST /api/craft`：JSON `request_id`、`recipe_id`、`quantity`（省略為 1），回更新後的角色；同一個 `request_id` 只執行一次，成品品質由伺服器抽出。角色回應附 `forging`，裝備附 `quality`（100 為標準）。
 - `GET /api/shop`：商店販售的道具（`id`、`name`、`kind`、`price`，裝備另有 `slot`）。`POST /api/shop/buy`：JSON `request_id`、`item_id`、`quantity`；`POST /api/shop/sell`：`request_id` 加上 `item_id` 與 `quantity`（素材與消耗品）或 `equipment_id`（背包裡的裝備）擇一。回更新後的角色；同一個 `request_id` 只執行一次，重送不重複扣款。角色回應的道具與裝備附 `sell_price`（0 代表不收購）。
 - 角色與商店 API 需登入，錯誤格式同帳號 API，另有 `no_character`（404）、`character_exists`、`name_taken`（409）。欄位定義見 `internal/account/character_http.go`。
 - 帳號 API 的錯誤是 `code` 與 `message`；`code` 有 `invalid_input`（400、415）、`username_taken`（409）、`bad_credentials`、`unauthorized`（401）、`internal`（500）。

@@ -177,6 +177,8 @@ type CharacterRules struct {
 	Level    LevelCurve
 	// StarterItems 是建立角色時持有的素材與消耗品。
 	StarterItems []ItemStack
+	// Forging 是鍛造熟練度的數值。
+	Forging ForgingRules
 }
 
 // BaseStats 是 1 級角色的能力值。
@@ -481,7 +483,7 @@ func parseAttributeRules(parent *object, key string) AttributeRules {
 }
 
 func parseCharacterRules(o *object, c *Content) CharacterRules {
-	r := CharacterRules{StarterItems: parseStarterItems(o, c)}
+	r := CharacterRules{StarterItems: parseStarterItems(o, c), Forging: parseForging(o)}
 	if b := o.object("base"); b != nil {
 		r.Base = BaseStats{
 			HP: b.integer("hp", 1), SP: b.integer("sp", 0),

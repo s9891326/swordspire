@@ -1,0 +1,62 @@
+# 製作配方。item 是產物；materials 是消耗的素材；coins 是製作費。
+# 裝備要設定 quality：成品各項屬性 = 基礎數值 × 品質% 四捨五入；品質在下限到上限之間隨機，
+# 下限會隨鍛造熟練度提高（content/rules/combat.yaml 的 character.forging），最高不超過上限。
+- id: craft_iron_sword
+  item: iron_sword
+  coins: 60
+  materials: [{item: wolf_fang, quantity: 3}, {item: beetle_shell, quantity: 2}]
+  quality: {min: 85, max: 115}
+
+- id: craft_iron_rapier
+  item: iron_rapier
+  coins: 60
+  materials: [{item: wolf_fang, quantity: 3}, {item: boar_tusk, quantity: 2}]
+  quality: {min: 85, max: 115}
+
+- id: craft_iron_great_axe
+  item: iron_great_axe
+  coins: 70
+  materials: [{item: wolf_fang, quantity: 4}, {item: beetle_shell, quantity: 3}]
+  quality: {min: 85, max: 115}
+
+- id: craft_wooden_shield
+  item: wooden_shield
+  coins: 40
+  materials: [{item: wolf_pelt, quantity: 2}, {item: beetle_shell, quantity: 1}]
+  quality: {min: 85, max: 115}
+
+- id: craft_padded_armor
+  item: padded_armor
+  coins: 40
+  materials: [{item: wolf_pelt, quantity: 3}]
+  quality: {min: 85, max: 115}
+
+- id: craft_leather_armor
+  item: leather_armor
+  coins: 80
+  materials: [{item: wolf_pelt, quantity: 4}, {item: boar_tusk, quantity: 1}]
+  quality: {min: 85, max: 115}
+
+- id: craft_fang_charm
+  item: fang_charm
+  coins: 30
+  materials: [{item: wolf_fang, quantity: 5}]
+  quality: {min: 80, max: 120}
+
+- id: craft_wind_ring
+  item: wind_ring
+  coins: 100
+  materials: [{item: boar_tusk, quantity: 3}, {item: wolf_pelt, quantity: 2}]
+  quality: {min: 80, max: 120}
+
+- id: craft_calm_pendant
+  item: calm_pendant
+  coins: 160
+  materials: [{item: beetle_shell, quantity: 4}, {item: boar_tusk, quantity: 2}]
+  quality: {min: 80, max: 120}
+
+- id: craft_riposte_badge
+  item: riposte_badge
+  coins: 250
+  materials: [{item: king_fang, quantity: 1}, {item: boar_tusk, quantity: 3}]
+  quality: {min: 80, max: 120}

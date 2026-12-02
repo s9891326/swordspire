@@ -25,6 +25,8 @@ export interface Equipment {
   defense: number;
   strength: number;
   agility: number;
+  /** 品質百分比，標準為 100；舊資料沒有這個欄位。 */
+  quality?: number;
   enhance: number;
   durability: number;
   max_durability: number;
@@ -55,6 +57,8 @@ export interface Character {
   items: (Option & { kind: "material" | "consumable"; quantity: number; sell_price: number })[];
   equipment: Equipment[];
   proficiency: number;
+  /** 鍛造熟練度；舊資料沒有這個欄位。 */
+  forging?: number;
   skills: (Option & { unlock_at: number; unlocked: boolean })[];
 }
 
@@ -114,6 +118,8 @@ export interface Settlement {
   /** 這場消耗的道具。 */
   used: { name: string; quantity: number }[];
   proficiency: number;
+  /** 鍛造熟練度；舊資料沒有這個欄位。 */
+  forging?: number;
   level: number;
   levels_gained: number;
   points_gained: number;
@@ -216,4 +222,26 @@ export interface Intermission {
   gained?: Settlement;
   /** 本趟尚未帶回城鎮的收穫。 */
   haul: { coins: number; items: { name: string; quantity: number }[] };
+}
+
+/** /api/recipes 的一條配方，欄位定義以 internal/account/craft_http.go 為準。 */
+export interface Recipe {
+  id: string;
+  /** 產物。 */
+  item: Option;
+  kind: "material" | "consumable" | "equipment";
+  slot?: Equipment["kind"];
+  rarity: "common" | "fine" | "rare" | "epic" | "legendary";
+  /** 每次製作的產出數量。 */
+  quantity: number;
+  coins: number;
+  materials: { item: Option; quantity: number; owned: number }[];
+  /** 只有裝備有；min 已含鍛造熟練度的加成，base_min 是配方原本的下限。 */
+  quality?: { min: number; max: number; base_min: number };
+  can_craft: boolean;
+}
+
+export interface Recipes {
+  forging: number;
+  recipes: Recipe[];
 }

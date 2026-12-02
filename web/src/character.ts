@@ -89,7 +89,8 @@ export function equipmentLabel(e: Equipment): string {
   const grade = e.rarity && e.rarity !== "common" ? `【${rarityNames[e.rarity]}】` : "";
   const name = `${grade}${e.enhance > 0 ? `${e.item.name} +${e.enhance}` : e.item.name}`;
   const place = e.slot ? slotNames[e.slot] : "背包";
-  return [`［${place}］${name}`, ...bonuses, ...(e.effects ?? []), `耐久 ${e.durability}/${e.max_durability}`].join("・");
+  const quality = e.quality !== undefined && e.quality !== 100 ? [`品質 ${e.quality}%`] : [];
+  return [`［${place}］${name}`, ...quality, ...bonuses, ...(e.effects ?? []), `耐久 ${e.durability}/${e.max_durability}`].join("・");
 }
 
 /** 部位與武器是否相符由伺服器判定；主手只能替換，不能卸下。 */
