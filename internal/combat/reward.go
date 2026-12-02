@@ -16,13 +16,30 @@ func RollReward(monsters []content.Monster, rng Random) Reward {
 	for _, m := range monsters {
 		r.Exp += m.Rewards.Exp
 		r.Coins += m.Rewards.Coins
-		for _, d := range m.Drops {
-			if rng.Float64() < d.Chance {
-				r.Items[d.ItemID]++
-			}
-		}
+		r.AddItems(RollDrops(m.Drops, rng))
 	}
 	return r
+}
+
+// RollDrops 依掉落表順序，每個項目取一個亂數，回傳掉落的道具與數量。
+func RollDrops(drops []content.Drop, rng Random) map[string]int {
+	items := map[string]int{}
+	for _, d := range drops {
+		if rng.Float64() < d.Chance {
+			items[d.ItemID]++
+		}
+	}
+	return items
+}
+
+// AddItems 把掉落併入收穫。
+func (r *Reward) AddItems(items map[string]int) {
+	if r.Items == nil {
+		r.Items = map[string]int{}
+	}
+	for id, n := range items {
+		r.Items[id] += n
+	}
 }
 
 // Haul 是本趟爬塔尚未帶回城鎮的收穫，回城時整份帶回。經驗在過關時就取得，不列入。

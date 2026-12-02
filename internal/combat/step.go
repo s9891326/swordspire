@@ -52,6 +52,9 @@ const (
 	EventPhaseChanged    EventKind = "phase_changed"    // ActorID 進入第 Phase 階段，台詞見 Line
 	EventEnraged         EventKind = "enraged"          // ActorID 狂暴，台詞見 Line
 	EventRevived         EventKind = "revived"          // ActorID 過關後起身，HP 為 TargetHP
+	EventPartBroken      EventKind = "part_broken"      // ActorID 破壞了 TargetID 的部位 Part
+	EventSummoned        EventKind = "summoned"         // ActorID 召喚了小怪 TargetID（MonsterID），HP 為 TargetHP
+	EventLastHit         EventKind = "last_hit"         // ActorID 一擊擊倒了 TargetID，得到最後一擊獎勵
 	EventItemUsed        EventKind = "item_used"        // ActorID 的道具對 TargetID 生效
 	EventBattleEnded     EventKind = "battle_ended"     // 戰鬥結束，勝方是 Team
 )
@@ -99,6 +102,9 @@ type Event struct {
 	Team       string // 只用於 EventBattleEnded，同歸於盡時為空
 	Phase      int    // 只用於 EventPhaseChanged，進入的階段（從 1 起算）
 	Line       string // 只用於 EventPhaseChanged 與 EventEnraged 的台詞
+	Part       string // 只用於 EventPartBroken，被破壞的部位名稱
+	// MonsterID 只用於 EventSummoned，是被召喚的怪物的資料 ID。
+	MonsterID string
 }
 
 // Step 推進一個 tick 並回傳這個 tick 發生的事件，依序處理：
@@ -174,6 +180,7 @@ func (b *Battle) Step(commands ...Command) []Event {
 		}
 	}
 
+	events = append(events, b.dismiss()...)
 	events = append(events, b.advancePhases()...)
 	events = append(events, b.switchModes()...)
 
@@ -276,6 +283,13 @@ func (b *Battle) accept(c Command) []Event {
 
 // resolve 結算 actor 一段到期的判定。targets 是單體攻擊鎖定的目標，或範圍攻擊打到的所有敵人。
 func (b *Battle) resolve(actor *fighter, targets []*fighter) []Event {
+	if actor.action.attack.SummonID != "" {
+		if actor.Phase == PhaseDefeated { // 同一 tick 被擊倒的召喚者不再召喚
+			return nil
+		}
+		return b.summon(actor)
+	}
+
 	var events []Event
 	if len(targets) == 0 { // 範圍內已沒有敵人
 		events = append(events, actor.event(b.tick, EventMissed, ""))
@@ -304,10 +318,17 @@ func (b *Battle) resolve(actor *fighter, targets []*fighter) []Event {
 		if e.Kind != EventHit {
 			continue
 		}
+		if target.HP > 0 && len(target.parts) > 0 {
+			events = append(events, b.damageParts(actor, target, e.Damage)...)
+		}
 		switch {
 		case target.HP == 0:
 			target.State = State{SP: target.SP, Phase: PhaseDefeated}
+			target.killer = actor.ID
 			events = append(events, Event{Tick: b.tick, Kind: EventDefeated, ActorID: target.ID})
+			if target.LastHit {
+				events = append(events, Event{Tick: b.tick, Kind: EventLastHit, ActorID: actor.ID, TargetID: target.ID})
+			}
 		// 本 tick 就要判定的動作已不算前搖。
 		case target.Phase == PhaseWindup && target.PhaseEnd > b.tick && target.action.attack.Interruptible:
 			events = append(events, target.event(b.tick, EventInterrupted, actor.ID))
@@ -378,6 +399,10 @@ func (b *Battle) hit(actor, target *fighter, e *Event) {
 	if actor.enraged {
 		in.Multiplier *= actor.Enrage.Multiplier
 	}
+	if actor.action.skillID != "" {
+		in.Multiplier *= actor.weakened(actor.action.skillID)
+	}
+
 	if actor.boosted(b.tick) {
 		in.Multiplier *= 1 + actor.ParryBoost.Ratio
 	}

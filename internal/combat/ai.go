@@ -45,6 +45,10 @@ func MonsterFromContent(m content.Monster, skills map[string]content.Skill, id, 
 		f.Moves = append(f.Moves, Move{SkillID: move.SkillID, Weight: move.Weight})
 	}
 	bossFromContent(&f, m)
+	for _, p := range m.Parts {
+		f.Parts = append(f.Parts, partFromContent(p))
+	}
+	f.LastHit = m.LastHitDrop != nil
 	return f, nil
 }
 
@@ -98,7 +102,8 @@ func (b *Battle) decide(f *fighter) (Command, bool) {
 	total := 0.0
 	for _, m := range f.Moves {
 		s, ok := f.skill(m.SkillID)
-		if !ok || b.tick < f.readyAt[s.ID] || f.SP < s.SPCost {
+		if !ok || f.sealed(s.ID) || b.tick < f.readyAt[s.ID] || f.SP < s.SPCost {
+
 			continue
 		}
 		score := float64(m.Weight) * b.staleness(f, s.ID)

@@ -39,6 +39,28 @@ type Monster struct {
 	Phases []Phase
 	// Enrage 為 nil 表示不會狂暴。
 	Enrage *Enrage
+	// Parts 是可破壞的部位（BOS-06）；沒有部位的怪物為空。
+	Parts []Part
+	// LastHitDrop 非 nil 時，擊倒這隻怪物的角色額外取得一件道具（BOS-08）。
+	LastHitDrop *Drop
+}
+
+// Part 是怪物的可破壞部位：Types 屬性的命中累積部位傷害，達到 HP 即破壞。
+// 破壞後 Seals 的招式不再被選用，Weaken 的招式傷害降低，Drops 加入過關的掉落。
+type Part struct {
+	ID     string
+	Name   string
+	HP     int
+	Types  []AttackType
+	Seals  []string
+	Weaken []Weaken
+	Drops  []Drop
+}
+
+// Weaken 是部位破壞後某個招式的傷害倍率，大於 0、小於 1。
+type Weaken struct {
+	SkillID    string
+	Multiplier float64
 }
 
 // Phase 是 BOSS 的一個後續階段：HP 降到上限的 HPBelow 倍（含）以下時換用這組招式。
@@ -140,6 +162,9 @@ func Load(fsys fs.FS) (*Content, error) {
 	l.each(dirMonsters, func(o *object, id string) {
 		c.Monsters[id] = parseMonster(o, id, c)
 	})
+	for _, check := range l.late {
+		check(c)
+	}
 	l.each(dirWeapons, func(o *object, id string) {
 		c.Weapons[id] = parseWeapon(o, id, c)
 	})
@@ -229,6 +254,7 @@ func parseMonster(o *object, id string, c *Content) Monster {
 		m.Phases = append(m.Phases, phase)
 	}
 	checkTelegraphs(m, o)
+	m.Parts = parseParts(o, m, c)
 
 	if en := o.optionalObject("enrage"); en != nil {
 		m.Enrage = &Enrage{After: en.integer("after", 1), AttackMultiplier: en.multiplier("attack_multiplier"), Line: en.str("line")}
@@ -240,7 +266,22 @@ func parseMonster(o *object, id string, c *Content) Monster {
 		r.done()
 	}
 
-	for _, e := range o.list("drops") {
+	m.Drops = parseDrops(o.list("drops"), c)
+	if d := o.optionalObject("last_hit_drop"); d != nil {
+		item := d.str("item")
+		if _, ok := c.Items[item]; item != "" && !ok {
+			d.failField("item", "找不到道具 %q", item)
+		}
+		m.LastHitDrop = &Drop{ItemID: item, Chance: d.chance("chance")}
+		d.done()
+	}
+	return m
+}
+
+// parseDrops 讀取掉落表。
+func parseDrops(list []element, c *Content) []Drop {
+	var drops []Drop
+	for _, e := range list {
 		d := e.object()
 		if d == nil {
 			continue
@@ -249,14 +290,89 @@ func parseMonster(o *object, id string, c *Content) Monster {
 		if _, ok := c.Items[item]; item != "" && !ok {
 			d.failField("item", "找不到道具 %q", item)
 		}
-		m.Drops = append(m.Drops, Drop{ItemID: item, Chance: d.chance("chance")})
+		drops = append(drops, Drop{ItemID: item, Chance: d.chance("chance")})
 		d.done()
 	}
-	return m
+	return drops
+}
+
+// parseParts 讀取怪物的可破壞部位，並檢查封鎖與削弱的招式屬於這隻怪物。
+func parseParts(o *object, m Monster, c *Content) []Part {
+	list := o.optionalList("parts")
+	groups := [][]Move{m.Moves}
+	for _, p := range m.Phases {
+		groups = append(groups, p.Moves)
+	}
+	known := func(skill string) bool {
+		return slices.ContainsFunc(groups, func(g []Move) bool {
+			return slices.ContainsFunc(g, func(mv Move) bool { return mv.SkillID == skill })
+		})
+	}
+	var parts []Part
+	sealed := map[string]bool{}
+	for _, e := range list {
+		po := e.object()
+		if po == nil {
+			continue
+		}
+		part := Part{ID: po.id("id"), Name: po.str("name"), HP: po.integer("hp", 1)}
+		if part.ID != "" && slices.ContainsFunc(parts, func(p Part) bool { return p.ID == part.ID }) {
+			po.failField("id", "部位 ID %q 重複", part.ID)
+		}
+		for _, t := range po.list("types") {
+			if at := t.attackType(); at != "" {
+				if slices.Contains(part.Types, at) {
+					t.fail("重複的屬性 %q", at)
+				}
+				part.Types = append(part.Types, at)
+			}
+		}
+		if len(part.Types) == 0 {
+			po.failField("types", "至少需要一種屬性")
+		}
+		for _, se := range po.optionalList("seals") {
+			skill := se.str()
+			if skill != "" && !known(skill) {
+				se.fail("怪物 %q 的招式中沒有 %q", m.ID, skill)
+			}
+			part.Seals = append(part.Seals, skill)
+			sealed[skill] = true
+		}
+		for _, we := range po.optionalList("weaken") {
+			wo := we.object()
+			if wo == nil {
+				continue
+			}
+			w := Weaken{SkillID: wo.str("skill"), Multiplier: wo.positive("multiplier")}
+			if w.SkillID != "" && !known(w.SkillID) {
+				wo.failField("skill", "怪物 %q 的招式中沒有 %q", m.ID, w.SkillID)
+			}
+			if w.Multiplier >= 1 {
+				wo.failField("multiplier", "必須小於 1")
+			}
+			part.Weaken = append(part.Weaken, w)
+			wo.done()
+		}
+		if _, ok := po.fields["drops"]; ok {
+			part.Drops = parseDrops(po.list("drops"), c)
+		}
+		parts = append(parts, part)
+		po.done()
+	}
+	// 全部部位破壞後，每個招式組仍要有可用的招式，否則怪物會無招可出。
+	for _, g := range groups {
+		if len(g) > 0 && !slices.ContainsFunc(g, func(mv Move) bool { return !sealed[mv.SkillID] }) {
+			o.failField("parts", "全部部位破壞後，有招式組沒有可用的招式")
+			break
+		}
+	}
+	return parts
 }
 
 type loader struct {
-	fsys    fs.FS
+	fsys fs.FS
+	// late 是等所有怪物讀完才能檢查的項目，例如參照尚未讀到的怪物。
+	late    []func(c *Content)
 	errs    []error
 	defined map[string]string // "分類/ID" → 定義位置
 }

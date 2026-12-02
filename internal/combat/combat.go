@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"slices"
 
 	"github.com/s9891326/swordspire/internal/content"
 )
@@ -46,6 +45,9 @@ type Rules struct {
 	ReviveRatio float64
 	// Auto 只影響自動戰鬥角色，以及怪物對自動防禦者的選擇。
 	Auto AutoRules
+	// PartPerStrength 是超過 StrengthBaseline 的每點力量讓部位傷害增加的比例。
+	PartPerStrength  float64
+	StrengthBaseline int
 }
 
 // RulesFromContent 將資料檔的戰鬥數值轉成引擎使用的定義。
@@ -66,6 +68,9 @@ func RulesFromContent(r content.CombatRules) Rules {
 		SwitchSP:         r.Switch.SPRestore,
 		ReviveRatio:      r.ReviveRatio,
 		Auto:             AutoRulesFromContent(r),
+
+		PartPerStrength:  r.Attributes.PartPerStrength,
+		StrengthBaseline: r.Attributes.StrengthBaseline,
 	}
 }
 
@@ -81,6 +86,12 @@ type Attack struct {
 	Unparryable   bool    // 招架無效
 	Unblockable   bool    // 格擋不減傷
 	Area          bool    // 每段判定打中所有存活的敵人，不鎖定目標
+	// PartMultiplier 是對部位的傷害倍率，0 視為 1。
+	PartMultiplier float64
+	// SummonID 非空時，判定不造成傷害，而是召喚 SummonCount 隻 SummonID（施放者名下最多 SummonMax 隻）。
+	SummonID    string
+	SummonCount int
+	SummonMax   int
 }
 
 // Fighter 是參戰者進場時的設定。
@@ -115,6 +126,12 @@ type Fighter struct {
 	Enrage *Enrage
 	// Carry 非 nil 時以這些 HP 與 SP 進場，而不是全滿；用於爬塔的下一關。
 	Carry *Vitals
+	// Parts 是怪物的可破壞部位。
+	Parts []Part
+	// Summons 是這隻怪物能召喚的小怪範本，以 Attack.SummonID 索引；範本不可再召喚。
+	Summons map[string]Fighter
+	// LastHit 為 true 時，這隻怪物被擊倒會送出最後一擊事件。
+	LastHit bool
 }
 
 // ParryBoost 是招架成功後的攻擊提升。
@@ -177,6 +194,11 @@ type fighter struct {
 	phase   int             // 已進入的後續階段數
 	enraged bool            // 已狂暴
 	threat  map[string]int  // 敵人 ID → 仇恨
+	parts   []partState
+	// summoner 是召喚這隻小怪的參戰者 ID，非小怪為空；summoned 是自己已召喚的隻數。
+	summoner string
+	summoned int
+	killer   string // 擊倒這位參戰者的 ID
 	// 以下只用於自動戰鬥。
 	mode    Mode       // 目前生效的戰鬥模式，非自動戰鬥角色為空
 	pending []pending  // 已決定、等待下指令的防禦
@@ -222,38 +244,36 @@ func New(rules Rules, fighters []Fighter, rng Random) (*Battle, error) {
 		if b.byID[f.ID] != nil {
 			return nil, fmt.Errorf("建立戰鬥：參戰者 ID %q 重複", f.ID)
 		}
-		f.Weaknesses = slices.Clone(f.Weaknesses)
-		f.Skills = slices.Clone(f.Skills)
-		f.Defenses = f.Defenses.clone()
-
-		f.Moves = slices.Clone(f.Moves)
-		f.Phases = f.clonePhases()
-		f.Enrage = clonePointer(f.Enrage)
-		f.Items = slices.Clone(f.Items)
-		f.Auto = clonePointer(f.Auto)
-		f.Carry = clonePointer(f.Carry)
-		f.ParryBoost = clonePointer(f.ParryBoost)
-		entry := &fighter{
-			Fighter:     f,
-			State:       State{HP: f.MaxHP, SP: f.MaxSP, Phase: PhaseReady},
-			readyAt:     map[string]Tick{},
-			itemReadyAt: map[string]Tick{},
-			usedAt:      map[string]Tick{},
-			threat:      map[string]int{},
-		}
-		if f.Auto != nil {
-			entry.mode = f.Auto.Mode
-		}
-		if f.Carry != nil {
-			entry.HP, entry.SP = f.Carry.HP, f.Carry.SP
-		}
-		b.order = append(b.order, entry)
-		b.byID[f.ID] = entry
+		b.enlist(f.clone())
 	}
 	if err := validateModes(fighters); err != nil {
 		return nil, fmt.Errorf("建立戰鬥：%w", err)
 	}
 	return b, nil
+}
+
+// enlist 讓 f（已複製、已驗證）加入戰鬥並排在進場順序的最後。
+func (b *Battle) enlist(f Fighter) *fighter {
+	entry := &fighter{
+		Fighter:     f,
+		State:       State{HP: f.MaxHP, SP: f.MaxSP, Phase: PhaseReady},
+		readyAt:     map[string]Tick{},
+		itemReadyAt: map[string]Tick{},
+		usedAt:      map[string]Tick{},
+		threat:      map[string]int{},
+	}
+	for _, p := range f.Parts {
+		entry.parts = append(entry.parts, partState{Part: p, hp: p.MaxHP})
+	}
+	if f.Auto != nil {
+		entry.mode = f.Auto.Mode
+	}
+	if f.Carry != nil {
+		entry.HP, entry.SP = f.Carry.HP, f.Carry.SP
+	}
+	b.order = append(b.order, entry)
+	b.byID[f.ID] = entry
+	return entry
 }
 
 // Tick 回傳最後一次 Step 處理的 tick。
@@ -346,6 +366,12 @@ func (f Fighter) validate() error {
 		items[i.ID] = true
 	}
 	if err := f.validatePhases(seen); err != nil {
+		return err
+	}
+	if err := f.validateParts(seen); err != nil {
+		return err
+	}
+	if err := f.validateSummons(); err != nil {
 		return err
 	}
 	if err := validateMoves(f.Moves, seen); err != nil {

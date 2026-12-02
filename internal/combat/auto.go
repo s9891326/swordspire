@@ -371,9 +371,16 @@ func (b *Battle) chooseInterrupt(f *fighter, enemies []*fighter) (Command, bool)
 	return c, true
 }
 
-// priority 依「破綻中 → HP 比例最低 → 進場順序」挑選目標。enemies 不可為空。
+// priority 依「破綻中 → 召喚出來的小怪 → HP 比例最低 → 進場順序」挑選目標。enemies 不可為空。
 func priority(enemies []*fighter) *fighter {
 	return slices.MinFunc(enemies, func(a, b *fighter) int {
+		if add := a.summoner != ""; add != (b.summoner != "") && a.Phase != PhaseBroken && b.Phase != PhaseBroken {
+			if add {
+				return -1
+			}
+			return 1
+		}
+
 		if broken := a.Phase == PhaseBroken; broken != (b.Phase == PhaseBroken) {
 			if broken {
 				return -1

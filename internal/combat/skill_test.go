@@ -272,7 +272,11 @@ func TestProjectSkills(t *testing.T) {
 	rules := testRules()
 	rules.SPRegenIdle, rules.SPRegenBusy = c.Rules.SPRegenIdle, c.Rules.SPRegenBusy
 	for id, def := range c.Skills {
+		if def.Summon != nil { // 召喚招式沒有判定傷害，見 part_test.go
+			continue
+		}
 		a := testFighter("a", "players")
+
 		a.MaxSP, a.Skills = 100, []Skill{SkillFromContent(def)}
 		m := testFighter("m", "monsters")
 		m.MaxHP = 10000

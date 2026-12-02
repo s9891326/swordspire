@@ -24,12 +24,12 @@ type Style struct {
 var TemplateKeys = []string{
 	"attack_start", "telegraph", "block_start",
 	"hit", "hit_blocked", "missed", "missed_area", "dodged", "parried", "broken", "switched", "interrupted",
-	"guard_released", "guard_broken", "defeated", "item_start", "item_heal", "item_revive", "revived", "mode_changed", "phase_change", "enrage", "victory", "wipe",
+	"guard_released", "guard_broken", "defeated", "item_start", "item_heal", "item_revive", "revived", "mode_changed", "phase_change", "enrage", "part_broken", "summoned", "last_hit", "victory", "wipe",
 	"label_basic_attack", "label_area", "label_critical", "label_weakness", "label_switch",
 }
 
 // Placeholders 是句型中可用的代換欄位，在句型裡寫成 {actor} 的形式。
-var Placeholders = []string{"actor", "target", "skill", "motion", "damage", "heal", "hp", "max_hp", "telegraph", "line", "marks"}
+var Placeholders = []string{"actor", "target", "skill", "motion", "damage", "heal", "hp", "max_hp", "telegraph", "line", "marks", "part"}
 
 // mixedVariants 是混合風格每種事件至少要有的句型數。
 const mixedVariants = 3

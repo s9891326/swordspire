@@ -11,7 +11,20 @@ import (
 // HPPerMember、招式硬直與冷卻縮短 HastePerMember；前搖不變，預兆的反應時間與單人相同。
 func ScaleForParty(f Fighter, r content.PartyScaling, members int) Fighter {
 	extra := float64(max(0, members-1))
-	f.MaxHP = int(math.Round(float64(f.MaxHP) * (1 + extra*r.HPPerMember)))
+	grow := func(hp int) int { return int(math.Round(float64(hp) * (1 + extra*r.HPPerMember))) }
+	f.MaxHP = grow(f.MaxHP)
+	f.Parts = slices.Clone(f.Parts)
+	for i := range f.Parts {
+		f.Parts[i].MaxHP = grow(f.Parts[i].MaxHP)
+	}
+	if len(f.Summons) > 0 {
+		summons := make(map[string]Fighter, len(f.Summons))
+		for id, tpl := range f.Summons {
+			summons[id] = ScaleForParty(tpl, r, members)
+		}
+		f.Summons = summons
+	}
+
 	shorten := func(t Tick) Tick {
 		return Tick(math.Round(float64(t) * max(0, 1-extra*r.HastePerMember)))
 	}

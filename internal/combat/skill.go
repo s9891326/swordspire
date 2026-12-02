@@ -20,7 +20,7 @@ type Skill struct {
 
 // SkillFromContent 將資料檔的招式轉成引擎使用的定義。
 func SkillFromContent(s content.Skill) Skill {
-	return Skill{
+	skill := Skill{
 		ID: s.ID,
 		Attack: Attack{
 			Type:          s.AttackType,
@@ -33,10 +33,16 @@ func SkillFromContent(s content.Skill) Skill {
 			Unparryable:   !s.Parryable,
 			Unblockable:   !s.Blockable,
 			Area:          s.Target == content.Area,
+
+			PartMultiplier: s.PartMultiplier,
 		},
 		SPCost:   s.SPCost,
 		Cooldown: Tick(s.Cooldown),
 	}
+	if s.Summon != nil {
+		skill.Attack.SummonID, skill.Attack.SummonCount, skill.Attack.SummonMax = s.Summon.MonsterID, s.Summon.Count, s.Summon.Max
+	}
+	return skill
 }
 
 // skill 回傳 f 擁有的指定劍技。

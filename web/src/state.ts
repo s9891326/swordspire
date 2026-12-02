@@ -1,5 +1,5 @@
 // 畫面狀態與顯示規則：不碰 DOM 與網路，供單元測試。
-import type { Fighter, Intermission, ServerMessage, Snapshot } from "./protocol.ts";
+import type { Fighter, Intermission, Part, ServerMessage, Snapshot } from "./protocol.ts";
 
 export const PLAYER_TEAM = "players";
 export const DEFAULT_STYLE = "mixed";
@@ -103,6 +103,12 @@ export function statusText(f: Fighter): string {
   return f.action ? `${phaseName(f.phase)}・${f.action.name}` : phaseName(f.phase);
 }
 
+/** 部位列文字：未破壞顯示剩餘耐久，破壞後標示已破壞。 */
+export function partText(p: Part): string {
+  return p.broken ? `${p.name}：已破壞` : `${p.name}：${p.hp}/${p.max_hp}`;
+}
+
 export function percent(value: number, max: number): number {
+
   return max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
 }

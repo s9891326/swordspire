@@ -15,6 +15,7 @@
   parryable: true
   blockable: true
   target: single
+  part_multiplier: 1.5
 
 - id: whirl_swing
   name: 旋風掄
@@ -47,6 +48,7 @@
   parryable: true
   blockable: true
   target: single
+  part_multiplier: 2.0 # 對怪物部位的傷害倍率（雙手斧專長：破壞部位）
 
 - id: steel_cleave
   name: 斷鋼
@@ -63,3 +65,4 @@
   parryable: true
   blockable: true
   target: single
+  part_multiplier: 1.5

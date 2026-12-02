@@ -29,6 +29,17 @@ type Skill struct {
 	Motion        string // 戰報用的動作描述
 	// Wear 是施放一次消耗的武器耐久；0 代表使用規則的劍技預設值。
 	Wear int
+	// PartMultiplier 是對怪物部位的傷害倍率；0 代表 1。
+	PartMultiplier float64
+	// Summon 非 nil 時，這個招式在判定時召喚小怪而不造成傷害；必須是範圍招式。
+	Summon *Summon
+}
+
+// Summon 是召喚招式的內容：判定時加入 Count 隻 MonsterID，施放者名下同時最多 Max 隻。
+type Summon struct {
+	MonsterID string
+	Count     int
+	Max       int
 }
 
 // Weapon 是一種武器與它的劍技。
@@ -168,6 +179,8 @@ type AttributeRules struct {
 	StrengthBaseline   int
 	BreakPerStrength   float64 // 每點力量延長招架破綻的 tick
 	BreakCap           int
+	// PartPerStrength 是每點超過基準的力量讓部位傷害增加的比例。
+	PartPerStrength float64
 }
 
 // CharacterRules 是角色的成長數值。
@@ -232,6 +245,38 @@ const (
 )
 
 func parseSkill(o *object, id string) Skill {
+	s := parseSkillFields(o, id)
+	if _, ok := o.fields["part_multiplier"]; ok {
+		s.PartMultiplier = o.positive("part_multiplier")
+	}
+	if so := o.optionalObject("summon"); so != nil {
+		s.Summon = &Summon{MonsterID: so.str("monster"), Count: so.integer("count", 1), Max: so.integer("max", 1)}
+		if s.Summon.Max < s.Summon.Count {
+			so.failField("max", "不可小於 count")
+		}
+		if s.Target != Area {
+			o.failField("target", "召喚招式必須是 %s", Area)
+		}
+		so.done()
+		sum, where := *s.Summon, so
+		o.l.late = append(o.l.late, func(c *Content) {
+			m, ok := c.Monsters[sum.MonsterID]
+			if !ok {
+				where.failField("monster", "找不到怪物 %q", sum.MonsterID)
+				return
+			}
+			for _, mv := range m.Moves {
+				if c.Skills[mv.SkillID].Summon != nil {
+					where.failField("monster", "被召喚的怪物 %q 不可再召喚", sum.MonsterID)
+					return
+				}
+			}
+		})
+	}
+	return s
+}
+
+func parseSkillFields(o *object, id string) Skill {
 	return Skill{
 		ID:            id,
 		Name:          o.str("name"),
@@ -480,6 +525,10 @@ func parseAttributeRules(parent *object, key string) AttributeRules {
 		BreakPerStrength:   o.number("break_per_strength"),
 		BreakCap:           o.integer("break_cap", 0),
 	}
+	if _, ok := o.fields["part_per_strength"]; ok {
+		a.PartPerStrength = o.number("part_per_strength")
+	}
+
 	if a.SpeedCap >= 1 {
 		o.failField("speed_cap", "必須小於 1")
 	}

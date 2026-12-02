@@ -222,7 +222,7 @@ func TestSetStyle(t *testing.T) {
 			t.Fatalf("第 %d 行順序或分類不同：%+v %+v", i, a, b)
 		}
 	}
-	if !different || !slices.Equal(mixed.Fighters, brief.Fighters) {
+	if !different || !slices.EqualFunc(mixed.Fighters, brief.Fighters, sameFighter) {
 		t.Error("風格應只改變文字")
 	}
 	if got := switchTo("missing").Style; got != content.StyleMixed {
