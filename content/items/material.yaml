@@ -8,3 +8,18 @@
   name: 灰狼毛皮
   sell_price: 10
   kind: material
+
+- id: beetle_shell
+  name: 岩甲蟲殼
+  sell_price: 12
+  kind: material
+
+- id: boar_tusk
+  name: 荊棘野豬獠牙
+  sell_price: 15
+  kind: material
+
+- id: king_fang
+  name: 獸王裂牙
+  sell_price: 80
+  kind: material

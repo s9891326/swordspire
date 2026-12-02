@@ -201,7 +201,7 @@ export interface Intermission {
   /** 剛打完的樓層。 */
   cleared: number;
   /** 繼續時的樓層。 */
-  next: number;
+  next: number; // 0 代表已到目前最高層，只能回城
   /** 隊長可以按繼續的 tick，與 battle.events 的 tick 同一時鐘。 */
   continue_at: number;
   /** 這一關已入帳的經驗等；伺服器沒有保存時省略。 */

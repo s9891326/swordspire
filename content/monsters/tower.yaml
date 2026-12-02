@@ -1,0 +1,108 @@
+# 第 2～5 層的怪物。灰脊狼（第 1 層）在 gray_wolf.yaml。
+- id: rock_beetle
+  name: 岩甲蟲
+  stats:
+    hp: 260
+    attack: 14
+    defense: 10
+  weaknesses: [blunt]
+  moves:
+    - skill: shell_ram
+      weight: 3
+      telegraph: 岩甲蟲縮起身子，硬殼微微顫動
+    - skill: stone_stomp
+      weight: 2
+      telegraph: 岩甲蟲高高抬起前肢
+  rewards:
+    exp: 28
+    coins: 16
+  drops:
+    - item: beetle_shell
+      chance: 0.6
+    - item: healing_potion
+      chance: 0.15
+    - item: revive_crystal
+      chance: 0.03
+
+- id: thorn_boar
+  name: 荊棘野豬
+  stats:
+    hp: 300
+    attack: 20
+    defense: 6
+  weaknesses: [slash]
+  moves:
+    - skill: tusk_charge
+      weight: 3
+      telegraph: 荊棘野豬低下頭，前蹄刨著地面
+    - skill: thorn_shake
+      weight: 2
+      telegraph: 荊棘野豬背上的刺根根豎起
+  rewards:
+    exp: 36
+    coins: 20
+  drops:
+    - item: boar_tusk
+      chance: 0.6
+    - item: healing_potion
+      chance: 0.2
+    - item: antidote
+      chance: 0.1
+    - item: revive_crystal
+      chance: 0.03
+
+- id: fang_king
+  name: 裂牙獸王
+  stats:
+    hp: 26000
+    attack: 55
+    defense: 8
+  weaknesses: [pierce]
+  moves:
+    - skill: rending_claw
+      weight: 3
+      telegraph: 右爪泛起紅光
+    - skill: king_pounce
+      weight: 2
+      telegraph: 後腿蓄力，盯住某人
+  phases:
+    - hp_below: 0.6
+      line: 獸王仰天長嚎，渾身的毛髮根根倒豎
+      moves:
+        - skill: rending_claw
+          weight: 3
+          telegraph: 右爪泛起紅光
+        - skill: ground_roar
+          weight: 2
+          telegraph: 深吸一口氣，胸口鼓起
+          heavy: true
+    - hp_below: 0.25
+      line: 獸王雙眼轉為血紅，發出嘶啞的低吼
+      moves:
+        - skill: rending_claw
+          weight: 2
+          telegraph: 右爪泛起紅光
+        - skill: ground_roar
+          weight: 1
+          telegraph: 深吸一口氣，胸口鼓起
+          heavy: true
+        - skill: frenzied_claws
+          weight: 3
+          telegraph: 雙眼轉為血紅
+          heavy: true
+  enrage:
+    after: 6000
+    attack_multiplier: 1.8
+    line: 獸王徹底發狂
+  rewards:
+    exp: 300
+    coins: 200
+  drops:
+    - item: king_fang
+      chance: 1
+    - item: healing_potion
+      chance: 0.8
+    - item: revive_crystal
+      chance: 0.3
+    - item: fang_charm
+      chance: 0.2

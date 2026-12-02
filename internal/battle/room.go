@@ -26,12 +26,14 @@ const TickInterval = 100 * time.Millisecond
 const settleTimeout = 5 * time.Second
 
 const (
-	monsterID   = "m1"
 	playerTeam  = "players"
 	monsterTeam = "monsters"
 	// subscriberBuffer 是訂閱者可累積未讀的訊息數，超過即視為過慢。
 	subscriberBuffer = 64
 )
+
+// monsterID 是這一關第 i 隻敵人（從 0 起算）在戰鬥中的 ID。
+func monsterID(i int) string { return "m" + strconv.Itoa(i+1) }
 
 // Phase 是房間目前所處的階段。
 type Phase string
@@ -50,6 +52,10 @@ var (
 	ErrGone = errors.New("無法接回這場戰鬥")
 	// ErrUnknownWeapon 表示沒有這種武器。
 	ErrUnknownWeapon = errors.New("未知的武器")
+	// ErrNoFloor 表示這一層還沒有內容。
+	ErrNoFloor = errors.New("這一層尚未開放")
+	// ErrTopFloor 表示已經是目前開放的最高層，只能回城。
+	ErrTopFloor = errors.New("已到目前開放的最高層，請回城")
 	// ErrNotResting 表示房間不在整備點。
 	ErrNotResting = errors.New("目前不在整備點")
 	// ErrTooSoon 表示整備點停留的時間還不夠按繼續。
@@ -86,13 +92,15 @@ type Hero struct {
 // Result 是角色這一關或這趟結束時要保存的內容。
 type Result struct {
 	Victory bool
-	Reward  combat.Reward  // 要入帳的經驗、晶幣與掉落
-	Hits    int            // 角色命中的段數，用於武器熟練度
-	Used    map[string]int // 消耗掉的道具 ID → 數量，勝敗都要扣除
+	Reward  combat.Reward // 要入帳的經驗、晶幣與掉落
+	Hits    int           // 角色命中的段數，用於武器熟練度
+	// UnlockFloor 大於 0 時，是這一關擊敗樓層 BOSS 而解鎖的起始層。
+	UnlockFloor int
+	Used        map[string]int // 消耗掉的道具 ID → 數量，勝敗都要扣除
 }
 
 func (r Result) empty() bool {
-	return r.Reward.Exp == 0 && r.Reward.Coins == 0 && len(r.Reward.Items) == 0 && r.Hits == 0 && len(r.Used) == 0
+	return r.Reward.Exp == 0 && r.Reward.Coins == 0 && len(r.Reward.Items) == 0 && r.Hits == 0 && len(r.Used) == 0 && r.UnlockFloor == 0
 }
 
 // Settle 保存一位角色的結果並回報變化。每次保存（過關、回城、全滅）每位角色最多呼叫一次；
@@ -134,24 +142,24 @@ type Room struct {
 	done     chan struct{} // Run 結束時關閉
 
 	// 以下只由 Run 的 goroutine 使用（New 建立第一關時除外）。
-	phase    Phase
-	floor    int // 目前的樓層
-	opponent content.Monster
-	battle   *combat.Battle
-	fighters []combat.Fighter // 這一關的參戰者，進場順序
-	clock    combat.Tick      // 房間累計的 tick，戰鬥與整備點都計
-	offset   combat.Tick      // 這一關開始時的 clock
-	restFor  int              // 在整備點停留的 tick 數
-	returned bool             // 這趟是回城而不是全滅
-	chosen   map[string]combat.Mode
-	modes    map[string]combat.Mode // 目前生效的模式（戰鬥中可能被臨時改變）
-	carry    map[string]combat.Vitals
-	bag      map[string]map[string]int // 角色 ID → 道具 ID → 剩餘數量
-	haul     map[string]*combat.Haul   // 角色 ID → 本趟尚未帶回的收穫
-	acts     map[string]Act            // 參戰者最近一次開始的攻擊
-	events   []combat.Event            // 整趟的事件（tick 已加上 offset），供重播戰報
-	last     []Fighter                 // 上次廣播的參戰者狀態
-	subs     map[*Subscriber]bool
+	phase     Phase
+	floor     int               // 目前的樓層
+	opponents []content.Monster // 這一關的敵人，進場順序
+	battle    *combat.Battle
+	fighters  []combat.Fighter // 這一關的參戰者，進場順序
+	clock     combat.Tick      // 房間累計的 tick，戰鬥與整備點都計
+	offset    combat.Tick      // 這一關開始時的 clock
+	restFor   int              // 在整備點停留的 tick 數
+	returned  bool             // 這趟是回城而不是全滅
+	chosen    map[string]combat.Mode
+	modes     map[string]combat.Mode // 目前生效的模式（戰鬥中可能被臨時改變）
+	carry     map[string]combat.Vitals
+	bag       map[string]map[string]int // 角色 ID → 道具 ID → 剩餘數量
+	haul      map[string]*combat.Haul   // 角色 ID → 本趟尚未帶回的收穫
+	acts      map[string]Act            // 參戰者最近一次開始的攻擊
+	events    []combat.Event            // 整趟的事件（tick 已加上 offset），供重播戰報
+	last      []Fighter                 // 上次廣播的參戰者狀態
+	subs      map[*Subscriber]bool
 	// away 是沒有訂閱者的角色剩餘的重連 tick 數，0 代表時限已過；尚未訂閱的角色也算。
 	away map[string]int
 	hits map[string]int            // 這一關：角色 ID → 命中的段數
@@ -250,18 +258,26 @@ func (r *Room) newStage() error {
 		r.fighters = append(r.fighters, f)
 		r.modes[id] = r.chosen[id]
 	}
-	def, ok := c.Monsters[c.Rules.OpponentID]
+	ids, ok := c.Rules.FloorMonsters(r.floor)
 	if !ok {
-		return fmt.Errorf("建立戰鬥房間：找不到怪物 %q", c.Rules.OpponentID)
+		return fmt.Errorf("建立戰鬥房間：第 %d 層%w", r.floor, ErrNoFloor)
 	}
-	monster, err := combat.MonsterFromContent(def, c.Skills, monsterID, monsterTeam)
-	if err != nil {
-		return fmt.Errorf("建立戰鬥房間: %w", err)
+	r.opponents = r.opponents[:0]
+	for i, id := range ids {
+		def, ok := c.Monsters[id]
+		if !ok {
+			return fmt.Errorf("建立戰鬥房間：找不到怪物 %q", id)
+		}
+		monster, err := combat.MonsterFromContent(def, c.Skills, monsterID(i), monsterTeam)
+		if err != nil {
+			return fmt.Errorf("建立戰鬥房間: %w", err)
+		}
+		monster = combat.ScaleForParty(monster, c.Rules.PartyScaling, len(r.players))
+		r.opponents = append(r.opponents, def)
+		r.fighters = append(r.fighters, monster)
+		r.actors[monsterID(i)] = narrate.Actor{Name: def.Name, Team: monsterTeam, MaxHP: monster.MaxHP}
 	}
-	monster = combat.ScaleForParty(monster, c.Rules.PartyScaling, len(r.players))
-	r.opponent = def
-	r.fighters = append(r.fighters, monster)
-	r.actors[monsterID] = narrate.Actor{Name: def.Name, Team: monsterTeam, MaxHP: monster.MaxHP}
+	var err error
 	r.battle, err = combat.New(combat.RulesFromContent(c.Rules), slices.Clone(r.fighters), r.rng)
 	if err != nil {
 		return fmt.Errorf("建立戰鬥房間: %w", err)
@@ -404,6 +420,10 @@ func (r *Room) Continue(ctx context.Context) error {
 		case r.restFor < r.content.Rules.RestMinTicks:
 			err = ErrTooSoon
 		default:
+			if _, ok := r.content.Rules.FloorMonsters(r.floor + 1); !ok {
+				err = ErrTopFloor
+				return
+			}
 			r.floor++
 			if err = r.newStage(); err != nil {
 				r.floor--
@@ -530,6 +550,9 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 	results := make([]Result, len(r.players))
 	for i, id := range r.players {
 		results[i] = Result{Victory: victory, Hits: r.hits[id], Used: r.used[id]}
+		if victory && r.content.Rules.IsBossFloor(r.floor) {
+			results[i].UnlockFloor = r.floor + 1 // 所有參戰者都解鎖，倒地的也算
+		}
 		for item, n := range r.used[id] {
 			r.bag[id][item] -= n
 		}
@@ -537,7 +560,7 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 			continue
 		}
 		// 擲骰留在房間 goroutine 依角色順序進行，結果可由種子重現。
-		reward := combat.RollReward([]content.Monster{r.opponent}, r.rng)
+		reward := combat.RollReward(r.opponents, r.rng)
 		results[i].Reward.Exp = reward.Exp
 		r.haul[id].Add(reward)
 		state, _ := r.battle.State(id)
@@ -662,7 +685,7 @@ func (r *Room) sendRest(s *Subscriber) {
 	haul := r.haul[s.player]
 	r.send(s, Message{Type: TypeIntermission, Data: Intermission{
 		Cleared:    r.floor,
-		Next:       r.floor + 1,
+		Next:       r.nextFloor(),
 		ContinueAt: int(r.clock) + max(0, r.content.Rules.RestMinTicks-r.restFor),
 		Gained:     r.gained[s.player],
 		Haul:       Haul{Coins: haul.Coins, Items: r.itemList(haul.Items)},
@@ -781,3 +804,11 @@ func sameFighter(a, b Fighter) bool {
 
 // Player 回傳觀看者的角色 ID。
 func (s *Subscriber) Player() string { return s.player }
+
+// nextFloor 回傳繼續時的樓層；下一層尚無內容時是 0。
+func (r *Room) nextFloor() int {
+	if _, ok := r.content.Rules.FloorMonsters(r.floor + 1); !ok {
+		return 0
+	}
+	return r.floor + 1
+}

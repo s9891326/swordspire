@@ -96,9 +96,38 @@ type CombatRules struct {
 	ReviveRatio float64
 	Damage      DamageRules
 	Attributes  AttributeRules
-	// OpponentID 是爬塔循環實作前，戰鬥遭遇的怪物。
-	OpponentID   string
+	// Floors 依序是第 1 層起每層的敵人；超出清單的樓層尚無內容。
+	Floors []Floor
+	// BossEvery 是每隔幾層有一隻樓層 BOSS，擊敗後解鎖下一個起始層。
+	BossEvery    int
 	PartyScaling PartyScaling
+}
+
+// Floor 是一層的敵人，依進場順序。
+type Floor struct {
+	MonsterIDs []string
+}
+
+// FloorMonsters 回傳第 floor 層的敵人 ID；該層沒有內容時 ok 為 false。
+func (r CombatRules) FloorMonsters(floor int) (ids []string, ok bool) {
+	if floor < 1 || floor > len(r.Floors) {
+		return nil, false
+	}
+	return r.Floors[floor-1].MonsterIDs, true
+}
+
+// IsBossFloor 回報 floor 是否為樓層 BOSS 所在的層。
+func (r CombatRules) IsBossFloor(floor int) bool {
+	return r.BossEvery > 0 && floor > 0 && floor%r.BossEvery == 0
+}
+
+// StartFloors 回傳解鎖到 unlocked 為止的起始層：第 1 層，以及每個 BOSS 層的下一層。
+func (r CombatRules) StartFloors(unlocked int) []int {
+	out := []int{1}
+	for f := r.BossEvery + 1; r.BossEvery > 0 && f <= unlocked; f += r.BossEvery {
+		out = append(out, f)
+	}
+	return out
 }
 
 // SwitchRules 是切換的數值。
@@ -250,6 +279,37 @@ func parseWeapon(o *object, id string, c *Content) Weapon {
 	return w
 }
 
+// parseFloors 讀取每層的敵人：清單第 i 項是第 i+1 層。
+func parseFloors(o *object, c *Content) []Floor {
+	list := o.list("floors")
+	if list != nil && len(list) == 0 {
+		o.failField("floors", "至少需要一層")
+	}
+	var floors []Floor
+	for _, e := range list {
+		f := e.object()
+		if f == nil {
+			floors = append(floors, Floor{})
+			continue
+		}
+		var floor Floor
+		monsters := f.list("monsters")
+		if monsters != nil && len(monsters) == 0 {
+			f.failField("monsters", "至少需要一隻怪物")
+		}
+		for _, m := range monsters {
+			id := m.str()
+			if _, ok := c.Monsters[id]; id != "" && !ok {
+				m.fail("找不到怪物 %q", id)
+			}
+			floor.MonsterIDs = append(floor.MonsterIDs, id)
+		}
+		f.done()
+		floors = append(floors, floor)
+	}
+	return floors
+}
+
 // parseUnlockAt 讀取各劍技解鎖的熟練度，需與劍技一一對應。
 func parseUnlockAt(o *object, key string, skills int) []int {
 	elements := o.list(key)
@@ -294,9 +354,10 @@ func parseCombatRules(o *object, c *Content) CombatRules {
 	r.Damage = parseDamageRules(o, "damage")
 	r.Attributes = parseAttributeRules(o, "attributes")
 	r.PartyScaling = parsePartyScaling(o, "party_scaling")
-	r.OpponentID = o.str("opponent")
-	if _, ok := c.Monsters[r.OpponentID]; r.OpponentID != "" && !ok {
-		o.failField("opponent", "找不到怪物 %q", r.OpponentID)
+	r.BossEvery = o.integer("boss_every", 1)
+	r.Floors = parseFloors(o, c)
+	if r.BossEvery > 0 && len(r.Floors)%max(1, r.BossEvery) != 0 {
+		o.failField("floors", "層數必須是 boss_every（%d）的倍數，最後一層才是樓層 BOSS", r.BossEvery)
 	}
 	// 需求：招架窗口比迴避窄。
 	if r.Dodge.Window > 0 && r.Parry.Window >= r.Dodge.Window {

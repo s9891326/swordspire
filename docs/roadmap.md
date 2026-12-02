@@ -58,7 +58,7 @@
 | T19 | 城鎮、商店、出發進塔 | ITM-04、WLD-01 | T18 | [#40](https://github.com/s9891326/swordspire/issues/40) ✅ |
 | T34 | 爬塔循環：整備點、繼續與回城、收穫與全滅懲罰 | WLD-09、PTY-15、UI-05 | T14、T19 | [#42](https://github.com/s9891326/swordspire/issues/42) ✅ |
 | T20 | BOSS 框架：階段、預兆、範圍攻擊、狂暴 | BOS-01～04 | T14 | [#44](https://github.com/s9891326/swordspire/issues/44) ✅ |
-| T21 | 第 1～5 層內容、裂牙獸王、起始層解鎖與數值平衡 | WLD-03、BOS-05 | T15、T20、T34 | |
+| T21 | 第 1～5 層內容、裂牙獸王、起始層解鎖與數值平衡 | WLD-03、BOS-05 | T15、T20、T34 | [#46](https://github.com/s9891326/swordspire/issues/46) ✅ |
 
 ### M4 裝備與製作
 

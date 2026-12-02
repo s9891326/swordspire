@@ -104,7 +104,7 @@ type Line struct {
 // Intermission 是進入整備點時送給觀看者的內容；Haul 與 Gained 都是觀看者自己的。
 type Intermission struct {
 	Cleared int `json:"cleared"` // 剛打完的樓層
-	Next    int `json:"next"`    // 繼續時的樓層
+	Next    int `json:"next"`    // 繼續時的樓層；0 代表已到目前開放的最高層，只能回城；0 代表已到目前開放的最高層，只能回城
 	// ContinueAt 是隊長可以按繼續的 tick（與 battle.events 的 tick 同一時鐘）。
 	ContinueAt int         `json:"continue_at"`
 	Gained     *Settlement `json:"gained,omitempty"` // 這一關入帳的經驗等；沒有保存函式時省略

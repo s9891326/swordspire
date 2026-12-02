@@ -101,10 +101,10 @@ migrations/          資料庫 migration
 - 端點是 `GET /ws`，只接受同來源的瀏覽器連線與文字訊息。需帶有效的 session cookie，否則回 401。
 - 同一帳號只保留最新的連線。伺服器主動中斷時的關閉碼：`4001` 被新連線取代、`4002` 已登出、`1001` 伺服器關閉。
 - 客戶端訊息的 `seq` 是客戶端遞增的正整數；外層與 `data` 都拒絕未知欄位。伺服器訊息只有 `error` 帶 `seq`（格式錯誤到讀不出 `seq` 時省略）。
-- `error` 的 `data` 是 `code` 與 `message`；`code` 有 `bad_message`、`unknown_type`、`invalid_data`、`rate_limited`、`battle_in_progress`、`no_battle`、`no_character`、`internal`，以及組隊的 `in_party`、`not_in_party`、`party_not_found`、`party_full`、`party_kicked`、`not_leader`、`not_ready`、`floor_locked`、`no_member`、`no_attacker`，整備點的 `not_resting`（不在整備點）、`too_soon`（停留未滿 1 秒）。
+- `error` 的 `data` 是 `code` 與 `message`；`code` 有 `bad_message`、`unknown_type`、`invalid_data`、`rate_limited`、`battle_in_progress`、`no_battle`、`no_character`、`internal`，以及組隊的 `in_party`、`not_in_party`、`party_not_found`、`party_full`、`party_kicked`、`not_leader`、`not_ready`、`floor_locked`、`no_member`、`no_attacker`，整備點的 `not_resting`（不在整備點）、`too_soon`（停留未滿 1 秒）、`top_floor`（已到目前開放的最高層，只能回城）。
 - `battle.snapshot`：`style`、`styles`（可選風格）、`you`（自己的角色 ID），加上 `battle.events` 的欄位，其中 `lines` 是目前為止的全部戰報。
 - `battle.events`：`phase`（`fight` 關卡進行中、`rest` 整備點、`over` 這趟結束）、`floor`（目前樓層）、`tick`（房間累計的 tick，戰鬥與整備點連續遞增）、`ended`（這趟結束）、`victory`（結束時 true 是回城、false 是全滅）、`fighters`、`lines`（這個 tick 新增的戰報）；狀態與戰報都沒變的 tick 不送。這趟結束的那一批附自己角色整趟累計的 `settlement`（是否保存成功、經驗 / 晶幣 / 掉落 / 消耗道具 / 熟練度、等級與屬性點變化、解鎖的劍技，全滅時另有 `lost_coins`、`lost_items`）。
-- `run.intermission`：`cleared`（剛通過的樓層）、`next`、`continue_at`（隊長可按繼續的 tick，與 `battle.events` 的 `tick` 同一時鐘）、`gained`（這一關入帳的結算）、`haul`（`coins`、`items`：本趟尚未帶回的收穫，每位觀看者看到自己的）。進入整備點時緊接在該批 `battle.events` 之後送出；在整備點重連時緊接在 `battle.snapshot` 之後。
+- `run.intermission`：`cleared`（剛通過的樓層）、`next`（繼續時的樓層，0 代表已到目前最高層）、`continue_at`（隊長可按繼續的 tick，與 `battle.events` 的 `tick` 同一時鐘）、`gained`（這一關入帳的結算）、`haul`（`coins`、`items`：本趟尚未帶回的收穫，每位觀看者看到自己的）。進入整備點時緊接在該批 `battle.events` 之後送出；在整備點重連時緊接在 `battle.snapshot` 之後。
 - `fighters` 每項含 ID、名稱、隊伍、HP / SP 與上限、階段、模式；攻擊前搖與判定中附 `action`（招式、預兆、目標、下一段判定 tick）。欄位定義見 `internal/battle/message.go`。
 - 一條連線同時只觀看一趟爬塔，這趟結束後才能再開。房間不因沒有觀看者而停止；這趟結束後，沒有觀看者且沒有角色還在重連時限內才回收。房間的階段是戰鬥（`fight`）→ 整備點（`rest`）→ 戰鬥……，直到隊長回城、全滅，或全員離線超過時限而自動回城；每一關建立新的引擎戰鬥，上一關的 HP / SP 以 `Carry` 帶入，戰報事件的 tick 加上該關的起點後接在同一份事件列表。
 - 重連：閘道記錄每個帳號最近一場仍存在的戰鬥，新連線建立時向房間要求接回，成功即收到 `battle.snapshot`，客戶端不需送訊息。時限由房間以 tick 計算，超過時通知組隊系統移除保留的位置。
