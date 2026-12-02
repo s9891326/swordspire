@@ -17,6 +17,14 @@
 
 ## 啟動與測試
 
+已安裝 [go-task](https://taskfile.dev) 時，一行指令啟動資料庫、伺服器與前端，然後開啟 <http://localhost:5173> 遊玩（Ctrl+C 結束）：
+
+```powershell
+task dev
+```
+
+其他工作用 `task` 列出：`task db:reset` 清空本機資料、`task check` 跑收尾檢查。以下是不用 task 的手動步驟。
+
 需要 Go 1.27、Node.js 24 以上與 Docker（或自備 PostgreSQL）。先啟動資料庫：
 
 ```powershell
