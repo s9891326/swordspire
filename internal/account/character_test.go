@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -298,3 +299,18 @@ func TestCharacterHandler(t *testing.T) {
 	check(token, "POST", "/api/character/equipment", `{"equipment_id":2,"slot":""}`, 200, `"slot":""`)
 	check(token, "GET", "/api/character", "", 200, `"quantity":2`)
 }
+
+// UpdateCharacterOnce 以請求編號記錄已執行的更新；change 失敗時不記錄。
+func (m memCharacters) UpdateCharacterOnce(ctx context.Context, id int64, requestID string, change func(*Character) error) (Character, error) {
+	key := fmt.Sprintf("%d/%d/%s", reflect.ValueOf(m).Pointer(), id, requestID) // 每個記憶體 store 各自記錄
+	if receipts[key] {
+		return m.Character(ctx, id)
+	}
+	c, err := m.UpdateCharacter(ctx, id, change)
+	if err == nil {
+		receipts[key] = true
+	}
+	return c, err
+}
+
+var receipts = map[string]bool{}

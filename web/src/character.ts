@@ -21,7 +21,7 @@ export function equip(equipmentId: number, slot: Slot | ""): Promise<Character> 
   return post("/api/character/equipment", { equipment_id: equipmentId, slot });
 }
 
-async function post(path: string, body: object): Promise<Character> {
+export async function post(path: string, body: object): Promise<Character> {
   const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -72,10 +72,10 @@ export function equipmentRows(c: Character): EquipmentRow[] {
   const rank = (e: Equipment) => (e.slot ? order.indexOf(e.slot) : order.length);
   return [...c.equipment]
     .sort((a, b) => rank(a) - rank(b) || a.id - b.id)
-    .map((e) => ({ id: e.id, text: equipmentText(e), actions: equipmentActions(e) }));
+    .map((e) => ({ id: e.id, text: equipmentLabel(e), actions: equipmentActions(e) }));
 }
 
-function equipmentText(e: Equipment): string {
+export function equipmentLabel(e: Equipment): string {
   const bonuses = [
     ["攻擊", e.attack],
     ["防禦", e.defense],

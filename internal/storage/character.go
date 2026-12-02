@@ -70,8 +70,18 @@ func (s *Store) Character(ctx context.Context, accountID int64) (account.Charact
 }
 
 // UpdateCharacter 在單一 transaction 中鎖定角色、套用 change 並保存。
-// 名稱不會被修改；數量歸零的道具移除，裝備只新增與修改。
+// 名稱不會被修改；數量歸零的道具移除，不在 c.Equipment 裡的裝備刪除（賣出）。
 func (s *Store) UpdateCharacter(ctx context.Context, accountID int64, change func(*account.Character) error) (account.Character, error) {
+	return s.update(ctx, accountID, "", change)
+}
+
+// UpdateCharacterOnce 同 UpdateCharacter，但同一個角色的同一個 requestID 只會執行一次：
+// 已執行過就不呼叫 change，直接回傳目前的狀態。change 失敗時連同請求編號一起回復，可以重試。
+func (s *Store) UpdateCharacterOnce(ctx context.Context, accountID int64, requestID string, change func(*account.Character) error) (account.Character, error) {
+	return s.update(ctx, accountID, requestID, change)
+}
+
+func (s *Store) update(ctx context.Context, accountID int64, requestID string, change func(*account.Character) error) (account.Character, error) {
 	var c account.Character
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		id, read, err := readCharacter(ctx, tx, accountID, "FOR UPDATE")
@@ -79,6 +89,22 @@ func (s *Store) UpdateCharacter(ctx context.Context, accountID int64, change fun
 			return err
 		}
 		c = read
+		if requestID != "" {
+			if _, err := tx.Exec(ctx,
+				`DELETE FROM shop_receipts WHERE character_id = $1 AND created_at < now() - interval '1 day'`,
+				id); err != nil {
+				return err
+			}
+			tag, err := tx.Exec(ctx,
+				`INSERT INTO shop_receipts (character_id, request_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+				id, requestID)
+			if err != nil {
+				return err
+			}
+			if tag.RowsAffected() == 0 {
+				return nil // 已執行過
+			}
+		}
 		if err := change(&c); err != nil {
 			return err
 		}
@@ -128,8 +154,19 @@ func writeItems(ctx context.Context, tx pgx.Tx, characterID int64, items map[str
 	return nil
 }
 
-// writeEquipment 保存裝備，並把新裝備的編號填回 equipment。
+// writeEquipment 保存裝備，刪除不在 equipment 裡的裝備，並把新裝備的編號填回 equipment。
 func writeEquipment(ctx context.Context, tx pgx.Tx, characterID int64, equipment []account.Equipment) error {
+	// 不在清單裡的裝備是賣出的，刪除。
+	kept := make([]int64, 0, len(equipment))
+	for _, e := range equipment {
+		if e.ID != 0 {
+			kept = append(kept, e.ID)
+		}
+	}
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM character_equipment WHERE character_id = $1 AND NOT (id = ANY($2))`, characterID, kept); err != nil {
+		return err
+	}
 	// 先清空所有欄位，交換裝備時才不會暫時違反唯一限制。
 	if _, err := tx.Exec(ctx, `UPDATE character_equipment SET slot = NULL WHERE character_id = $1`, characterID); err != nil {
 		return err

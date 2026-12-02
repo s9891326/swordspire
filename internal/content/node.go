@@ -277,3 +277,11 @@ func (o *object) list(key string) []element {
 	}
 	return e.list()
 }
+
+// optionalInteger 讀取不小於 minimum 的整數；欄位可以省略，省略時為 0。
+func (o *object) optionalInteger(key string, minimum int) int {
+	if _, ok := o.fields[key]; !ok {
+		return 0
+	}
+	return o.integer(key, minimum)
+}

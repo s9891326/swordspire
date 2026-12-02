@@ -17,6 +17,9 @@ type Item struct {
 	ID   string
 	Name string
 	Kind ItemKind
+	// Price 是商店的販售價（玩家買入），0 代表商店不販售；SellPrice 是商店的收購價，0 代表不收購。
+	Price     int
+	SellPrice int
 	// Consumable 只用於消耗品，Equipment 只用於裝備。
 	Consumable *Consumable
 	Equipment  *Equipment
@@ -76,7 +79,11 @@ type ItemStack struct {
 }
 
 func parseItem(o *object, id string) Item {
-	item := Item{ID: id, Name: o.str("name"), Kind: ItemKind(o.str("kind"))}
+	item := Item{ID: id, Name: o.str("name"), Kind: ItemKind(o.str("kind")),
+		Price: o.optionalInteger("price", 0), SellPrice: o.optionalInteger("sell_price", 0)}
+	if item.Price > 0 && item.SellPrice > item.Price {
+		o.failField("sell_price", "收購價 %d 不可高於販售價 %d", item.SellPrice, item.Price)
+	}
 	switch item.Kind {
 	case KindMaterial, "": // 空值的錯誤已回報
 	case KindConsumable:

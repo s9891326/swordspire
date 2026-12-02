@@ -1,8 +1,10 @@
 # 道具清單。
 - id: wolf_fang
   name: 灰狼獠牙
+  sell_price: 6
   kind: material
 
 - id: wolf_pelt
   name: 灰狼毛皮
+  sell_price: 10
   kind: material

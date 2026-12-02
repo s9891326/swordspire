@@ -369,3 +369,31 @@ main,
 .equipment span {
   flex: 1 1 14rem;
 }
+
+#town-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+}
+
+#town-nav button[aria-selected="true"] {
+  border-color: var(--ally);
+  color: var(--ally);
+}
+
+#town-shop h2 {
+  font-size: 1rem;
+  margin: 0.75rem 0 0.25rem;
+}
+
+#shop-buy,
+#shop-sell {
+  padding: 0;
+  list-style: none;
+}
+
+#shop-buy .empty,
+#shop-sell .empty {
+  color: var(--muted);
+}

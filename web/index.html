@@ -48,12 +48,31 @@
             <button type="button" data-attribute="agility" aria-label="敏捷加一點">＋</button>
           </div>
           <p id="sheet-points"></p>
-          <ul id="sheet-skills" aria-label="劍技"></ul>
+          <nav id="town-nav" aria-label="城鎮選單">
+            <button type="button" data-tab="pack" aria-selected="true">背包</button>
+            <button type="button" data-tab="shop" aria-selected="false">商店</button>
+            <button type="button" data-tab="party" aria-selected="false">組隊</button>
+            <button type="button" data-tab="depart" aria-selected="false">出發進塔</button>
+          </nav>
+          <div id="town-pack">
+            <ul id="sheet-skills" aria-label="劍技"></ul>
           <p id="sheet-items"></p>
           <ul id="sheet-equipment" aria-label="裝備"></ul>
+          </div>
+          <div id="town-shop" hidden>
+            <p id="shop-coins"></p>
+            <h2>購買</h2>
+            <ul id="shop-buy" aria-label="商店商品"></ul>
+            <h2>賣出</h2>
+            <ul id="shop-sell" aria-label="可賣的道具"></ul>
+          </div>
+          <div id="town-depart" hidden>
           <form id="start-form">
             <button id="start" type="submit" disabled>出戰</button>
           </form>
+          <p id="depart-note">組隊中請由隊長在「組隊」頁出發；單人可直接出戰。</p>
+          </div>
+          <div id="town-party" hidden>
           <section id="party" aria-label="組隊">
             <h2>組隊</h2>
             <div id="party-none">
@@ -88,6 +107,7 @@
               </div>
             </div>
           </section>
+          </div>
         </div>
       </section>
       <section id="battle" hidden>

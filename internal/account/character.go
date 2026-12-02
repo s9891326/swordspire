@@ -54,8 +54,11 @@ type CharacterStore interface {
 	// Character 取得帳號的角色；沒有時回傳 ErrNoCharacter。
 	Character(ctx context.Context, accountID int64) (Character, error)
 	// UpdateCharacter 在單一 transaction 中鎖定角色、套用 change 並保存，回傳保存後的狀態。
-	// change 回傳錯誤時不保存。數量歸零的道具移除；裝備只新增與修改。
+	// change 回傳錯誤時不保存。數量歸零的道具移除；不在 Character.Equipment 裡的已保存裝備刪除（賣出）。
 	UpdateCharacter(ctx context.Context, accountID int64, change func(*Character) error) (Character, error)
+	// UpdateCharacterOnce 同 UpdateCharacter，但同一個角色的同一個 requestID 只會執行一次：
+	// 已執行過就不呼叫 change，直接回傳目前的狀態。change 回傳錯誤時不記錄 requestID，可以重試。
+	UpdateCharacterOnce(ctx context.Context, accountID int64, requestID string, change func(*Character) error) (Character, error)
 }
 
 // Stats 是角色目前的能力值。
