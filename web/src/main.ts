@@ -8,11 +8,13 @@ import { appendLines, clearLines, replaceLines } from "./log.ts";
 import { isLeader, reasonText } from "./party.ts";
 import { bindParty, renderParty, renderPartyList } from "./partyView.ts";
 import { loadStyle, saveStyle } from "./preference.ts";
-import type { Catalog, Character, Option as Choice, Party, Recipes, ServerMessage, Settlement, ShopItem } from "./protocol.ts";
+import type { Catalog, Character, EnhanceOutcome, EnhanceRules, Option as Choice, Party, Recipes, ServerMessage, Settlement, ShopItem } from "./protocol.ts";
 import { bindRest, renderRest } from "./restView.ts";
 import { renderSheet } from "./sheet.ts";
 import { craft, fetchRecipes } from "./craft.ts";
 import { renderCraft } from "./craftView.ts";
+import { enhance, fetchEnhanceRules, outcomeText } from "./enhance.ts";
+import { renderEnhance } from "./enhanceView.ts";
 import { buy, fetchShop, RequestIds, sellEquipment, sellItem } from "./shop.ts";
 import { bindTabs, renderShop, showTab } from "./shopView.ts";
 import { type Anchor, applyMessage, type Battle, continueDelayMs, DEFAULT_STYLE, telegraphs } from "./state.ts";
@@ -39,6 +41,7 @@ let saving = false;
 /** 商店販售的道具；第一次打開商店時才讀取。 */
 let stock: ShopItem[] = [];
 let recipes: Recipes | null = null;
+let enhanceRules: EnhanceRules | null = null;
 const requestIds = new RequestIds();
 /** 已送出 battle.start、還沒收到回應。 */
 let starting = false;
@@ -104,6 +107,7 @@ function showCharacter(next: Character | null): void {
 function renderTown(): void {
   if (!character) return;
   renderCraft(recipes, character, saving, (recipeId) => void trade(`craft:${recipeId}`, (id) => craft(recipeId, 1, id)).then(loadRecipes));
+  renderEnhance(enhanceRules, character, saving, (equipmentId, direction, boosters) => void upgrade(equipmentId, direction, boosters));
   renderShop(stock, character, saving, {
     buy: (itemId, quantity) => void trade(`buy:${itemId}:${quantity}`, (id) => buy(itemId, quantity, id)),
     sell: (key, quantity, equipmentId) => {
@@ -133,6 +137,28 @@ async function loadRecipes(): Promise<void> {
   } catch {
     notify("無法讀取製作配方。");
   }
+}
+
+async function loadEnhance(): Promise<void> {
+  try {
+    enhanceRules = await fetchEnhanceRules();
+    renderTown();
+  } catch {
+    notify("無法讀取強化規則。");
+  }
+}
+
+/** 強化武器；結果以訊息顯示，之後重讀規則以更新輔助素材的持有量。 */
+async function upgrade(equipmentId: number, direction: string, boosters: number): Promise<void> {
+  const name = character?.equipment.find((e) => e.id === equipmentId)?.item.name ?? "武器";
+  let outcome: EnhanceOutcome | undefined;
+  await trade(`enhance:${equipmentId}:${direction}:${boosters}`, async (id) => {
+    const next = await enhance(equipmentId, direction, boosters, id);
+    outcome = next.result;
+    return next;
+  });
+  if (outcome) notify(outcomeText(name, outcome));
+  await loadEnhance();
 }
 
 /** 買賣與製作：連線中斷時重試沿用同一個請求編號，伺服器才不會重複扣款。 */
@@ -417,6 +443,7 @@ retryButton.addEventListener("click", () => void boot());
 bindTabs((tab) => {
   if (tab === "shop") void loadStock();
   if (tab === "craft") void loadRecipes();
+  if (tab === "enhance") void loadEnhance();
 });
 showTab("pack");
 bindParty(send, () => party, () => styleSelect.value);

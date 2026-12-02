@@ -100,3 +100,25 @@
   forging:
     gain: 1
     points_per_step: 4
+  # 武器強化（CRF-03、04）：levels 第 N 項是 +(N−1) → +N 的基礎成功率與每次嘗試的晶幣（成敗都扣）。
+  # 失敗降 1 級並還原該級加成，不會損毀。boost 是額外加入的素材，每個提高 per_item 的成功率。
+  enhance:
+    levels:
+      - {success: 1.0, coins: 30}
+      - {success: 0.95, coins: 40}
+      - {success: 0.9, coins: 60}
+      - {success: 0.8, coins: 80}
+      - {success: 0.7, coins: 110}
+      - {success: 0.6, coins: 150}
+      - {success: 0.5, coins: 200}
+      - {success: 0.4, coins: 260}
+      - {success: 0.3, coins: 330}
+      - {success: 0.2, coins: 420}
+    boost: {item: beetle_shell, per_item: 0.05, max_items: 4}
+    # 每成功一級增加的屬性；沉重攻擊加成最高但成功率較低。
+    directions:
+      - {id: sharp, name: 銳利, attack: 2}
+      - {id: swift, name: 迅捷, agility: 1}
+      - {id: precise, name: 精準, strength: 1}
+      - {id: heavy, name: 沉重, attack: 3, success_penalty: 0.1}
+      - {id: sturdy, name: 堅韌, durability: 10}

@@ -786,3 +786,37 @@ func TestProjectRecipes(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectEnhanceRules(t *testing.T) {
+	c, err := Load(os.DirFS("../../content"))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	r := c.Character.Enhance
+	if r.MaxLevel() != 10 || len(r.Directions) != 5 || r.Boost.ItemID == "" {
+		t.Fatalf("Enhance = %+v，應有 10 級、5 個方向與輔助素材", r)
+	}
+	for i := 1; i < len(r.Levels); i++ {
+		if r.Levels[i].Success > r.Levels[i-1].Success || r.Levels[i].Coins < r.Levels[i-1].Coins {
+			t.Errorf("+%d：成功率應隨等級下降、晶幣應隨等級上升", i+1)
+		}
+	}
+	heavy, _ := r.Direction("heavy")
+	for _, tt := range []struct {
+		name     string
+		level    int
+		dir      EnhanceDirection
+		boosters int
+		want     float64
+	}{
+		{"沉重方向減少成功率", 0, heavy, 0, 0.9},
+		{"輔助素材超過上限只算上限", 5, EnhanceDirection{}, 99, 0.8},
+		{"不超過 100%", 0, EnhanceDirection{}, 4, 1},
+		{"不低於 0", 9, EnhanceDirection{SuccessPenalty: 0.5}, 0, 0},
+		{"超過最高等級", 10, EnhanceDirection{}, 0, 0},
+	} {
+		if got := r.SuccessRate(tt.level, tt.dir, tt.boosters); got < tt.want-1e-9 || got > tt.want+1e-9 {
+			t.Errorf("%s: 成功率 %v，want %v", tt.name, got, tt.want)
+		}
+	}
+}

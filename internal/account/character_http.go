@@ -35,6 +35,7 @@ type equipmentBody struct {
 	Agility       int               `json:"agility"`
 	Quality       int               `json:"quality"` // 品質百分比，標準為 100
 	Enhance       int               `json:"enhance"`
+	EnhanceSteps  []string          `json:"enhance_steps"` // 依序每一級選的強化方向 ID
 	Durability    int               `json:"durability"`
 	MaxDurability int               `json:"max_durability"`
 	SellPrice     int               `json:"sell_price"` // 商店收購價，0 代表不收購
@@ -169,7 +170,7 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		body := equipmentBody{
 			ID: e.ID, Item: namedBody{ID: e.ItemID, Name: e.ItemID}, Slot: e.Slot,
 			Attack: e.Attack, Defense: e.Defense, Strength: e.Strength, Agility: e.Agility,
-			Quality: cmp.Or(e.Quality, 100), Enhance: e.Enhance, Durability: e.Durability, MaxDurability: e.MaxDurability,
+			Quality: cmp.Or(e.Quality, 100), Enhance: e.Enhance, EnhanceSteps: append([]string{}, e.EnhanceSteps...), Durability: e.Durability, MaxDurability: e.MaxDurability,
 			SellPrice: item.SellPrice, Rarity: item.Rarity, Effects: []string{},
 		}
 		if body.Rarity == "" {

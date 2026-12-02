@@ -28,6 +28,8 @@ export interface Equipment {
   /** 品質百分比，標準為 100；舊資料沒有這個欄位。 */
   quality?: number;
   enhance: number;
+  /** 依序每一級選的強化方向 ID；舊資料沒有這個欄位。 */
+  enhance_steps?: string[];
   durability: number;
   max_durability: number;
   /** 商店收購價，0 代表不收購。 */
@@ -244,4 +246,32 @@ export interface Recipe {
 export interface Recipes {
   forging: number;
   recipes: Recipe[];
+}
+
+/** /api/enhance 的強化方向，欄位定義以 internal/account/enhance_http.go 為準。 */
+export interface EnhanceDirection {
+  id: string;
+  name: string;
+  attack: number;
+  defense: number;
+  strength: number;
+  agility: number;
+  durability: number;
+  /** 選這個方向時成功率的減少量（0～1）。 */
+  success_penalty: number;
+}
+
+export interface EnhanceRules {
+  max_level: number;
+  /** 第 i 項是從 +i 強化到 +(i+1) 的基礎成功率與晶幣。 */
+  levels: { level: number; success: number; coins: number }[];
+  boost: { item: Option; per_item: number; max_items: number; owned: number };
+  directions: EnhanceDirection[];
+}
+
+/** 強化一次的結果；重送同一個請求時伺服器不會再附上。 */
+export interface EnhanceOutcome {
+  success: boolean;
+  rate: number;
+  level: number;
 }
