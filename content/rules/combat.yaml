@@ -9,6 +9,11 @@
   ai_stale_ticks: 100 # 怪物招式閒置這麼久，選招權重加倍（上限）
   revive_hp_ratio: 0.3 # 過關後倒地角色起身的 HP 比例
   break_duration: 30 # 攻擊被招架後的破綻時間
+  # 主手武器耐久：每次出手都消耗，劍技消耗更多（招式可用 wear 覆寫）；歸零後攻擊力打折，直到修理。
+  weapon_wear:
+    basic: 1 # 普通攻擊每次
+    skill: 2 # 劍技每次
+    broken_attack_ratio: 0.5 # 耐久歸零後的攻擊力比例
   # 切換：招架者的隊友命中破綻中的敵人。
   switch:
     damage_multiplier: 1.5

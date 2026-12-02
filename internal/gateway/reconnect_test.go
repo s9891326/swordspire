@@ -21,7 +21,7 @@ func reconnectServer(t *testing.T, window int, tick time.Duration) (*fakeCharact
 	}
 	c.Rules.ReconnectTicks = window
 	characters := newFakeCharacters(c)
-	_, url := serveWith(t, c, characters, Options{TickInterval: tick, Rate: 1000, Burst: 1000})
+	_, url := serveWith(t, c, characters, Options{TickInterval: tick, Rate: 1000, Burst: 1000, Live: true})
 	return characters, url
 }
 

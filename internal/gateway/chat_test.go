@@ -25,7 +25,7 @@ func (c *client) chat() party.Chat {
 }
 
 func TestChat(t *testing.T) {
-	_, url := serve(t, Options{TickInterval: slowTicks.TickInterval, Rate: 1000, Burst: 1000})
+	_, url := serve(t, Options{TickInterval: slowTicks.TickInterval, Rate: 1000, Burst: 1000, Live: true})
 	token := newToken()
 	leader, member := dial(t, url), dialAs(t, url, token)
 

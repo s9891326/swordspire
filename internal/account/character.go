@@ -89,6 +89,7 @@ type Gain struct {
 	Items       map[string]int
 	Proficiency int
 	Used        map[string]int // 戰鬥中消耗掉的道具
+	Wear        int            // 主手武器消耗的耐久
 	// UnlockFloor 大於 0 時，是擊敗樓層 BOSS 而解鎖的起始層；只會往上調整，不會降低。
 	UnlockFloor int
 }
@@ -100,6 +101,9 @@ type Progress struct {
 	PointsGained int
 	Proficiency  int      // 結算後該武器的熟練度
 	Unlocked     []string // 這次解鎖的劍技
+	// 主手武器結算後的耐久；沒有主手武器時為 0。
+	Durability    int
+	MaxDurability int
 }
 
 // Characters 是角色操作，可由多個 goroutine 同時使用。
@@ -221,6 +225,13 @@ func (s *Characters) apply(c *Character, g Gain) Progress {
 		}
 	}
 
+	// 耐久不低於 0；歸零的武器攻擊力打折，下次出發起生效。
+	if i := slices.IndexFunc(c.Equipment, func(e Equipment) bool { return e.Slot == SlotMainHand }); i >= 0 {
+		e := &c.Equipment[i]
+		e.Durability = max(0, e.Durability-g.Wear)
+		p.Durability, p.MaxDurability = e.Durability, e.MaxDurability
+	}
+
 	if c.Proficiency == nil {
 		c.Proficiency = map[string]int{}
 	}
@@ -269,7 +280,12 @@ func (s *Characters) sheet(c Character) (Sheet, error) {
 		if e.Slot == SlotNone {
 			continue
 		}
-		sheet.Stats.Attack += e.Attack
+		attack := e.Attack
+		if e.Slot == SlotMainHand && e.Durability <= 0 {
+			// 武器損壞：攻擊力打折，直到修理。
+			attack = int(float64(attack) * s.content.Rules.WeaponWear.BrokenRatio)
+		}
+		sheet.Stats.Attack += attack
 		sheet.Stats.Defense += e.Defense
 		sheet.Stats.Strength += e.Strength
 		sheet.Stats.Agility += e.Agility

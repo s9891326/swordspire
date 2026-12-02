@@ -4,7 +4,7 @@
   price: 120
   sell_price: 40
   kind: equipment
-  equipment: {slot: main_hand, weapon: sword_shield, attack: 8, defense: 0, strength: 0, agility: 0, durability: 100}
+  equipment: {slot: main_hand, weapon: sword_shield, attack: 8, defense: 0, strength: 0, agility: 0, durability: 300}
 
 - id: wooden_shield
   name: 鑲鐵木盾
@@ -18,14 +18,14 @@
   price: 120
   sell_price: 40
   kind: equipment
-  equipment: {slot: main_hand, weapon: rapier, attack: 8, defense: 0, strength: 0, agility: 0, durability: 80}
+  equipment: {slot: main_hand, weapon: rapier, attack: 8, defense: 0, strength: 0, agility: 0, durability: 240}
 
 - id: iron_great_axe
   name: 鐵製雙手斧
   price: 120
   sell_price: 40
   kind: equipment
-  equipment: {slot: main_hand, weapon: great_axe, attack: 8, defense: 0, strength: 0, agility: 0, durability: 120}
+  equipment: {slot: main_hand, weapon: great_axe, attack: 8, defense: 0, strength: 0, agility: 0, durability: 360}
 
 - id: padded_armor
   name: 鋪棉護衣

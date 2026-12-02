@@ -94,13 +94,14 @@ type Result struct {
 	Victory bool
 	Reward  combat.Reward // 要入帳的經驗、晶幣與掉落
 	Hits    int           // 角色命中的段數，用於武器熟練度
+	Wear    int           // 這一關主手武器消耗的耐久
 	// UnlockFloor 大於 0 時，是這一關擊敗樓層 BOSS 而解鎖的起始層。
 	UnlockFloor int
 	Used        map[string]int // 消耗掉的道具 ID → 數量，勝敗都要扣除
 }
 
 func (r Result) empty() bool {
-	return r.Reward.Exp == 0 && r.Reward.Coins == 0 && len(r.Reward.Items) == 0 && r.Hits == 0 && len(r.Used) == 0 && r.UnlockFloor == 0
+	return r.Reward.Exp == 0 && r.Reward.Coins == 0 && len(r.Reward.Items) == 0 && r.Hits == 0 && r.Wear == 0 && len(r.Used) == 0 && r.UnlockFloor == 0
 }
 
 // Settle 保存一位角色的結果並回報變化。每次保存（過關、回城、全滅）每位角色最多呼叫一次；
@@ -113,6 +114,15 @@ type Option func(*Room)
 // WithFloor 設定起始層，預設是第 1 層。
 func WithFloor(floor int) Option {
 	return func(r *Room) { r.floor = max(1, floor) }
+}
+
+// instantTicks 是瞬間結算一關最多推進的 tick 數（約 20 分鐘的戰鬥）。
+// 超過仍未分出勝負時，剩下的部分照一般節奏進行。
+const instantTicks = 12000
+
+// WithInstant 讓每一關在開始時立即打完，只送出結果；不設定時戰鬥依 tick 逐步進行。
+func WithInstant() Option {
+	return func(r *Room) { r.instant = true }
 }
 
 // Subscriber 接收房間的訊息。
@@ -161,9 +171,11 @@ type Room struct {
 	last      []Fighter                 // 上次廣播的參戰者狀態
 	subs      map[*Subscriber]bool
 	// away 是沒有訂閱者的角色剩餘的重連 tick 數，0 代表時限已過；尚未訂閱的角色也算。
-	away map[string]int
-	hits map[string]int            // 這一關：角色 ID → 命中的段數
-	used map[string]map[string]int // 這一關：角色 ID → 道具 ID → 消耗數量
+	away    map[string]int
+	instant bool                      // 每一關立即打完
+	wear    map[string]int            // 這一關：角色 ID → 主手武器消耗的耐久
+	hits    map[string]int            // 這一關：角色 ID → 命中的段數
+	used    map[string]map[string]int // 這一關：角色 ID → 道具 ID → 消耗數量
 	// gained 是這一關的結算，total 是整趟累計的結算，以角色 ID 索引。
 	gained map[string]*Settlement
 	total  map[string]*Settlement
@@ -195,6 +207,7 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand, opts ...Option) (*Ro
 		acts:     map[string]Act{},
 		subs:     map[*Subscriber]bool{},
 		hits:     map[string]int{},
+		wear:     map[string]int{},
 		used:     map[string]map[string]int{},
 		gained:   map[string]*Settlement{},
 		total:    map[string]*Settlement{},
@@ -298,6 +311,9 @@ func (r *Room) Run(ctx context.Context, ticks <-chan time.Time) {
 		}
 		close(r.done)
 	}()
+	if r.instant {
+		r.fastForward(ctx)
+	}
 	for r.phase != PhaseOver || len(r.subs) > 0 || r.awaiting() {
 		select {
 		case <-ctx.Done():
@@ -431,6 +447,9 @@ func (r *Room) Continue(ctx context.Context) error {
 			}
 			r.phase = PhaseFight
 			r.publish(nil, true)
+			if r.instant {
+				r.fastForward(ctx)
+			}
 		}
 	}); callErr != nil {
 		return callErr
@@ -509,6 +528,24 @@ func (r *Room) do(ctx context.Context, command func()) error {
 }
 
 func (r *Room) step(ctx context.Context) {
+	r.publish(r.advance(ctx), false)
+}
+
+// fastForward 不等 tick，把這一關一次打完（或打到 instantTicks 為止），再一次送出全部戰報。
+func (r *Room) fastForward(ctx context.Context) {
+	var events []combat.Event
+	for range instantTicks {
+		if r.phase != PhaseFight {
+			break
+		}
+		r.clock++
+		events = append(events, r.advance(ctx)...)
+	}
+	r.publish(events, true)
+}
+
+// advance 推進戰鬥一個 tick 並處理事件與勝負，回傳這個 tick 的事件；廣播由呼叫端負責。
+func (r *Room) advance(ctx context.Context) []combat.Event {
 	raw := r.battle.Step()
 	events := make([]combat.Event, len(raw))
 	for i, e := range raw {
@@ -527,6 +564,9 @@ func (r *Room) step(ctx context.Context) {
 				continue
 			}
 			r.acts[e.ActorID] = Act{SkillID: e.SkillID, Name: r.actionName(e.SkillID, e.ItemID), Telegraph: e.Telegraph, TargetID: e.TargetID}
+			if e.ItemID == "" && r.actors[e.ActorID].Team == playerTeam {
+				r.wear[e.ActorID] += r.attackWear(e.SkillID)
+			}
 		case combat.EventHit:
 			r.hits[e.ActorID]++
 		case combat.EventItemUsed:
@@ -541,7 +581,16 @@ func (r *Room) step(ctx context.Context) {
 	if winner, ended := r.battle.Outcome(); ended {
 		r.endStage(ctx, winner == playerTeam)
 	}
-	r.publish(events, false)
+	return events
+}
+
+// attackWear 是出一次手消耗的武器耐久：普通攻擊最少，劍技較多。
+func (r *Room) attackWear(skillID string) int {
+	rules := r.content.Rules.WeaponWear
+	if skillID == "" {
+		return rules.Basic
+	}
+	return rules.SkillWear(r.content.Skills[skillID])
 }
 
 // endStage 在一關分出勝負時結算。過關：經驗、熟練度與消耗的道具立即入帳，晶幣與掉落
@@ -549,7 +598,7 @@ func (r *Room) step(ctx context.Context) {
 func (r *Room) endStage(ctx context.Context, victory bool) {
 	results := make([]Result, len(r.players))
 	for i, id := range r.players {
-		results[i] = Result{Victory: victory, Hits: r.hits[id], Used: r.used[id]}
+		results[i] = Result{Victory: victory, Hits: r.hits[id], Wear: r.wear[id], Used: r.used[id]}
 		if victory && r.content.Rules.IsBossFloor(r.floor) {
 			results[i].UnlockFloor = r.floor + 1 // 所有參戰者都解鎖，倒地的也算
 		}
@@ -577,6 +626,7 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 		r.gained[id] = saved[i]
 	}
 	r.hits = map[string]int{}
+	r.wear = map[string]int{}
 	r.used = map[string]map[string]int{}
 
 	switch {

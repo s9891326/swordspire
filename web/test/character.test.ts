@@ -86,3 +86,11 @@ test("整備點列出已入帳的經驗與尚未帶回的收穫", () => {
   ]);
   assert.deepEqual(restLines({ ...rest, gained: undefined }), [restLines(rest)[1]]);
 });
+
+test("結算列出武器耐久，歸零時提醒損壞", () => {
+  const worn = { ...settlement, wear: 26, durability: 214, max_durability: 240 };
+  assert.ok(settlementLines(worn).includes("武器耐久 -26（剩 214/240）"));
+  const broken = settlementLines({ ...worn, durability: 0 });
+  assert.ok(broken.includes("武器損壞！下次出發攻擊力減半，請換一把武器"));
+  assert.deepEqual(settlementLines({ ...settlement, wear: 0, durability: 240, max_durability: 240 }), settlementLines(settlement));
+});
