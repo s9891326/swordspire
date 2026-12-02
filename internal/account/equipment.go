@@ -34,15 +34,17 @@ func (s Slot) kind() content.EquipSlot {
 
 // Equipment 是角色持有的一件裝備，各自保存屬性、強化與耐久。
 type Equipment struct {
-	ID            int64 // 保存時給定；0 代表尚未保存
-	ItemID        string
-	Slot          Slot
-	Attack        int
-	Defense       int
-	Strength      int
-	Agility       int
-	Quality       int // 品質百分比；製作時隨機，其他來源為 100
-	Enhance       int // 強化等級
+	ID       int64 // 保存時給定；0 代表尚未保存
+	ItemID   string
+	Slot     Slot
+	Attack   int
+	Defense  int
+	Strength int
+	Agility  int
+	Quality  int // 品質百分比；製作時隨機，其他來源為 100
+	Enhance  int // 強化等級
+	// EnhanceSteps 依序記錄每一級選的強化方向，長度等於 Enhance；失敗時從尾端還原。
+	EnhanceSteps  []string
 	Durability    int
 	MaxDurability int
 }

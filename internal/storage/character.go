@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -180,12 +181,12 @@ func writeEquipment(ctx context.Context, tx pgx.Tx, characterID int64, equipment
 			e.Quality = quality
 		}
 		args := []any{characterID, e.ItemID, string(e.Slot), e.Attack, e.Defense, e.Strength, e.Agility,
-			quality, e.Enhance, e.Durability, e.MaxDurability}
+			quality, e.Enhance, e.Durability, e.MaxDurability, strings.Join(e.EnhanceSteps, ",")}
 		if e.ID == 0 {
 			if err := tx.QueryRow(ctx,
 				`INSERT INTO character_equipment
-				 (character_id, item_id, slot, attack, defense, strength, agility, quality, enhance, durability, max_durability)
-				 VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+				 (character_id, item_id, slot, attack, defense, strength, agility, quality, enhance, durability, max_durability, enhance_path)
+				 VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
 				args...).Scan(&e.ID); err != nil {
 				return err
 			}
@@ -193,8 +194,8 @@ func writeEquipment(ctx context.Context, tx pgx.Tx, characterID int64, equipment
 		}
 		tag, err := tx.Exec(ctx,
 			`UPDATE character_equipment SET item_id = $2, slot = NULLIF($3, ''), attack = $4, defense = $5,
-			 strength = $6, agility = $7, quality = $8, enhance = $9, durability = $10, max_durability = $11
-			 WHERE character_id = $1 AND id = $12`,
+			 strength = $6, agility = $7, quality = $8, enhance = $9, durability = $10, max_durability = $11, enhance_path = $12
+			 WHERE character_id = $1 AND id = $13`,
 			append(args, e.ID)...)
 		if err != nil {
 			return err
@@ -209,17 +210,21 @@ func writeEquipment(ctx context.Context, tx pgx.Tx, characterID int64, equipment
 // readEquipment 依取得順序讀取角色的裝備。
 func readEquipment(ctx context.Context, tx pgx.Tx, characterID int64) ([]account.Equipment, error) {
 	rows, err := tx.Query(ctx,
-		`SELECT id, item_id, COALESCE(slot, ''), attack, defense, strength, agility, quality, enhance, durability, max_durability
+		`SELECT id, item_id, COALESCE(slot, ''), attack, defense, strength, agility, quality, enhance, durability, max_durability, enhance_path
 		 FROM character_equipment WHERE character_id = $1 ORDER BY id`, characterID)
 	if err != nil {
 		return nil, err
 	}
 	var out []account.Equipment
 	var e account.Equipment
-	var slot string
+	var slot, path string
 	if _, err := pgx.ForEachRow(rows, []any{&e.ID, &e.ItemID, &slot, &e.Attack, &e.Defense, &e.Strength, &e.Agility, &e.Quality,
-		&e.Enhance, &e.Durability, &e.MaxDurability}, func() error {
+		&e.Enhance, &e.Durability, &e.MaxDurability, &path}, func() error {
 		e.Slot = account.Slot(slot)
+		e.EnhanceSteps = nil
+		if path != "" {
+			e.EnhanceSteps = strings.Split(path, ",")
+		}
 		out = append(out, e)
 		return nil
 	}); err != nil {

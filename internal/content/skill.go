@@ -179,6 +179,8 @@ type CharacterRules struct {
 	StarterItems []ItemStack
 	// Forging 是鍛造熟練度的數值。
 	Forging ForgingRules
+	// Enhance 是武器強化的數值；沒有設定時不能強化。
+	Enhance EnhanceRules
 }
 
 // BaseStats 是 1 級角色的能力值。
@@ -483,7 +485,7 @@ func parseAttributeRules(parent *object, key string) AttributeRules {
 }
 
 func parseCharacterRules(o *object, c *Content) CharacterRules {
-	r := CharacterRules{StarterItems: parseStarterItems(o, c), Forging: parseForging(o)}
+	r := CharacterRules{StarterItems: parseStarterItems(o, c), Forging: parseForging(o), Enhance: parseEnhance(o, c)}
 	if b := o.object("base"); b != nil {
 		r.Base = BaseStats{
 			HP: b.integer("hp", 1), SP: b.integer("sp", 0),

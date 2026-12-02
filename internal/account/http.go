@@ -65,6 +65,8 @@ func NewHandler(service *Service, opts HandlerOptions) http.Handler {
 		mux.HandleFunc("POST /api/shop/sell", a.idle(a.sell))
 		mux.HandleFunc("GET /api/recipes", a.recipes)
 		mux.HandleFunc("POST /api/craft", a.idle(a.craft))
+		mux.HandleFunc("GET /api/enhance", a.enhanceRules)
+		mux.HandleFunc("POST /api/enhance", a.idle(a.enhance))
 	}
 	return mux
 }
@@ -213,7 +215,7 @@ func (a *api) idle(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		if a.opts.Busy(identity.Account.ID) {
-			writeError(w, http.StatusConflict, "in_run", "爬塔期間不能分配屬性、換裝、買賣或製作，回城後再整理")
+			writeError(w, http.StatusConflict, "in_run", "爬塔期間不能分配屬性、換裝、買賣、製作或強化，回城後再整理")
 			return
 		}
 		next(w, r)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 
@@ -138,7 +139,7 @@ func TestEquipment(t *testing.T) {
 	updated, err := s.UpdateCharacter(ctx, a.ID, func(c *account.Character) error {
 		// 兩件交換欄位、換武器、用完道具、取得新裝備。
 		c.Equipment[0].Slot, c.Equipment[1].Slot = account.SlotNone, account.SlotAccessory2
-		c.Equipment[0].Enhance = 2
+		c.Equipment[0].Enhance, c.Equipment[0].EnhanceSteps = 2, []string{"sharp", "swift"}
 		c.Forging = 7
 		c.Equipment = append(c.Equipment, account.Equipment{ItemID: "iron_rapier", Slot: account.SlotMainHand, Attack: 8, Durability: 80, MaxDurability: 80})
 		c.WeaponID = "rapier"
@@ -156,7 +157,8 @@ func TestEquipment(t *testing.T) {
 		t.Errorf("讀回 = %+v，want %+v", got, updated)
 	}
 	if got.WeaponID != "rapier" || len(got.Items) != 0 || len(got.Equipment) != 3 || got.Equipment[2].ID == 0 ||
-		got.Equipment[0].Slot != account.SlotNone || got.Equipment[0].Enhance != 2 || got.Equipment[0].Quality != 112 ||
+		got.Equipment[0].Slot != account.SlotNone || got.Equipment[0].Enhance != 2 ||
+		!slices.Equal(got.Equipment[0].EnhanceSteps, []string{"sharp", "swift"}) || got.Equipment[0].Quality != 112 ||
 		got.Equipment[1].Quality != 100 || got.Equipment[2].Quality != 100 || got.Forging != 7 ||
 		got.Equipment[1].Slot != account.SlotAccessory2 {
 		t.Errorf("角色 = %+v", got)
