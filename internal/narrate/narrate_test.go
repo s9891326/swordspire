@@ -68,6 +68,8 @@ func TestNarrateEvents(t *testing.T) {
 		{"我方倒地", combat.Event{Kind: combat.EventDefeated, ActorID: "a"}, Warning, "⚠ 阿凱 倒地"},
 		{"起身", combat.Event{Kind: combat.EventRevived, ActorID: "a", TargetHP: 90}, System, "◆ 阿凱 起身｜HP 90/300"},
 		{"改模式", combat.Event{Kind: combat.EventModeChanged, ActorID: "a", Mode: combat.ModeAttack}, System, "◆ 阿凱 → 自動戰鬥"},
+		{"階段轉換", combat.Event{Kind: combat.EventPhaseChanged, ActorID: "w", Phase: 2, Line: "仰天長嚎"}, Warning, "◆ 灰脊狼 階段轉換｜仰天長嚎"},
+		{"狂暴", combat.Event{Kind: combat.EventEnraged, ActorID: "w", Line: "雙眼赤紅"}, Warning, "◆ 灰脊狼 狂暴｜雙眼赤紅"},
 		{"過關", combat.Event{Kind: combat.EventBattleEnded, Team: "players"}, System, "◆ 過關"},
 		{"全滅", combat.Event{Kind: combat.EventBattleEnded, Team: "monsters"}, System, "◆ 全滅"},
 		{"同歸於盡", combat.Event{Kind: combat.EventBattleEnded}, System, "◆ 全滅"},

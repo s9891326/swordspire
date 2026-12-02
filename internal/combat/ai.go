@@ -3,6 +3,7 @@ package combat
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/s9891326/swordspire/internal/content"
 )
@@ -21,16 +22,29 @@ func MonsterFromContent(m content.Monster, skills map[string]content.Skill, id, 
 		MaxHP: m.Stats.HP, Attack: m.Stats.Attack, Defense: m.Stats.Defense,
 		Weaknesses: m.Weaknesses,
 	}
-	for _, move := range m.Moves {
-		def, ok := skills[move.SkillID]
-		if !ok {
-			return Fighter{}, fmt.Errorf("怪物 %q：找不到招式 %q", m.ID, move.SkillID)
+	// 所有階段用到的招式都要進劍技清單；同一招式在各階段共用一份預兆。
+	groups := [][]content.Move{m.Moves}
+	for _, p := range m.Phases {
+		groups = append(groups, p.Moves)
+	}
+	for _, group := range groups {
+		for _, move := range group {
+			if slices.ContainsFunc(f.Skills, func(s Skill) bool { return s.ID == move.SkillID }) {
+				continue
+			}
+			def, ok := skills[move.SkillID]
+			if !ok {
+				return Fighter{}, fmt.Errorf("怪物 %q：找不到招式 %q", m.ID, move.SkillID)
+			}
+			skill := SkillFromContent(def)
+			skill.Telegraph = move.Telegraph
+			f.Skills = append(f.Skills, skill)
 		}
-		skill := SkillFromContent(def)
-		skill.Telegraph = move.Telegraph
-		f.Skills = append(f.Skills, skill)
+	}
+	for _, move := range m.Moves {
 		f.Moves = append(f.Moves, Move{SkillID: move.SkillID, Weight: move.Weight})
 	}
+	bossFromContent(&f, m)
 	return f, nil
 }
 

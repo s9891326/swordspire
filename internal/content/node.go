@@ -285,3 +285,57 @@ func (o *object) optionalInteger(key string, minimum int) int {
 	}
 	return o.integer(key, minimum)
 }
+
+// optionalBoolean 讀取 true 或 false；欄位可以省略，省略時為 false。
+func (o *object) optionalBoolean(key string) bool {
+	if _, ok := o.fields[key]; !ok {
+		return false
+	}
+	return o.boolean(key)
+}
+
+// optionalObject 讀取欄位對應；欄位可以省略，省略時回傳 nil。
+func (o *object) optionalObject(key string) *object {
+	if _, ok := o.fields[key]; !ok {
+		return nil
+	}
+	return o.object(key)
+}
+
+// optionalList 讀取清單；欄位可以省略，省略時回傳 nil。
+func (o *object) optionalList(key string) []element {
+	if _, ok := o.fields[key]; !ok {
+		return nil
+	}
+	return o.list(key)
+}
+
+// openRatio 讀取大於 0、小於 1 的數字。
+func (o *object) openRatio(key string) float64 {
+	e, ok := o.field(key)
+	if !ok {
+		return 0
+	}
+	n := e.resolved()
+	var v float64
+	if (n.Tag != "!!int" && n.Tag != "!!float") || n.Decode(&v) != nil || !(v > 0 && v < 1) {
+		e.fail("必須是大於 0、小於 1 的數字")
+		return 0
+	}
+	return v
+}
+
+// multiplier 讀取大於 1 的有限倍率。
+func (o *object) multiplier(key string) float64 {
+	e, ok := o.field(key)
+	if !ok {
+		return 0
+	}
+	n := e.resolved()
+	var v float64
+	if (n.Tag != "!!int" && n.Tag != "!!float") || n.Decode(&v) != nil || !(v > 1 && v <= math.MaxFloat64) {
+		e.fail("必須是大於 1 的數字")
+		return 0
+	}
+	return v
+}

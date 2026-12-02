@@ -477,3 +477,109 @@ func TestProjectItemPrices(t *testing.T) {
 		t.Errorf("素材只收購不販售：%+v", it)
 	}
 }
+
+const (
+	bossSkills = testSkills + `- id: roar
+  name: 震地咆哮
+  attack_type: blunt
+  windup: 30
+  hits: 1
+  hit_interval: 1
+  multiplier: 2.0
+  sp_cost: 0
+  recovery: 10
+  cooldown: 100
+  interruptible: true
+  parryable: false
+  blockable: false
+  target: area
+  motion: 仰頭怒吼
+`
+	bossMonster = `- id: king
+  name: 獸王
+  stats: {hp: 500, attack: 20, defense: 3}
+  weaknesses: []
+  moves:
+    - {skill: bite, weight: 2, telegraph: 後腿蓄力}
+  phases:
+    - hp_below: 0.6
+      line: 獸王仰天長嚎
+      moves:
+        - {skill: roar, weight: 1, telegraph: 深吸一口氣, heavy: true}
+        - {skill: bite, weight: 2, telegraph: 後腿蓄力}
+    - hp_below: 0.25
+      line: 雙眼轉為血紅
+      moves:
+        - {skill: roar, weight: 3, telegraph: 深吸一口氣, heavy: true}
+  enrage:
+    after: 6000
+    attack_multiplier: 1.8
+    line: 獸王徹底發狂
+  rewards: {exp: 100, coins: 80}
+  drops: []
+`
+)
+
+func bossFS(monster string) fstest.MapFS {
+	return testFS(map[string]string{"skills/basic.yaml": bossSkills, "monsters/king.yaml": monster})
+}
+
+func TestLoadBoss(t *testing.T) {
+	c, err := Load(bossFS(bossMonster))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	king := c.Monsters["king"]
+	if len(king.Phases) != 2 || king.Phases[0].HPBelow != 0.6 || king.Phases[1].HPBelow != 0.25 || king.Phases[1].Line != "雙眼轉為血紅" {
+		t.Errorf("階段 = %+v", king.Phases)
+	}
+	if m := king.Phases[0].Moves[0]; m.SkillID != "roar" || !m.Heavy || m.Telegraph != "深吸一口氣" {
+		t.Errorf("階段招式 = %+v", m)
+	}
+	if king.Moves[0].Heavy {
+		t.Error("沒有標記的招式不是大招")
+	}
+	if e := king.Enrage; e == nil || *e != (Enrage{After: 6000, AttackMultiplier: 1.8, Line: "獸王徹底發狂"}) {
+		t.Errorf("狂暴 = %+v", king.Enrage)
+	}
+	// 沒有階段與狂暴的怪物維持原樣。
+	plain, err := Load(testFS(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := plain.Monsters["wolf"]; len(w.Phases) != 0 || w.Enrage != nil {
+		t.Errorf("一般怪物不應有階段或狂暴：%+v", w)
+	}
+}
+
+func TestLoadBossErrors(t *testing.T) {
+	tests := []struct {
+		name, old, new, want string
+	}{
+		{"門檻為 0", "hp_below: 0.6", "hp_below: 0", "phases[0].hp_below: 必須是大於 0、小於 1"},
+		{"門檻為 1", "hp_below: 0.6", "hp_below: 1", "phases[0].hp_below: 必須是大於 0、小於 1"},
+		{"門檻未遞減", "hp_below: 0.25", "hp_below: 0.6", "phases[1].hp_below: 必須小於前一階段的門檻 0.6"},
+		{"階段缺台詞", "      line: 獸王仰天長嚎\n", "", "phases[0].line: 缺少必填欄位"},
+		{"階段空招式", "      moves:\n        - {skill: roar, weight: 3, telegraph: 深吸一口氣, heavy: true}\n", "      moves: []\n", "phases[1].moves: 至少需要一個招式"},
+		{"階段招式不存在", "skill: roar, weight: 3", "skill: ghost, weight: 3", `phases[1].moves[0].skill: 找不到招式 "ghost"`},
+		{"階段招式重複", "- {skill: bite, weight: 2, telegraph: 後腿蓄力}\n    - hp_below", "- {skill: bite, weight: 2, telegraph: 後腿蓄力}\n        - {skill: bite, weight: 1, telegraph: 後腿蓄力}\n    - hp_below", "重複的招式"},
+		{"同招式預兆不一致", "weight: 2, telegraph: 後腿蓄力}\n    - hp_below", "weight: 2, telegraph: 另一段文字}\n    - hp_below", `招式 "bite" 在各階段的預兆文字與 heavy 必須相同`},
+		{"大招前搖太短", "skill: bite, weight: 2, telegraph: 後腿蓄力}\n  phases", "skill: bite, weight: 2, telegraph: 後腿蓄力, heavy: true}\n  phases", `大招 "bite" 的前搖是 5 tick，必須介於 20 與 40`},
+		{"未知的階段欄位", "      line: 獸王仰天長嚎\n", "      line: 獸王仰天長嚎\n      extra: 1\n", "phases[0].extra: 未知的欄位"},
+		{"狂暴時限 0", "after: 6000", "after: 0", "enrage.after"},
+		{"狂暴倍率 1", "attack_multiplier: 1.8", "attack_multiplier: 1", "enrage.attack_multiplier: 必須是大於 1 的數字"},
+		{"狂暴缺台詞", "    line: 獸王徹底發狂\n", "", "enrage.line: 缺少必填欄位"},
+		{"未知的狂暴欄位", "    line: 獸王徹底發狂\n", "    line: 獸王徹底發狂\n    extra: 1\n", "enrage.extra: 未知的欄位"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if !strings.Contains(bossMonster, tt.old) {
+				t.Fatalf("測試資料沒有 %q", tt.old)
+			}
+			_, err := Load(bossFS(strings.Replace(bossMonster, tt.old, tt.new, 1)))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("錯誤 =\n%v\n應包含 %q", err, tt.want)
+			}
+		})
+	}
+}
