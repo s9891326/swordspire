@@ -96,31 +96,29 @@ func TestReplacedSubscriberNotHeld(t *testing.T) {
 	}
 }
 
-// 斷線期間分出勝負：時限內仍可接回看到結果與結算，之後房間回收。
-func TestReconnectAfterEnd(t *testing.T) {
+// 斷線期間打完一關：時限內仍可接回看到整備點，之後隊長可以決定下一步。
+func TestReconnectAtRest(t *testing.T) {
 	r, ticks, _ := reconnectRoom(t)
 	watcher := join(t, r, content.StyleMixed)
 	leave(t, r, watcher)
-	for ended := false; !ended; {
-		// 每次接回都重新開始計算時限，用它推進到分出勝負。
+	for resting := false; !resting; {
+		// 每次接回都重新開始計算時限，用它推進到打完一關。
 		s := join(t, r, content.StyleMixed)
-		ended = snapshot(t, s).Ended
+		resting = snapshot(t, s).Phase != string(PhaseFight)
 		leave(t, r, s)
-		if !ended {
+		if !resting {
 			advance(t, r, ticks, 1)
-			select {
-			case <-r.Over():
-				ended = true
-			default:
-			}
 		}
 	}
 	s := join(t, r, content.StyleMixed)
-	if got := snapshot(t, s); !got.Ended {
+	if got := snapshot(t, s); got.Phase != string(PhaseRest) || got.Ended {
 		t.Fatalf("快照 = %+v", got)
 	}
-	if leave(t, r, s) {
-		t.Error("分出勝負後離開不保留位置")
+	if m := receive(t, s); m.Type != TypeIntermission {
+		t.Fatalf("接著收到 %+v，want 整備點", m)
+	}
+	if !leave(t, r, s) {
+		t.Error("整備點離開時應保留位置")
 	}
 }
 

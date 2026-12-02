@@ -485,3 +485,41 @@ func TestConcurrentOperations(t *testing.T) {
 		t.Errorf("全部中斷後仍有狀態：%d 隊、%d 成員、%d 連線", len(s.teams), len(s.joined), len(s.clients))
 	}
 }
+
+func TestRunLeaderAndMode(t *testing.T) {
+	s := NewService(sequence("AAAAAA"))
+	clients, _ := group(t, s, 2, false)
+	leader, member := clients[0], clients[1]
+	if !s.IsLeader(leader) || s.IsLeader(member) || s.IsLeader(s.Connect(9)) {
+		t.Error("只有隊長是隊長，不在隊伍中的不是")
+	}
+	// 還沒出發時不能用整備點的改模式。
+	if err := s.SetRunMode(member, combat.ModeDefend); !errors.Is(err, ErrNotInBattle) {
+		t.Errorf("城鎮改整備點模式 = %v，want ErrNotInBattle", err)
+	}
+	for _, c := range clients {
+		must(t, s.SetReady(c, true))
+	}
+	d, err := s.Depart(leader)
+	must(t, err)
+	if d.Floor != 1 {
+		t.Errorf("起始層 = %d", d.Floor)
+	}
+	must(t, s.SetRunMode(member, combat.ModeDefend))
+	state := latest(t, leader).Party
+	if got := state.Members[1].Mode; got != combat.ModeDefend {
+		t.Errorf("整備點改模式後 = %q", got)
+	}
+	if err := s.SetRunMode(member, "other"); !errors.Is(err, ErrBadMode) {
+		t.Errorf("未知模式 = %v", err)
+	}
+	if err := s.SetRunMode(s.Connect(9), combat.ModeAttack); !errors.Is(err, ErrNotInParty) {
+		t.Errorf("不在隊伍中 = %v", err)
+	}
+	// 隊長轉移後，新隊長才是決定者。
+	must(t, s.Transfer(leader, state.Members[1].ID))
+	if s.IsLeader(leader) || !s.IsLeader(member) {
+		t.Error("轉移後應由新隊長決定")
+	}
+	d.Finish()
+}

@@ -85,11 +85,13 @@ type CombatRules struct {
 	ParryThreat int
 	// ReconnectTicks 是戰鬥中斷線後可接回的時限。
 	ReconnectTicks int
-	Switch         SwitchRules
-	Dodge          Reaction
-	Parry          Reaction
-	Block          Block
-	Auto           AutoRules
+	// RestMinTicks 是整備點停留多久後隊長才能按繼續。
+	RestMinTicks int
+	Switch       SwitchRules
+	Dodge        Reaction
+	Parry        Reaction
+	Block        Block
+	Auto         AutoRules
 	// ReviveRatio 是過關後倒地角色起身時的 HP 比例。
 	ReviveRatio float64
 	Damage      DamageRules
@@ -282,6 +284,7 @@ func parseCombatRules(o *object, c *Content) CombatRules {
 	r.AIStaleTicks = o.integer("ai_stale_ticks", 1)
 	r.ParryThreat = o.integer("parry_threat", 0)
 	r.ReconnectTicks = o.integer("reconnect_ticks", 1)
+	r.RestMinTicks = o.integer("rest_min_ticks", 0)
 	r.ReviveRatio = o.chance("revive_hp_ratio")
 	r.Switch = parseSwitchRules(o, "switch")
 	r.Dodge = parseReaction(o, "dodge")

@@ -51,6 +51,8 @@ var (
 	ErrNoMember = errors.New("隊伍中沒有這位成員")
 	// ErrInBattle 表示隊伍正在戰鬥中。
 	ErrInBattle = errors.New("隊伍正在戰鬥中")
+	// ErrNotInBattle 表示隊伍沒有在爬塔。
+	ErrNotInBattle = errors.New("隊伍沒有在爬塔")
 	// ErrNoAttacker 表示出發時沒有任何成員使用自動戰鬥。
 	ErrNoAttacker = errors.New("至少要有一人使用自動戰鬥")
 	// ErrBadMode 表示沒有這種戰鬥模式。
@@ -341,6 +343,33 @@ func (s *Service) SetMode(c *Client, mode combat.Mode) error {
 	return nil
 }
 
+// IsLeader 回報 c 是否是所在隊伍的隊長；不在隊伍中時回傳 false。
+func (s *Service) IsLeader(c *Client) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, m, err := s.find(c)
+	return err == nil && t.leader == m
+}
+
+// SetRunMode 在整備點記錄自己改過的戰鬥模式，讓回到城鎮後仍沿用。只在隊伍出發後可用。
+func (s *Service) SetRunMode(c *Client, mode combat.Mode) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if mode != combat.ModeAttack && mode != combat.ModeDefend {
+		return ErrBadMode
+	}
+	t, m, err := s.find(c)
+	if err != nil {
+		return err
+	}
+	if !t.battle {
+		return ErrNotInBattle
+	}
+	m.mode = mode
+	s.broadcast(t, "")
+	return nil
+}
+
 // Kick 由隊長把另一位成員移出隊伍；被移出的帳號不能再加入這個隊伍。
 func (s *Service) Kick(c *Client, memberID string) error {
 	s.mu.Lock()
@@ -401,6 +430,7 @@ func (s *Service) SetFloor(c *Client, floor int) error {
 // Departure 是一次出發：參戰的成員，以及戰鬥結束時讓隊伍回到城鎮的操作。
 type Departure struct {
 	Members []Departing // 依加入順序
+	Floor   int         // 起始層
 
 	service *Service
 	team    *team
@@ -452,7 +482,7 @@ func (s *Service) Depart(c *Client) (*Departure, error) {
 	case !slices.ContainsFunc(t.members, func(m *member) bool { return m.mode == combat.ModeAttack }):
 		return nil, ErrNoAttacker
 	}
-	d := &Departure{service: s, team: t}
+	d := &Departure{service: s, team: t, Floor: t.floor}
 	for _, m := range t.members {
 		d.Members = append(d.Members, Departing{AccountID: m.client.account, Mode: m.mode})
 	}

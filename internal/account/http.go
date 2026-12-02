@@ -24,6 +24,8 @@ type HandlerOptions struct {
 	OnLogout func(sessionID string)
 	// Characters 非 nil 時提供角色 API。
 	Characters *Characters
+	// Busy 非 nil 且回傳 true 時，這個帳號正在爬塔（含整備點），不能分配屬性、換裝與買賣。
+	Busy func(accountID int64) bool
 }
 
 type credentials struct {
@@ -56,11 +58,11 @@ func NewHandler(service *Service, opts HandlerOptions) http.Handler {
 	if opts.Characters != nil {
 		mux.HandleFunc("GET /api/character", a.character)
 		mux.HandleFunc("POST /api/character", a.createCharacter)
-		mux.HandleFunc("POST /api/character/attributes", a.allocate)
-		mux.HandleFunc("POST /api/character/equipment", a.equip)
+		mux.HandleFunc("POST /api/character/attributes", a.idle(a.allocate))
+		mux.HandleFunc("POST /api/character/equipment", a.idle(a.equip))
 		mux.HandleFunc("GET /api/shop", a.shop)
-		mux.HandleFunc("POST /api/shop/buy", a.buy)
-		mux.HandleFunc("POST /api/shop/sell", a.sell)
+		mux.HandleFunc("POST /api/shop/buy", a.idle(a.buy))
+		mux.HandleFunc("POST /api/shop/sell", a.idle(a.sell))
 	}
 	return mux
 }
@@ -195,4 +197,23 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 	w.WriteHeader(status)
 	// 寫入失敗代表客戶端已斷線，無需處理。
 	_ = json.NewEncoder(w).Encode(body)
+}
+
+// idle 在帳號正在爬塔時拒絕改變角色的操作（分配屬性、換裝、買賣）。
+func (a *api) idle(next http.HandlerFunc) http.HandlerFunc {
+	if a.opts.Busy == nil {
+		return next
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		identity, err := a.service.Authenticate(r.Context(), Token(r))
+		if err != nil {
+			writeFailure(w, err)
+			return
+		}
+		if a.opts.Busy(identity.Account.ID) {
+			writeError(w, http.StatusConflict, "in_run", "爬塔期間不能分配屬性、換裝或買賣，回城後再整理")
+			return
+		}
+		next(w, r)
+	}
 }

@@ -86,8 +86,13 @@ export interface Line {
 }
 
 export interface Update {
+  /** fight 是關卡進行中，rest 是整備點，over 是這趟結束。 */
+  phase: "fight" | "rest" | "over";
+  floor: number;
   tick: number;
+  /** 這趟結束（回城或全滅）。 */
   ended: boolean;
+  /** 只在 ended 時有意義：true 是回城，false 是全滅。 */
   victory: boolean;
   fighters: Fighter[];
   lines: Line[];
@@ -109,12 +114,14 @@ export interface Settlement {
   levels_gained: number;
   points_gained: number;
   unlocked: string[];
+  /** 全滅時失去的本趟晶幣與素材。 */
+  lost_coins?: number;
+  lost_items?: { name: string; quantity: number }[];
 }
 
 export interface Snapshot extends Update {
   style: string;
   styles: Option[];
-  floor: number;
   /** 自己角色的 ID。 */
   you: string;
 }
@@ -178,6 +185,7 @@ export type ServerMessage =
   | { type: "party.list"; data: { floor: number; parties: PartySummary[] } }
   | { type: "battle.snapshot"; data: Snapshot }
   | { type: "battle.events"; data: Update }
+  | { type: "run.intermission"; data: Intermission }
   | { type: "error"; seq?: number; data: { code: string; message: string } };
 
 /** /api/shop 的一項販售道具。 */
@@ -186,4 +194,18 @@ export interface ShopItem extends Option {
   /** 裝備的部位。 */
   slot?: Equipment["kind"];
   price: number;
+}
+
+/** run.intermission：進入整備點時的收穫，欄位定義以 internal/battle/message.go 為準。 */
+export interface Intermission {
+  /** 剛打完的樓層。 */
+  cleared: number;
+  /** 繼續時的樓層。 */
+  next: number;
+  /** 隊長可以按繼續的 tick，與 battle.events 的 tick 同一時鐘。 */
+  continue_at: number;
+  /** 這一關已入帳的經驗等；伺服器沒有保存時省略。 */
+  gained?: Settlement;
+  /** 本趟尚未帶回城鎮的收穫。 */
+  haul: { coins: number; items: { name: string; quantity: number }[] };
 }

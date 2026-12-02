@@ -45,6 +45,9 @@ func (f *fakeCharacters) Settle(_ context.Context, _ int64, g account.Gain) (acc
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.gains = append(f.gains, g)
+	if g.Exp == 0 { // 只有拿到經驗的那次保存才會升級
+		return account.Progress{Level: 2}, f.settleErr
+	}
 	return account.Progress{Level: 2, LevelsGained: 1, PointsGained: 3, Unlocked: []string{"triple_thrust"}}, f.settleErr
 }
 
@@ -96,7 +99,7 @@ func TestBattleSettlesOnce(t *testing.T) {
 				t.Fatalf("結算 = %+v", s)
 			}
 			gains := characters.settled()
-			if len(gains) != 1 || gains[0].WeaponID != "rapier" || gains[0].Proficiency == 0 || !end.Victory ||
+			if len(gains) != 2 || gains[0].WeaponID != "rapier" || gains[0].Proficiency == 0 || !end.Victory ||
 				gains[0].Exp != c.Monsters["gray_wolf"].Rewards.Exp {
 				t.Fatalf("結算內容 = %+v", gains)
 			}
@@ -110,8 +113,8 @@ func TestBattleSettlesOnce(t *testing.T) {
 			if err := json.Unmarshal(client.receive().Data, &again); err != nil {
 				t.Fatal(err)
 			}
-			if again.Settlement == nil || len(characters.settled()) != 1 {
-				t.Errorf("snapshot 結算 = %+v，次數 %d", again.Settlement, len(characters.settled()))
+			if again.Settlement == nil || len(characters.settled()) != 2 {
+				t.Errorf("snapshot 結算 = %+v，次數 %d（過關與回城各一次）", again.Settlement, len(characters.settled()))
 			}
 		})
 	}

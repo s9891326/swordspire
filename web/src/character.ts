@@ -1,5 +1,5 @@
 // 角色 API 與顯示文字：不碰 DOM，供單元測試。能力值與屬性點一律由伺服器計算。
-import type { Character, Equipment, Settlement, Slot } from "./protocol.ts";
+import type { Character, Equipment, Intermission, Settlement, Slot } from "./protocol.ts";
 
 /** 目前帳號的角色；尚未建立時回傳 null。 */
 export async function fetchCharacter(): Promise<Character | null> {
@@ -101,11 +101,28 @@ function equipmentActions(e: Equipment): EquipmentRow["actions"] {
 
 /** 戰鬥結束後要顯示的結算內容，每項一行。 */
 export function settlementLines(s: Settlement): string[] {
-  if (!s.saved) return ["結算存檔失敗，這場的收穫沒有保存。"];
+  if (!s.saved) return ["結算存檔失敗，這趟的收穫沒有保存。"];
   const gains = [`經驗 +${s.exp}`, `晶幣 +${s.coins}`, ...s.items.map((i) => `${i.name} ×${i.quantity}`)];
   const lines = [gains.join("・"), `武器熟練度 +${s.proficiency}`];
+  if ((s.lost_coins ?? 0) > 0 || (s.lost_items ?? []).length > 0) {
+    const lost = [`晶幣 ${s.lost_coins ?? 0}`, ...(s.lost_items ?? []).map((i) => `${i.name} ×${i.quantity}`)];
+    lines.push(`全滅，失去本趟收穫：${lost.join("・")}`);
+  }
   if (s.used.length > 0) lines.push(`消耗：${s.used.map((i) => `${i.name} ×${i.quantity}`).join("、")}`);
   if (s.levels_gained > 0) lines.push(`升到 ${s.level} 級！獲得 ${s.points_gained} 點屬性點`);
   if (s.unlocked.length > 0) lines.push(`解鎖劍技：${s.unlocked.join("、")}`);
+  return lines;
+}
+
+/** 整備點的收穫，每項一行：這一關已入帳的經驗，以及回城才會帶回的晶幣與素材。 */
+export function restLines(rest: Intermission): string[] {
+  const lines: string[] = [];
+  const gained = rest.gained;
+  if (gained?.saved) {
+    const exp = `經驗 +${gained.exp}（已入帳）`;
+    lines.push(gained.levels_gained > 0 ? `${exp}，升到 ${gained.level} 級！` : exp);
+  }
+  const haul = [`晶幣 ${rest.haul.coins}`, ...rest.haul.items.map((i) => `${i.name} ×${i.quantity}`)];
+  lines.push(`本趟收穫（回城才帶回，全滅會失去素材與一半晶幣）：${haul.join("・")}`);
   return lines;
 }

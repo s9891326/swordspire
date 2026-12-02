@@ -321,6 +321,9 @@ func TestNewValidation(t *testing.T) {
 		{"倍率為 0", func(_ *Rules, f *Fighter) { f.BasicAttack.Multiplier = 0 }},
 		{"前搖為 0", func(_ *Rules, f *Fighter) { f.BasicAttack.Windup = 0 }},
 		{"硬直為負", func(_ *Rules, f *Fighter) { f.BasicAttack.Recovery = -1 }},
+		{"帶入的 HP 為 0", func(_ *Rules, f *Fighter) { f.Carry = &Vitals{HP: 0, SP: 1} }},
+		{"帶入的 HP 超過上限", func(_ *Rules, f *Fighter) { f.Carry = &Vitals{HP: f.MaxHP + 1} }},
+		{"帶入的 SP 超過上限", func(_ *Rules, f *Fighter) { f.Carry = &Vitals{HP: 1, SP: f.MaxSP + 1} }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -337,5 +340,18 @@ func TestNewValidation(t *testing.T) {
 	b := newBattle(t, fixed(0.5), testFighter("a", "players"))
 	if _, ok := b.State("x"); ok {
 		t.Error("不存在的參戰者應回傳 false")
+	}
+}
+
+func TestCarryStartsWithGivenVitals(t *testing.T) {
+	f := testFighter("a", "players")
+	f.MaxSP = 50
+	f.Carry = &Vitals{HP: 7, SP: 0}
+	b := newBattle(t, fixed(0.5), testFighter("m", "monsters"), f)
+	if got := state(t, b, "a"); got.HP != 7 || got.SP != 0 || got.Phase != PhaseReady {
+		t.Errorf("帶入的狀態 = %+v", got)
+	}
+	if got := state(t, b, "m"); got.HP != testFighter("m", "monsters").MaxHP {
+		t.Errorf("沒有帶入的參戰者 HP = %d，want 全滿", got.HP)
 	}
 }

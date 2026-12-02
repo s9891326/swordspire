@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadStyle, saveStyle } from "../src/preference.ts";
 import type { Fighter, Line, Snapshot } from "../src/protocol.ts";
-import { applyMessage, percent, secondsLeft, statusText, telegraphs } from "../src/state.ts";
+import { applyMessage, continueDelayMs, percent, secondsLeft, statusText, telegraphs } from "../src/state.ts";
 
 const hero: Fighter = {
   id: "p1", name: "冒險者", team: "players",
@@ -15,7 +15,7 @@ const wolf: Fighter = {
 };
 const line = (seq: number, text: string): Line => ({ seq, tick: seq, category: "ally", text });
 const snapshot: Snapshot = {
-  style: "mixed", styles: [], floor: 1, tick: 5, ended: false, victory: false,
+  style: "mixed", styles: [], phase: "fight", floor: 1, tick: 5, ended: false, victory: false,
   fighters: [hero, wolf], lines: [line(1, "甲")],
 };
 
@@ -23,7 +23,7 @@ test("快照取代戰鬥，事件接在後面", () => {
   const first = applyMessage(null, { type: "battle.snapshot", data: snapshot });
   const next = applyMessage(first, {
     type: "battle.events",
-    data: { tick: 6, ended: true, victory: true, fighters: [hero], lines: [line(2, "乙")] },
+    data: { phase: "over", floor: 1, tick: 6, ended: true, victory: true, fighters: [hero], lines: [line(2, "乙")] },
   });
   assert.equal(next?.style, "mixed");
   assert.equal(next?.tick, 6);
@@ -89,4 +89,31 @@ test("風格偏好存取，儲存空間無法使用時用預設值", () => {
   };
   assert.equal(loadStyle(broken, "mixed"), "mixed");
   saveStyle(broken, "brief");
+});
+
+const rest = { cleared: 1, next: 2, continue_at: 25, haul: { coins: 12, items: [] } };
+
+test("整備點訊息接在快照或事件之後，繼續戰鬥時清除", () => {
+  const first = applyMessage(null, { type: "battle.snapshot", data: { ...snapshot, phase: "rest" } });
+  assert.equal(first?.rest, null);
+  const resting = applyMessage(first, { type: "run.intermission", data: rest });
+  assert.deepEqual(resting?.rest, rest);
+  assert.equal(telegraphs(resting!).length, 0, "整備點沒有預兆");
+  assert.equal(applyMessage(null, { type: "run.intermission", data: rest }), null);
+
+  const next = applyMessage(resting, {
+    type: "battle.events",
+    data: { phase: "fight", floor: 2, tick: 30, ended: false, victory: false, fighters: [hero], lines: [] },
+  });
+  assert.equal(next?.rest, null);
+  assert.equal(next?.floor, 2);
+  assert.equal(next?.phase, "fight");
+});
+
+test("繼續鈕在停留時間過後才能按", () => {
+  const anchor = { tick: 15, at: 1000 };
+  assert.equal(continueDelayMs(rest, anchor, 1000, 100), 1000);
+  assert.equal(continueDelayMs(rest, anchor, 1400, 100), 600);
+  assert.equal(continueDelayMs(rest, anchor, 2000, 100), 0);
+  assert.equal(continueDelayMs(rest, anchor, 9000, 100), 0);
 });

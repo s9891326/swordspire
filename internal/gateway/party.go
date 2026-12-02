@@ -22,12 +22,12 @@ var partyCodes = []struct {
 	{party.ErrNotFound, "party_not_found"},
 	{party.ErrFull, "party_full"},
 	{party.ErrKicked, "party_kicked"},
-	{party.ErrNotLeader, "not_leader"},
+	{party.ErrNotLeader, codeNotLeader},
 	{party.ErrNotReady, "not_ready"},
 	{party.ErrFloorLocked, "floor_locked"},
 	{party.ErrNoMember, "no_member"},
 	{party.ErrInBattle, codeBattleInProgress},
-	{party.ErrNoAttacker, "no_attacker"},
+	{party.ErrNoAttacker, codeNoAttacker},
 	{party.ErrBadMode, codeInvalidData},
 	{party.ErrBadChat, codeInvalidData},
 }
@@ -152,7 +152,7 @@ func (s *session) depart(ctx context.Context, req request) error {
 		heroes[i] = s.gateway.hero(m.AccountID, sheet)
 		heroes[i].Mode = m.Mode
 	}
-	room, seeds, err := s.gateway.newRoom(heroes)
+	room, seeds, err := s.gateway.newRoom(heroes, departure.Floor)
 	if err != nil {
 		departure.Abort()
 		slog.Error("建立戰鬥失敗", "error", err)

@@ -1,24 +1,35 @@
 // 畫面狀態與顯示規則：不碰 DOM 與網路，供單元測試。
-import type { Fighter, ServerMessage, Snapshot } from "./protocol.ts";
+import type { Fighter, Intermission, ServerMessage, Snapshot } from "./protocol.ts";
 
 export const PLAYER_TEAM = "players";
 export const DEFAULT_STYLE = "mixed";
 
-export type Battle = Omit<Snapshot, "styles">;
+export type Battle = Omit<Snapshot, "styles"> & {
+  /** 整備點的收穫；不在整備點時為 null。 */
+  rest: Intermission | null;
+};
 
-/** 套用一則伺服器訊息，回傳新的戰鬥狀態；沒有戰鬥時忽略 battle.events。 */
+/** 套用一則伺服器訊息，回傳新的戰鬥狀態；沒有戰鬥時忽略 battle.events 與 run.intermission。 */
 export function applyMessage(battle: Battle | null, message: ServerMessage): Battle | null {
   switch (message.type) {
     case "battle.snapshot": {
       const { styles: _, ...snapshot } = message.data;
-      return snapshot;
+      // 在整備點時，快照之後緊接著是 run.intermission。
+      return { ...snapshot, rest: null };
     }
     case "battle.events":
       if (!battle) return null;
-      return { ...battle, ...message.data, lines: battle.lines.concat(message.data.lines) };
+      return { ...battle, ...message.data, rest: null, lines: battle.lines.concat(message.data.lines) };
+    case "run.intermission":
+      return battle ? { ...battle, rest: message.data } : null;
     default:
       return battle;
   }
+}
+
+/** 整備點還要等多少毫秒隊長才能按繼續，最小為 0；本地時間只供畫面參考，實際以伺服器為準。 */
+export function continueDelayMs(rest: Intermission, anchor: Anchor, now: number, tickMs: number): number {
+  return Math.max(0, (rest.continue_at - anchor.tick) * tickMs - (now - anchor.at));
 }
 
 export interface Telegraph {
@@ -32,7 +43,7 @@ export interface Telegraph {
 
 /** 進行中的敵方預兆，依判定時間由近到遠排序。 */
 export function telegraphs(battle: Battle): Telegraph[] {
-  if (battle.ended) return [];
+  if (battle.ended || battle.phase === "rest") return [];
   const names = new Map(battle.fighters.map((f) => [f.id, f.name]));
   const out: Telegraph[] = [];
   for (const f of battle.fighters) {

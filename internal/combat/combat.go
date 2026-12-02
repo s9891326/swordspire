@@ -106,6 +106,13 @@ type Fighter struct {
 	Moves []Move
 	// Auto 非 nil 時由引擎依戰鬥模式下指令，不可與 Moves 並用。
 	Auto *Auto
+	// Carry 非 nil 時以這些 HP 與 SP 進場，而不是全滿；用於爬塔的下一關。
+	Carry *Vitals
+}
+
+// Vitals 是參戰者進場時的 HP 與 SP。
+type Vitals struct {
+	HP, SP int
 }
 
 // Phase 是參戰者目前在動作生命週期中的階段。
@@ -183,7 +190,7 @@ type Battle struct {
 	winner string
 }
 
-// New 建立一場戰鬥，起始 tick 為 0，所有人 HP、SP 全滿且可行動。
+// New 建立一場戰鬥，起始 tick 為 0，所有人可行動；HP、SP 全滿，有 Carry 的參戰者除外。
 func New(rules Rules, fighters []Fighter, rng Random) (*Battle, error) {
 	if rng == nil {
 		return nil, errors.New("建立戰鬥：未提供亂數來源")
@@ -205,6 +212,7 @@ func New(rules Rules, fighters []Fighter, rng Random) (*Battle, error) {
 		f.Moves = slices.Clone(f.Moves)
 		f.Items = slices.Clone(f.Items)
 		f.Auto = clonePointer(f.Auto)
+		f.Carry = clonePointer(f.Carry)
 		entry := &fighter{
 			Fighter:     f,
 			State:       State{HP: f.MaxHP, SP: f.MaxSP, Phase: PhaseReady},
@@ -215,6 +223,9 @@ func New(rules Rules, fighters []Fighter, rng Random) (*Battle, error) {
 		}
 		if f.Auto != nil {
 			entry.mode = f.Auto.Mode
+		}
+		if f.Carry != nil {
+			entry.HP, entry.SP = f.Carry.HP, f.Carry.SP
 		}
 		b.order = append(b.order, entry)
 		b.byID[f.ID] = entry
@@ -284,6 +295,8 @@ func (f Fighter) validate() error {
 		return errors.New("破綻加成不可為負")
 	case f.MaxSP < 0 || f.Attack < 0 || f.Strength < 0 || f.Defense < 0:
 		return errors.New("SP、攻擊力、力量、防禦不可為負")
+	case f.Carry != nil && (f.Carry.HP < 1 || f.Carry.HP > f.MaxHP || f.Carry.SP < 0 || f.Carry.SP > f.MaxSP):
+		return errors.New("帶入的 HP 需介於 1 與上限，SP 需介於 0 與上限")
 	}
 	if len(f.Moves) == 0 || f.BasicAttack != (Attack{}) {
 		if err := f.BasicAttack.validate(); err != nil {

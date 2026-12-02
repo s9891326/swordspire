@@ -224,3 +224,59 @@ func TestShopHandler(t *testing.T) {
 	check(token, "POST", "/api/shop/sell", `{"request_id":"req-00000004","equipment_id":1}`, 400, "穿在身上")
 	check(token, "POST", "/api/shop/sell", `{"request_id":"req-00000005","equipment_id":2,"quantity":2}`, 400, "一次只能賣一件")
 }
+
+// 爬塔期間不能分配屬性、換裝與買賣，其他操作不受影響。
+func TestRunBlocksCharacterChanges(t *testing.T) {
+	s, store, _ := newCharacters(t)
+	accounts := NewService(newMemStore(), Options{Hash: cheap})
+	running := false
+	h := NewHandler(accounts, HandlerOptions{Characters: s, Busy: func(int64) bool { return running }})
+	ctx := context.Background()
+	if _, err := accounts.Register(ctx, "alice", "password-1"); err != nil {
+		t.Fatal(err)
+	}
+	token, a, err := accounts.Login(ctx, "alice", "password-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Create(ctx, a.ID, "小雪", "rapier"); err != nil {
+		t.Fatal(err)
+	}
+	c := store[a.ID]
+	c.Coins = 100
+	store[a.ID] = c
+	post := func(path, body string) (int, string) {
+		r := httptest.NewRequest("POST", path, strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		r.AddCookie(&http.Cookie{Name: CookieName, Value: token})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code, w.Body.String()
+	}
+	buy := `{"request_id":"req-00000001","item_id":"healing_potion","quantity":1}`
+	running = true
+	for path, body := range map[string]string{
+		"/api/shop/buy": buy, "/api/shop/sell": buy, "/api/character/attributes": `{"strength":1}`,
+		"/api/character/equipment": `{"equipment_id":1,"slot":"main_hand"}`,
+	} {
+		if code, got := post(path, body); code != http.StatusConflict || !strings.Contains(got, "in_run") {
+			t.Errorf("%s 爬塔中 = %d %s，want 409 in_run", path, code, got)
+		}
+	}
+	if store[a.ID].Coins != 100 {
+		t.Errorf("被拒絕的買賣不該扣款：%d", store[a.ID].Coins)
+	}
+	running = false
+	if code, got := post("/api/shop/buy", buy); code != http.StatusOK {
+		t.Errorf("回城後買賣 = %d %s", code, got)
+	}
+	// 未登入仍是 401，不洩漏爬塔狀態。
+	running = true
+	r := httptest.NewRequest("POST", "/api/shop/buy", strings.NewReader(buy))
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("未登入 = %d", w.Code)
+	}
+}

@@ -97,8 +97,8 @@ func TestReconnectReceivesEvents(t *testing.T) {
 	if snap := again.snapshot(); !snap.Ended {
 		again.untilEnd(len(snap.Lines))
 	}
-	if got := len(characters.settled()); got != 1 {
-		t.Errorf("結算 %d 次，want 1", got)
+	if got := len(characters.settled()); got != 2 {
+		t.Errorf("結算 %d 次，want 2（過關與回城各一次）", got)
 	}
 }
 
@@ -123,8 +123,8 @@ func TestReconnectExpired(t *testing.T) {
 	again.wantError(1, "not_in_party")
 
 	leader.partyUntil(func(s party.State) bool { return !s.Party.InBattle })
-	if got := len(characters.settled()); got != 2 {
-		t.Errorf("結算 %d 次，want 2", got)
+	if got := len(characters.settled()); got != 4 {
+		t.Errorf("結算 %d 次，want 4（每位角色過關與回城各一次）", got)
 	}
 }
 

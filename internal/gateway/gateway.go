@@ -368,6 +368,8 @@ func (s *session) handle(ctx context.Context, req request) error {
 		return s.startBattle(ctx, req)
 	case typeReportStyle:
 		return s.setStyle(ctx, req)
+	case typeRunMode, typeRunContinue, typeRunReturn:
+		return s.handleRun(ctx, req)
 	case typePartyCreate, typePartyJoin, typePartyLeave, typePartyReady, typePartyMode, typePartyKick,
 		typePartyTransfer, typePartyFloor, typePartyDepart, typePartyList, typeChatSend:
 		return s.handleParty(ctx, req)
@@ -404,7 +406,7 @@ func (s *session) startBattle(ctx context.Context, req request) error {
 	}
 
 	hero := s.gateway.hero(s.accountID, sheet)
-	room, seeds, err := s.gateway.newRoom([]battle.Hero{hero})
+	room, seeds, err := s.gateway.newRoom([]battle.Hero{hero}, 1)
 	if err != nil {
 		slog.Error("建立戰鬥失敗", "error", err)
 		return s.fail(ctx, req.Seq, codeInternal, "無法開始戰鬥")
@@ -441,9 +443,9 @@ func loggable(heroes []battle.Hero) []battle.Hero {
 }
 
 // newRoom 以新的隨機種子建立戰鬥房間。
-func (g *Gateway) newRoom(heroes []battle.Hero) (*battle.Room, [2]uint64, error) {
+func (g *Gateway) newRoom(heroes []battle.Hero, floor int) (*battle.Room, [2]uint64, error) {
 	seeds := [2]uint64{rand.Uint64(), rand.Uint64()}
-	room, err := battle.New(g.content, heroes, rand.New(rand.NewPCG(seeds[0], seeds[1])))
+	room, err := battle.New(g.content, heroes, rand.New(rand.NewPCG(seeds[0], seeds[1])), battle.WithFloor(floor))
 	return room, seeds, err
 }
 
@@ -661,5 +663,21 @@ func (s *session) keepAlive(ctx context.Context) {
 			_ = s.ws.CloseNow()
 			return
 		}
+	}
+}
+
+// InRun 回報帳號是否正在爬塔：從出發到回城或全滅，整備點也算。
+func (g *Gateway) InRun(accountID int64) bool {
+	g.mu.Lock()
+	t, ok := g.trips[accountID]
+	g.mu.Unlock()
+	if !ok {
+		return false
+	}
+	select {
+	case <-t.room.Over():
+		return false
+	default:
+		return true
 	}
 }

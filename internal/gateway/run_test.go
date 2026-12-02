@@ -1,0 +1,151 @@
+package gateway
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/s9891326/swordspire/internal/battle"
+	"github.com/s9891326/swordspire/internal/party"
+)
+
+// untilRest 讀到整備點訊息為止，略過其他訊息；不會自動回城。
+func (c *client) untilRest() battle.Intermission {
+	c.t.Helper()
+	for {
+		_, data, err := c.conn.Read(c.ctx)
+		if err != nil {
+			c.t.Fatal(err)
+		}
+		var m message
+		if err := json.Unmarshal(data, &m); err != nil {
+			c.t.Fatal(err)
+		}
+		if m.Type != battle.TypeIntermission {
+			continue
+		}
+		var im battle.Intermission
+		if err := json.Unmarshal(m.Data, &im); err != nil {
+			c.t.Fatal(err)
+		}
+		return im
+	}
+}
+
+// 整備點的操作只有在整備點可用；單人出戰時本人就是決定者。
+func TestRunSolo(t *testing.T) {
+	c := projectContent(t)
+	c.Rules.RestMinTicks = 1_000_000 // 讓「太早繼續」不受時間影響
+	_, url := serveWith(t, c, newFakeCharacters(c), fast)
+	client := dial(t, url)
+	client.autoReturn = false
+
+	client.send(`{"type":"run.continue","seq":1,"data":{}}`)
+	client.wantError(1, codeNoBattle)
+
+	client.send(`{"type":"battle.start","seq":2,"data":{}}`)
+	client.snapshot()
+	im := client.untilRest()
+	if im.Cleared != 1 || im.Next != 2 || im.Haul.Coins != c.Monsters["gray_wolf"].Rewards.Coins {
+		t.Fatalf("整備點 = %+v", im)
+	}
+
+	tests := []struct {
+		name, send, code string
+		seq              int64
+	}{
+		{"太早繼續", `{"type":"run.continue","seq":3,"data":{}}`, codeTooSoon, 3},
+		{"全員自動防禦", `{"type":"run.mode","seq":4,"data":{"mode":"defend"}}`, codeNoAttacker, 4},
+		{"未知模式", `{"type":"run.mode","seq":5,"data":{"mode":"fly"}}`, codeInvalidData, 5},
+		{"模式欄位錯誤", `{"type":"run.mode","seq":6,"data":{"style":"x"}}`, codeInvalidData, 6},
+		{"繼續帶了資料", `{"type":"run.continue","seq":7,"data":{"x":1}}`, codeInvalidData, 7},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client.t = t
+			client.send(tt.send)
+			client.wantError(tt.seq, tt.code)
+		})
+	}
+	client.t = t
+
+	client.send(`{"type":"run.return","seq":8,"data":{}}`)
+	var end battle.Update
+	client.until(func(m message) bool {
+		if m.Type != battle.TypeEvents {
+			return false
+		}
+		if err := json.Unmarshal(m.Data, &end); err != nil {
+			t.Fatal(err)
+		}
+		return end.Ended
+	})
+	if !end.Victory || end.Settlement == nil || end.Settlement.Coins != c.Monsters["gray_wolf"].Rewards.Coins {
+		t.Errorf("回城後 = %+v", end)
+	}
+	client.send(`{"type":"run.return","seq":9,"data":{}}`)
+	client.wantError(9, codeNotResting)
+}
+
+// 繼續與回城只有隊長能決定，隊員只能改自己的模式。
+func TestRunPartyLeaderDecides(t *testing.T) {
+	c := projectContent(t)
+	_, url := serveWith(t, c, newFakeCharacters(c), fast)
+	leader, member := dial(t, url), dial(t, url)
+	formParty(t, leader, member)
+	leader.autoReturn = false
+	leader.send(`{"type":"party.depart","seq":3,"data":{}}`)
+	leader.departure()
+	member.departure()
+	leader.untilRest()
+	member.untilRest()
+
+	member.send(`{"type":"run.continue","seq":10,"data":{}}`)
+	member.wantError(10, codeNotLeader)
+	member.send(`{"type":"run.return","seq":11,"data":{}}`)
+	member.wantError(11, codeNotLeader)
+
+	member.send(`{"type":"run.mode","seq":12,"data":{"mode":"defend"}}`)
+	got := leader.partyUntil(func(s party.State) bool {
+		return s.Party != nil && s.Party.Members[1].Mode == "defend"
+	})
+	if !got.Party.InBattle {
+		t.Errorf("整備點仍屬於這趟：%+v", got.Party)
+	}
+
+	leader.send(`{"type":"run.return","seq":13,"data":{}}`)
+	back := leader.partyUntil(func(s party.State) bool { return s.Reason == party.ReasonReturned })
+	if back.Party.InBattle || back.Party.Members[1].Mode != "defend" {
+		t.Errorf("回城後 = %+v", back.Party)
+	}
+}
+
+// 從出發到回城都算爬塔中，回城之後才能整理角色。
+func TestInRun(t *testing.T) {
+	c := projectContent(t)
+	g, url := serveWith(t, c, newFakeCharacters(c), fast)
+	token := newToken()
+	var id int64
+	if _, err := fmt.Sscanf(token, "%d:", &id); err != nil {
+		t.Fatal(err)
+	}
+	client := dialAs(t, url, token)
+	client.autoReturn = false
+	if g.InRun(id) {
+		t.Fatal("出發前不該算爬塔中")
+	}
+	client.send(`{"type":"battle.start","seq":1,"data":{}}`)
+	client.snapshot()
+	client.untilRest()
+	if !g.InRun(id) {
+		t.Error("整備點仍是爬塔中")
+	}
+	client.send(`{"type":"run.return","seq":2,"data":{}}`)
+	client.until(func(m message) bool {
+		return m.Type == battle.TypeEvents && strings.Contains(string(m.Data), `"ended":true`)
+	})
+	if g.InRun(id) {
+		t.Error("回城後不該算爬塔中")
+	}
+}

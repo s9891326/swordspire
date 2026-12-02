@@ -59,19 +59,29 @@ func TestSettle(t *testing.T) {
 			ticks <- time.Time{}
 			flush(t, r)
 
-			if len(results) != 1 {
-				t.Fatalf("結算 %d 次，want 1", len(results))
+			// 過關保存一次（經驗與熟練度），回城再保存一次（本趟收穫）；全滅只保存一次。
+			wantCalls := 1
+			if tt.victory {
+				wantCalls = 2
+			}
+			if len(results) != wantCalls {
+				t.Fatalf("結算 %d 次，want %d", len(results), wantCalls)
 			}
 			got := results[0]
-			wantExp, wantCoins := 0, 0
+			wantExp := 0
 			if tt.victory {
-				wantExp, wantCoins = wolf.Rewards.Exp, wolf.Rewards.Coins
+				wantExp = wolf.Rewards.Exp
 			}
-			if got.Victory != tt.victory || got.Reward.Exp != wantExp || got.Reward.Coins != wantCoins {
+			if got.Victory != tt.victory || got.Reward.Exp != wantExp || got.Reward.Coins != 0 {
 				t.Errorf("結果 = %+v", got)
 			}
-			if tt.victory && got.Hits == 0 {
-				t.Error("命中段數應大於 0")
+			if tt.victory {
+				if got.Hits == 0 {
+					t.Error("命中段數應大於 0")
+				}
+				if back := results[1]; back.Reward.Coins != wolf.Rewards.Coins || back.Reward.Exp != 0 || back.Hits != 0 {
+					t.Errorf("回城的結果 = %+v，want 帶回 %d 晶幣", back, wolf.Rewards.Coins)
+				}
 			}
 			for _, u := range updates[:len(updates)-1] {
 				if u.Settlement != nil {
