@@ -16,7 +16,19 @@ import (
 
 const waitLimit = 5 * time.Second
 
+// projectContent 載入專案內容，並把每一層的敵人都換成灰脊狼，讓測試不受各層怪物影響；
+// 各層的實際內容用 towerContent 測試。
 func projectContent(t *testing.T) *content.Content {
+	t.Helper()
+	c := towerContent(t)
+	for i := range c.Rules.Floors {
+		c.Rules.Floors[i] = content.Floor{MonsterIDs: []string{"gray_wolf"}}
+	}
+	return c
+}
+
+// towerContent 載入專案內容，各層敵人維持 content/ 的設定。
+func towerContent(t *testing.T) *content.Content {
 	t.Helper()
 	c, err := content.Load(os.DirFS("../../content"))
 	if err != nil {
@@ -313,7 +325,7 @@ func TestNewErrors(t *testing.T) {
 	if _, err := New(c, []Hero{defender}, rng); err == nil {
 		t.Error("全員自動防禦應回傳錯誤")
 	}
-	c.Rules.OpponentID = "bear"
+	c.Rules.Floors = []content.Floor{{MonsterIDs: []string{"bear"}}}
 	if _, err := New(c, []Hero{testHero(c, "rapier")}, rng); err == nil {
 		t.Error("怪物不存在應回傳錯誤")
 	}

@@ -568,7 +568,7 @@ func (g *Gateway) settle(accountID int64, weaponID string) battle.Settle {
 	return func(ctx context.Context, r battle.Result) (battle.Settlement, error) {
 		gain := account.Gain{
 			WeaponID: weaponID, Proficiency: r.Hits,
-			Exp: r.Reward.Exp, Coins: r.Reward.Coins, Items: r.Reward.Items, Used: r.Used,
+			Exp: r.Reward.Exp, Coins: r.Reward.Coins, Items: r.Reward.Items, Used: r.Used, UnlockFloor: r.UnlockFloor,
 		}
 		p, err := g.characters.Settle(ctx, accountID, gain)
 		if err != nil {

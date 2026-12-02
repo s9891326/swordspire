@@ -37,7 +37,7 @@ export function renderRest(view: RestView): void {
   mode.disabled = !view.connected;
   byId("rest-wait").hidden = view.leader;
   byId("rest-actions").hidden = !view.leader;
-  byId<HTMLButtonElement>("rest-continue").textContent = `繼續上一層（第 ${rest.next} 層）`;
-  byId<HTMLButtonElement>("rest-continue").disabled = !view.connected || view.delayMs > 0;
+  byId<HTMLButtonElement>("rest-continue").textContent = rest.next > 0 ? `繼續上一層（第 ${rest.next} 層）` : "已到目前最高層";
+  byId<HTMLButtonElement>("rest-continue").disabled = !view.connected || view.delayMs > 0 || rest.next === 0;
   byId<HTMLButtonElement>("rest-return").disabled = !view.connected;
 }

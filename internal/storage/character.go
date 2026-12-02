@@ -110,8 +110,9 @@ func (s *Store) update(ctx context.Context, accountID int64, requestID string, c
 		}
 		if _, err := tx.Exec(ctx,
 			`UPDATE characters SET level = $2, exp = $3, unspent_points = $4,
-			 strength_points = $5, agility_points = $6, coins = $7, weapon_id = $8 WHERE id = $1`,
-			id, c.Level, c.Exp, c.UnspentPoints, c.StrengthPoints, c.AgilityPoints, c.Coins, c.WeaponID); err != nil {
+			 strength_points = $5, agility_points = $6, coins = $7, weapon_id = $8,
+			 unlocked_floor = $9 WHERE id = $1`,
+			id, c.Level, c.Exp, c.UnspentPoints, c.StrengthPoints, c.AgilityPoints, c.Coins, c.WeaponID, max(1, c.UnlockedFloor)); err != nil {
 			return err
 		}
 		for weapon, points := range c.Proficiency {
@@ -227,9 +228,9 @@ func readCharacter(ctx context.Context, tx pgx.Tx, accountID int64, lock string)
 	var id int64
 	var c account.Character
 	err := tx.QueryRow(ctx,
-		`SELECT id, name, weapon_id, level, exp, unspent_points, strength_points, agility_points, coins
+		`SELECT id, name, weapon_id, level, exp, unspent_points, strength_points, agility_points, coins, unlocked_floor
 		 FROM characters WHERE account_id = $1 `+lock, accountID).
-		Scan(&id, &c.Name, &c.WeaponID, &c.Level, &c.Exp, &c.UnspentPoints, &c.StrengthPoints, &c.AgilityPoints, &c.Coins)
+		Scan(&id, &c.Name, &c.WeaponID, &c.Level, &c.Exp, &c.UnspentPoints, &c.StrengthPoints, &c.AgilityPoints, &c.Coins, &c.UnlockedFloor)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, account.Character{}, account.ErrNoCharacter
 	}

@@ -129,9 +129,9 @@ func (s *session) enterParty(ctx context.Context, req request, enter func(party.
 		slog.Error("讀取角色失敗", "account", s.accountID, "error", err)
 		return s.fail(ctx, req.Seq, codeInternal, "無法加入隊伍")
 	}
-	// 起始層解鎖由樓層進度（WLD-03）提供；目前所有角色只能從第 1 層開始。
 	return s.partyResult(ctx, req, enter(party.Profile{
 		Name: sheet.Name, Level: sheet.Level, Weapon: s.gateway.content.Weapons[sheet.WeaponID].Name,
+		Floors: s.gateway.startFloors(sheet.UnlockedFloor),
 	}))
 }
 
@@ -205,4 +205,16 @@ func (s *session) forwardParty(ctx context.Context) {
 	if ctx.Err() == nil {
 		_ = s.ws.Close(websocket.StatusPolicyViolation, "接收速度過慢")
 	}
+}
+
+// startFloors 回傳已解鎖且已有內容的起始層，不含第 1 層。
+// 解鎖了但還沒有內容的層（例如第 6 層，內容由後續項目加入）暫時不能選。
+func (g *Gateway) startFloors(unlocked int) []int {
+	var out []int
+	for _, floor := range g.content.Rules.StartFloors(unlocked)[1:] {
+		if _, ok := g.content.Rules.FloorMonsters(floor); ok {
+			out = append(out, floor)
+		}
+	}
+	return out
 }

@@ -15,6 +15,7 @@ var runCodes = []struct {
 }{
 	{battle.ErrNotResting, codeNotResting},
 	{battle.ErrTooSoon, codeTooSoon},
+	{battle.ErrTopFloor, codeTopFloor},
 	{battle.ErrNoAttacker, codeNoAttacker},
 	{battle.ErrBadMode, codeInvalidData},
 	{battle.ErrClosed, codeNoBattle},

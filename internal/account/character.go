@@ -41,10 +41,12 @@ type Character struct {
 	StrengthPoints int // 已分配到力量的屬性點
 	AgilityPoints  int
 
-	Coins       int
-	Proficiency map[string]int // 武器 ID → 熟練度
-	Items       map[string]int // 素材與消耗品的道具 ID → 數量
-	Equipment   []Equipment    // 持有的裝備，含穿在身上的
+	Coins int
+	// UnlockedFloor 是已解鎖的最高起始層，1 起算；0 視為 1（尚未保存過的資料）。
+	UnlockedFloor int
+	Proficiency   map[string]int // 武器 ID → 熟練度
+	Items         map[string]int // 素材與消耗品的道具 ID → 數量
+	Equipment     []Equipment    // 持有的裝備，含穿在身上的
 }
 
 // CharacterStore 保存角色。
@@ -87,6 +89,8 @@ type Gain struct {
 	Items       map[string]int
 	Proficiency int
 	Used        map[string]int // 戰鬥中消耗掉的道具
+	// UnlockFloor 大於 0 時，是擊敗樓層 BOSS 而解鎖的起始層；只會往上調整，不會降低。
+	UnlockFloor int
 }
 
 // Progress 是套用 Gain 後的變化。
@@ -195,6 +199,7 @@ func (s *Characters) apply(c *Character, g Gain) Progress {
 	p.Level = c.Level
 
 	c.Coins += g.Coins
+	c.UnlockedFloor = max(c.UnlockedFloor, g.UnlockFloor, 1)
 	if c.Items == nil {
 		c.Items = map[string]int{}
 	}

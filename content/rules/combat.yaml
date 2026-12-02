@@ -61,8 +61,15 @@
   party_scaling:
     hp_per_member: 1.0 # HP 增加的比例
     haste_per_member: 0.08 # 招式硬直與冷卻縮短的比例，需小於 0.2
-  # 爬塔循環實作前，戰鬥遭遇的怪物。
-  opponent: gray_wolf
+  # 每隔幾層有一隻樓層 BOSS；擊敗後解鎖下一個起始層。
+  boss_every: 5
+  # 第 1 層起每層的敵人（依進場順序）；最後一層是 BOSS。第 6 層以後的內容由 T31 加入。
+  floors:
+    - monsters: [gray_wolf]
+    - monsters: [rock_beetle]
+    - monsters: [thorn_boar]
+    - monsters: [gray_wolf, rock_beetle]
+    - monsters: [fang_king]
 - id: character
   # 1 級角色的能力值。
   base:

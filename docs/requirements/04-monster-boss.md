@@ -18,7 +18,7 @@
 | `items/` | `id`、`name` |
 | `monsters/` | `id`、`name`、`stats`（`hp` ≥ 1、`attack` ≥ 0、`defense` ≥ 0）、`weaknesses`（攻擊屬性清單）、`moves`（至少一項且招式不重複：`skill` 招式 ID、`weight` ≥ 1 的選招權重、`telegraph` 預兆文字）、`rewards`（`exp` ≥ 0 經驗、`coins` ≥ 0 晶幣）、`drops`（`item` 道具 ID、`chance` 大於 0 且不超過 1） |
 | `weapons/` | `id`、`name`、`skills`（至少一項招式 ID，不可重複）、`unlock_at`（各劍技解鎖的熟練度，數量同 `skills`，第一項為 0 且不遞減）、`basic_attack`（含 `motion` 動作描述）、`defense_chance`（見 02-combat.md） |
-| `rules/` | 固定一筆 `id: combat`：`party_scaling`（`hp_per_member` ≥ 0、`haste_per_member` 0 以上且小於 0.2，見 03-party.md）、`sp_regen_idle` ≥ 1、`sp_regen_busy` ≥ 0 且小於 `sp_regen_idle`（每秒回復點數）、`ai_stale_ticks` ≥ 1、`parry_threat` ≥ 0、`switch`（`damage_multiplier` ≥ 1、`sp_restore` ≥ 0）、`revive_hp_ratio` 大於 0 且不超過 1，以及破綻、防禦與自動戰鬥數值（見 02-combat.md） |
+| `rules/` | 固定一筆 `id: combat`：`party_scaling`（`hp_per_member` ≥ 0、`haste_per_member` 0 以上且小於 0.2，見 03-party.md）、`sp_regen_idle` ≥ 1、`sp_regen_busy` ≥ 0 且小於 `sp_regen_idle`（每秒回復點數）、`ai_stale_ticks` ≥ 1、`parry_threat` ≥ 0、`switch`（`damage_multiplier` ≥ 1、`sp_restore` ≥ 0）、`revive_hp_ratio` 大於 0 且不超過 1、`boss_every` ≥ 1（每隔幾層一隻樓層 BOSS）、`floors`（第 1 層起每層一項 `monsters`：至少一隻怪物 ID，依進場順序；項目數必須是 `boss_every` 的倍數，最後一層才是樓層 BOSS），以及破綻、防禦與自動戰鬥數值（見 02-combat.md） |
 | `narration/` | `id`、`name`、`templates`（戰報句型清單，格式見 02-combat.md）；必須有 `mixed` 與 `brief` |
 
 - 所有欄位必填，只有 `phases`、`enrage` 與招式的 `heavy` 可省略（見 BOSS 一節）；沒有弱點或掉落時寫 `[]`。未知欄位視為錯誤。
@@ -86,10 +86,12 @@ enrage:                     # 選填
 | 二 | 60～25% | 呼喚幼獸 | 仰天長嚎 | 清除小怪 |
 | 三 | 25～0% | 狂亂連爪 | 雙眼轉為血紅 | 連續招架、輪流切換 |
 
+實作的招式與數值（暫定，`content/monsters/tower.yaml`）：HP 26000（4 人時縮放為 5 倍）、攻擊 55、防禦 8、弱點突刺；階段一用橫掃裂爪（範圍）與獸王撲咬（單體、不可格擋）；階段二（60%）加入震地咆哮（大招、前搖 30 tick、範圍、不可招架、可打斷）；階段三（25%）加入狂亂連爪（大招、前搖 25 tick、4 段單體、不可打斷、可招架，招架成功取消剩餘段數）；6000 tick（10 分鐘）狂暴，傷害 ×1.8。呼喚幼獸與部位破壞屬 P1（BOS-06、07，T26），目前階段二以震地咆哮取代。獎勵：經驗 300、晶幣 200，必掉獸王裂牙。
+
 可破壞部位：左前爪（封鎖狂亂連爪的第二段）、獠牙（降低撲咬傷害，掉落鍛造素材）。
 
 ## 4. 驗收重點
 
 - 新增一隻怪物只需新增資料檔，不改引擎程式（特殊機制除外）。
 - 啟動時驗證資料檔，缺欄位或參照不存在的招式 / 道具即啟動失敗並指出位置。
-- 第 5 層 BOSS 在 4 人、推薦裝備下，戰鬥長度目標 5～10 分鐘。
+- 第 5 層 BOSS 在 4 人、推薦裝備下，戰鬥長度目標 5～10 分鐘。測試（`internal/battle/balance_test.go`）以「10 級、屬性點 14 力量 / 13 敏捷、武器攻擊 8、防禦 8、各帶 3 瓶回復藥水與 1 顆復活水晶、自動戰鬥」的 4 人隊伍驗證落在 3000～6000 tick；目前約 7.5 分鐘。

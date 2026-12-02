@@ -33,3 +33,133 @@
   parryable: true
   blockable: true
   target: area
+
+# 第 1～5 層的怪物招式。
+- id: shell_ram
+  name: 甲殼衝撞
+  motion: 縮起身子，以硬殼猛力撞出
+  attack_type: blunt
+  windup: 14
+  hits: 1
+  hit_interval: 1
+  multiplier: 1.3
+  sp_cost: 0
+  recovery: 12
+  cooldown: 50
+  interruptible: true
+  parryable: true
+  blockable: true
+  target: single
+
+- id: stone_stomp
+  name: 碎岩踏地
+  motion: 抬起前肢重重踏下，碎石四散
+  attack_type: blunt
+  windup: 12
+  hits: 1
+  hit_interval: 1
+  multiplier: 0.9
+  sp_cost: 0
+  recovery: 10
+  cooldown: 40
+  interruptible: false
+  parryable: false
+  blockable: true
+  target: area
+
+- id: tusk_charge
+  name: 獠牙衝鋒
+  motion: 低頭蹬地，挺著獠牙直衝而來
+  attack_type: pierce
+  windup: 12
+  hits: 1
+  hit_interval: 1
+  multiplier: 1.5
+  sp_cost: 0
+  recovery: 12
+  cooldown: 60
+  interruptible: true
+  parryable: true
+  blockable: false
+  target: single
+
+- id: thorn_shake
+  name: 抖落荊刺
+  motion: 渾身一抖，背上的荊刺四面射出
+  attack_type: pierce
+  windup: 10
+  hits: 2
+  hit_interval: 4
+  multiplier: 0.6
+  sp_cost: 0
+  recovery: 10
+  cooldown: 45
+  interruptible: true
+  parryable: true
+  blockable: true
+  target: area
+
+# 裂牙獸王（第 5 層 BOSS）。大招（heavy）前搖 20～40 tick。
+- id: rending_claw
+  name: 橫掃裂爪
+  motion: 紅光爪影自右向左橫掃而過
+  attack_type: slash
+  windup: 10
+  hits: 1
+  hit_interval: 1
+  multiplier: 1.1
+  sp_cost: 0
+  recovery: 10
+  cooldown: 30
+  interruptible: true
+  parryable: true
+  blockable: true
+  target: area
+
+- id: king_pounce
+  name: 獸王撲咬
+  motion: 蹬裂地面，張開血口撲向獵物
+  attack_type: pierce
+  windup: 14
+  hits: 1
+  hit_interval: 1
+  multiplier: 1.6
+  sp_cost: 0
+  recovery: 12
+  cooldown: 60
+  interruptible: true
+  parryable: true
+  blockable: false
+  target: single
+
+- id: ground_roar
+  name: 震地咆哮
+  motion: 仰頭怒吼，聲浪震得地面崩裂
+  attack_type: blunt
+  windup: 30
+  hits: 1
+  hit_interval: 1
+  multiplier: 1.8
+  sp_cost: 0
+  recovery: 20
+  cooldown: 150
+  interruptible: true
+  parryable: false
+  blockable: true
+  target: area
+
+- id: frenzied_claws
+  name: 狂亂連爪
+  motion: 雙爪瘋狂交錯，一爪接著一爪撕落
+  attack_type: slash
+  windup: 25
+  hits: 4
+  hit_interval: 6
+  multiplier: 0.9
+  sp_cost: 0
+  recovery: 18
+  cooldown: 100
+  interruptible: false
+  parryable: true
+  blockable: true
+  target: single

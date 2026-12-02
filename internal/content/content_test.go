@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -63,7 +64,8 @@ const (
   damage: {critical_chance: 0.1, critical_multiplier: 1.5, weakness_multiplier: 1.25, variance_min: 0.95, variance_max: 1.05}
   attributes: {agility_baseline: 10, speed_per_agility: 0.005, speed_cap: 0.3, critical_per_agility: 0.003, critical_cap: 0.3, strength_baseline: 4, break_per_strength: 0.5, break_cap: 20}
   party_scaling: {hp_per_member: 0.5, haste_per_member: 0.1}
-  opponent: wolf
+  boss_every: 1
+  floors: [{monsters: [wolf]}]
 - id: character
   base: {hp: 100, sp: 50, strength: 5, agility: 6}
   starter_items: [{item: tonic, quantity: 2}]
@@ -148,7 +150,8 @@ func TestLoad(t *testing.T) {
 				AgilityBaseline: 10, SpeedPerAgility: 0.005, SpeedCap: 0.3, CriticalPerAgility: 0.003, CriticalCap: 0.3,
 				StrengthBaseline: 4, BreakPerStrength: 0.5, BreakCap: 20,
 			},
-			OpponentID:   "wolf",
+			BossEvery:    1,
+			Floors:       []Floor{{MonsterIDs: []string{"wolf"}}},
 			PartyScaling: PartyScaling{HPPerMember: 0.5, HastePerMember: 0.1},
 			SPRegenIdle:  8, SPRegenBusy: 3, BreakDuration: 30, AIStaleTicks: 100, ParryThreat: 50, ReconnectTicks: 600, RestMinTicks: 10,
 			Switch: SwitchRules{DamageMultiplier: 1.5, SPRestore: 20},
@@ -278,7 +281,11 @@ func TestLoadErrors(t *testing.T) {
 		{"缺屬性效果", rules("  attributes: {", "  stats: {"), []string{"[0].attributes: 缺少必填欄位"}},
 		{"縮短上限為一", rules("speed_cap: 0.3", "speed_cap: 1"), []string{"[0].attributes.speed_cap: 必須小於 1"}},
 		{"破綻加成為負", rules("break_per_strength: 0.5", "break_per_strength: -1"), []string{"[0].attributes.break_per_strength"}},
-		{"遭遇怪物不存在", rules("opponent: wolf", "opponent: bear"), []string{`[0].opponent: 找不到怪物 "bear"`}},
+		{"樓層怪物不存在", rules("floors: [{monsters: [wolf]}]", "floors: [{monsters: [bear]}]"), []string{`[0].floors[0].monsters[0]: 找不到怪物 "bear"`}},
+		{"樓層沒有怪物", rules("floors: [{monsters: [wolf]}]", "floors: [{monsters: []}]"), []string{"[0].floors[0].monsters: 至少需要一隻怪物"}},
+		{"沒有樓層", rules("floors: [{monsters: [wolf]}]", "floors: []"), []string{"[0].floors: 至少需要一層"}},
+		{"層數不是 BOSS 間隔的倍數", rules("boss_every: 1", "boss_every: 2"), []string{"[0].floors: 層數必須是 boss_every（2）的倍數"}},
+		{"BOSS 間隔為零", rules("boss_every: 1", "boss_every: 0"), []string{"[0].boss_every"}},
 		{"缺切換數值", rules("  switch: {", "  swap: {"), []string{"[0].switch: 缺少必填欄位"}},
 		{"切換倍率小於一", rules("damage_multiplier: 1.5, sp_restore", "damage_multiplier: 0.5, sp_restore"), []string{"[0].switch.damage_multiplier: 必須至少為 1"}},
 		{"切換回復為負", rules("sp_restore: 20", "sp_restore: -1"), []string{"[0].switch.sp_restore"}},
@@ -581,5 +588,34 @@ func TestLoadBossErrors(t *testing.T) {
 				t.Errorf("錯誤 =\n%v\n應包含 %q", err, tt.want)
 			}
 		})
+	}
+}
+
+func TestFloorRules(t *testing.T) {
+	r := CombatRules{BossEvery: 5, Floors: make([]Floor, 10)}
+	r.Floors[0] = Floor{MonsterIDs: []string{"wolf"}}
+	for _, tc := range []struct {
+		floor int
+		boss  bool
+	}{{0, false}, {1, false}, {4, false}, {5, true}, {6, false}, {10, true}} {
+		if got := r.IsBossFloor(tc.floor); got != tc.boss {
+			t.Errorf("IsBossFloor(%d) = %v", tc.floor, got)
+		}
+	}
+	for _, tc := range []struct {
+		unlocked int
+		want     []int
+	}{{0, []int{1}}, {1, []int{1}}, {5, []int{1}}, {6, []int{1, 6}}, {10, []int{1, 6}}, {11, []int{1, 6, 11}}} {
+		if got := r.StartFloors(tc.unlocked); !slices.Equal(got, tc.want) {
+			t.Errorf("StartFloors(%d) = %v, want %v", tc.unlocked, got, tc.want)
+		}
+	}
+	if ids, ok := r.FloorMonsters(1); !ok || len(ids) != 1 {
+		t.Errorf("FloorMonsters(1) = %v, %v", ids, ok)
+	}
+	for _, floor := range []int{0, 11} {
+		if _, ok := r.FloorMonsters(floor); ok {
+			t.Errorf("FloorMonsters(%d) 應該沒有內容", floor)
+		}
 	}
 }

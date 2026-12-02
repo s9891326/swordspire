@@ -53,6 +53,7 @@ const (
 	codeNotLeader        = "not_leader"
 	codeNotResting       = "not_resting" // 不在整備點
 	codeTooSoon          = "too_soon"    // 整備點停留時間不夠
+	codeTopFloor         = "top_floor"   // 已到目前開放的最高層，只能回城
 	codeNoAttacker       = "no_attacker"
 	codeInternal         = "internal"
 )
