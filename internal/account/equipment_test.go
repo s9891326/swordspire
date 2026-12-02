@@ -117,3 +117,41 @@ func TestSettleConsumesItems(t *testing.T) {
 		t.Errorf("道具 = %v", sheet.Items)
 	}
 }
+
+// 武器耐久：戰鬥消耗主手武器，不低於 0；歸零後攻擊力打折，副手與防具不受影響。
+func TestWeaponWear(t *testing.T) {
+	ctx := context.Background()
+	s, _, _ := newCharacters(t)
+	sheet, err := s.Create(ctx, 1, "小雪", "sword_shield")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var max int
+	for _, e := range sheet.Equipment {
+		if e.Slot == SlotMainHand {
+			max = e.MaxDurability
+		}
+	}
+
+	p, err := s.Settle(ctx, 1, Gain{WeaponID: "sword_shield", Wear: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Durability != max-30 || p.MaxDurability != max {
+		t.Errorf("耐久 = %d/%d，want %d/%d", p.Durability, p.MaxDurability, max-30, max)
+	}
+	if sheet, _ = s.Get(ctx, 1); sheet.Stats.Attack != 8 {
+		t.Errorf("還有耐久時攻擊力 = %d，want 8", sheet.Stats.Attack)
+	}
+
+	p, err = s.Settle(ctx, 1, Gain{WeaponID: "sword_shield", Wear: max * 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Durability != 0 {
+		t.Errorf("耐久 = %d，want 0（不低於 0）", p.Durability)
+	}
+	if sheet, _ = s.Get(ctx, 1); sheet.Stats.Attack != 4 || sheet.Stats.Defense != 4 {
+		t.Errorf("損壞後攻擊 %d、防禦 %d，want 4、4", sheet.Stats.Attack, sheet.Stats.Defense)
+	}
+}

@@ -117,6 +117,10 @@ export interface Settlement {
   /** 全滅時失去的本趟晶幣與素材。 */
   lost_coins?: number;
   lost_items?: { name: string; quantity: number }[];
+  /** 主手武器這場消耗的耐久、結算後的耐久與上限；上限為 0 代表沒有主手武器。 */
+  wear?: number;
+  durability?: number;
+  max_durability?: number;
 }
 
 export interface Snapshot extends Update {

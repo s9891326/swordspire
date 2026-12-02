@@ -108,6 +108,7 @@ export function settlementLines(s: Settlement): string[] {
     const lost = [`晶幣 ${s.lost_coins ?? 0}`, ...(s.lost_items ?? []).map((i) => `${i.name} ×${i.quantity}`)];
     lines.push(`全滅，失去本趟收穫：${lost.join("・")}`);
   }
+  lines.push(...wearLines(s));
   if (s.used.length > 0) lines.push(`消耗：${s.used.map((i) => `${i.name} ×${i.quantity}`).join("、")}`);
   if (s.levels_gained > 0) lines.push(`升到 ${s.level} 級！獲得 ${s.points_gained} 點屬性點`);
   if (s.unlocked.length > 0) lines.push(`解鎖劍技：${s.unlocked.join("、")}`);
@@ -121,8 +122,16 @@ export function restLines(rest: Intermission): string[] {
   if (gained?.saved) {
     const exp = `經驗 +${gained.exp}（已入帳）`;
     lines.push(gained.levels_gained > 0 ? `${exp}，升到 ${gained.level} 級！` : exp);
+    lines.push(...wearLines(gained));
   }
   const haul = [`晶幣 ${rest.haul.coins}`, ...rest.haul.items.map((i) => `${i.name} ×${i.quantity}`)];
   lines.push(`本趟收穫（回城才帶回，全滅會失去素材與一半晶幣）：${haul.join("・")}`);
   return lines;
+}
+
+/** 武器耐久的消耗與剩餘；耐久歸零時提醒攻擊力減半。 */
+export function wearLines(s: Settlement): string[] {
+  if (!s.max_durability || !s.wear) return [];
+  const line = `武器耐久 -${s.wear}（剩 ${s.durability ?? 0}/${s.max_durability}）`;
+  return (s.durability ?? 0) > 0 ? [line] : [line, "武器損壞！下次出發攻擊力減半，請換一把武器"];
 }

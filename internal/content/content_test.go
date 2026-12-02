@@ -145,6 +145,7 @@ func TestLoad(t *testing.T) {
 		}},
 		Rules: CombatRules{
 			ReviveRatio: 0.3,
+			WeaponWear:  WeaponWear{Basic: 1, Skill: 2, BrokenRatio: 0.5},
 			Damage:      DamageRules{CriticalChance: 0.1, CriticalMultiplier: 1.5, WeaknessMultiplier: 1.25, VarianceMin: 0.95, VarianceMax: 1.05},
 			Attributes: AttributeRules{
 				AgilityBaseline: 10, SpeedPerAgility: 0.005, SpeedCap: 0.3, CriticalPerAgility: 0.003, CriticalCap: 0.3,

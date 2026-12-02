@@ -55,7 +55,7 @@ func TestBuy(t *testing.T) {
 		t.Fatalf("買劍 = %+v, %v", sheet, err)
 	}
 	last := sheet.Equipment[len(sheet.Equipment)-1]
-	if last.Slot != SlotNone || last.Attack != 8 || last.Durability != 100 || last.ID == sheet.Equipment[len(sheet.Equipment)-2].ID {
+	if last.Slot != SlotNone || last.Attack != 8 || last.Durability != 300 || last.ID == sheet.Equipment[len(sheet.Equipment)-2].ID {
 		t.Errorf("新裝備 = %+v", last)
 	}
 	// 失敗不扣款，也不記錄請求編號。

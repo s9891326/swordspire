@@ -257,7 +257,7 @@ func TestPartyMemberDisconnectsInBattle(t *testing.T) {
 		t.Fatal(err)
 	}
 	characters := newFakeCharacters(c)
-	_, url := serveWith(t, c, characters, Options{TickInterval: 5 * time.Millisecond, Rate: 1000, Burst: 1000})
+	_, url := serveWith(t, c, characters, Options{TickInterval: 5 * time.Millisecond, Rate: 1000, Burst: 1000, Live: true})
 	leader, member := dial(t, url), dial(t, url)
 	formParty(t, leader, member)
 	leader.send(`{"type":"party.depart","seq":3,"data":{}}`)

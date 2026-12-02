@@ -21,10 +21,10 @@ import (
 const waitLimit = 20 * time.Second
 
 // 測試中不受限流影響的設定。
-var fast = Options{TickInterval: time.Millisecond, Rate: 1000, Burst: 1000}
+var fast = Options{TickInterval: time.Millisecond, Rate: 1000, Burst: 1000, Live: true}
 
 // slowTicks 讓戰鬥在測試期間不會結束。
-var slowTicks = Options{TickInterval: time.Hour, Rate: 1000, Burst: 1000}
+var slowTicks = Options{TickInterval: time.Hour, Rate: 1000, Burst: 1000, Live: true}
 
 type client struct {
 	t    *testing.T

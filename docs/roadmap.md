@@ -59,6 +59,7 @@
 | T34 | 爬塔循環：整備點、繼續與回城、收穫與全滅懲罰 | WLD-09、PTY-15、UI-05 | T14、T19 | [#42](https://github.com/s9891326/swordspire/issues/42) ✅ |
 | T20 | BOSS 框架：階段、預兆、範圍攻擊、狂暴 | BOS-01～04 | T14 | [#44](https://github.com/s9891326/swordspire/issues/44) ✅ |
 | T21 | 第 1～5 層內容、裂牙獸王、起始層解鎖與數值平衡 | WLD-03、BOS-05 | T15、T20、T34 | [#46](https://github.com/s9891326/swordspire/issues/46) ✅ |
+| T35 | 戰鬥立即結算與武器耐久消耗 | CBT-22、CRF-05（消耗與損壞） | T21 | [#48](https://github.com/s9891326/swordspire/issues/48) ✅ |
 
 ### M4 裝備與製作
 

@@ -57,13 +57,15 @@ type Options struct {
 	WriteTimeout time.Duration // 單次寫入與保活回應的時限
 	PingInterval time.Duration
 	TickInterval time.Duration // 戰鬥 tick 的間隔
+	// Live 為 true 時戰鬥依 tick 逐步進行；預設每一關立即打完，只送出結果。
+	Live bool
 }
 
 func (o Options) withDefaults() Options {
 	defaults := Options{
 		ReadLimit: 4096, Rate: 5, Burst: 10, MaxDropped: 50,
 		WriteTimeout: 10 * time.Second, PingInterval: 30 * time.Second,
-		TickInterval: battle.TickInterval,
+		TickInterval: battle.TickInterval, Live: o.Live,
 	}
 	if o.ReadLimit > 0 {
 		defaults.ReadLimit = o.ReadLimit
@@ -445,7 +447,7 @@ func loggable(heroes []battle.Hero) []battle.Hero {
 // newRoom 以新的隨機種子建立戰鬥房間。
 func (g *Gateway) newRoom(heroes []battle.Hero, floor int) (*battle.Room, [2]uint64, error) {
 	seeds := [2]uint64{rand.Uint64(), rand.Uint64()}
-	room, err := battle.New(g.content, heroes, rand.New(rand.NewPCG(seeds[0], seeds[1])), battle.WithFloor(floor))
+	room, err := battle.New(g.content, heroes, rand.New(rand.NewPCG(seeds[0], seeds[1])), battle.WithFloor(floor), g.instant())
 	return room, seeds, err
 }
 
@@ -567,7 +569,7 @@ func (s *session) setPreference(style string) {
 func (g *Gateway) settle(accountID int64, weaponID string) battle.Settle {
 	return func(ctx context.Context, r battle.Result) (battle.Settlement, error) {
 		gain := account.Gain{
-			WeaponID: weaponID, Proficiency: r.Hits,
+			WeaponID: weaponID, Proficiency: r.Hits, Wear: r.Wear,
 			Exp: r.Reward.Exp, Coins: r.Reward.Coins, Items: r.Reward.Items, Used: r.Used, UnlockFloor: r.UnlockFloor,
 		}
 		p, err := g.characters.Settle(ctx, accountID, gain)
@@ -578,6 +580,7 @@ func (g *Gateway) settle(accountID int64, weaponID string) battle.Settle {
 			Exp: gain.Exp, Coins: gain.Coins, Proficiency: gain.Proficiency,
 			Level: p.Level, LevelsGained: p.LevelsGained, PointsGained: p.PointsGained,
 			Items: g.itemList(gain.Items), Used: g.itemList(gain.Used), Unlocked: []string{},
+			Wear: gain.Wear, Durability: p.Durability, MaxDurability: p.MaxDurability,
 		}
 		for _, id := range p.Unlocked {
 			out.Unlocked = append(out.Unlocked, g.content.Skills[id].Name)
@@ -680,4 +683,12 @@ func (g *Gateway) InRun(accountID int64) bool {
 	default:
 		return true
 	}
+}
+
+// instant 回傳讓房間立即打完每一關的選項；Live 時不加。
+func (g *Gateway) instant() battle.Option {
+	if g.opts.Live {
+		return func(*battle.Room) {}
+	}
+	return battle.WithInstant()
 }
