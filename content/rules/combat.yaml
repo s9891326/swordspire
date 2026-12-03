@@ -92,9 +92,9 @@
     sp: 100
     strength: 4
     agility: 10
-  # 建立角色時持有的素材與消耗品；起始裝備依武器寫在 weapons/。
   # 劍技欄位數（CHR-05）：自動戰鬥只使用欄位中的劍技。
   skill_slots: 4
+  # 建立角色時持有的素材與消耗品；起始裝備依武器寫在 weapons/。
   starter_items:
     - {item: healing_potion, quantity: 3}
     - {item: revive_crystal, quantity: 1}
