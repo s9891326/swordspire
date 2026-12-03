@@ -37,6 +37,7 @@ func (c *client) untilRest() battle.Intermission {
 func TestRunSolo(t *testing.T) {
 	c := projectContent(t)
 	c.Rules.RestMinTicks = 1_000_000 // 讓「太早繼續」不受時間影響
+	c.Rules.StageEventChance = 0     // 寶箱事件會讓收穫晶幣多於怪物獎勵
 	_, url := serveWith(t, c, newFakeCharacters(c), fast)
 	client := dial(t, url)
 	client.autoReturn = false

@@ -22,3 +22,19 @@
   unlock_at: [0, 20, 60, 140] # 各劍技需要的熟練度（命中段數）
   basic_attack: {attack_type: slash, windup: 7, recovery: 7, multiplier: 1.5, interruptible: true, motion: 拖斧前踏順勢掄劈}
   defense_chance: {parry: 0.2, dodge: 0.25, block: 0.4}
+
+- id: dagger
+  name: 短刀
+  starter_equipment: [iron_dagger, leather_armor]
+  skills: [shade_cut, twin_fang, reverse_edge, flurry_dance]
+  unlock_at: [0, 20, 60, 140] # 各劍技需要的熟練度（命中段數）
+  basic_attack: {attack_type: slash, windup: 2, recovery: 3, multiplier: 0.65, interruptible: true, motion: 矮身欺近短刀劃出}
+  defense_chance: {parry: 0.25, dodge: 0.55, block: 0}
+
+- id: spear
+  name: 長槍
+  starter_equipment: [iron_spear, leather_armor]
+  skills: [cloud_thrust, shaft_sweep, chain_points, breach_lance]
+  unlock_at: [0, 20, 60, 140] # 各劍技需要的熟練度（命中段數）
+  basic_attack: {attack_type: pierce, windup: 5, recovery: 5, multiplier: 1.15, interruptible: true, motion: 弓步向前挺槍直刺}
+  defense_chance: {parry: 0.35, dodge: 0.25, block: 0.3}

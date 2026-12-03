@@ -118,3 +118,43 @@
   description: 製作一把鐵劍。
   goal: {type: craft, target: craft_iron_sword, count: 1}
   reward: {exp: 100, coins: 80}
+
+- id: hunt_queen
+  name: 蝕沼蜈后
+  category: hunt
+  requires: [hunt_king]
+  description: 擊倒第 10 層的蝕沼蜈后。
+  goal: {type: kill, target: mire_queen, count: 1}
+  reward:
+    exp: 500
+    coins: 500
+    items:
+      - {item: revive_crystal, quantity: 2}
+
+- id: hunt_colossus
+  name: 燼冠巨像
+  category: hunt
+  requires: [hunt_queen]
+  description: 擊倒第 15 層的燼冠巨像。
+  goal: {type: kill, target: cinder_colossus, count: 1}
+  reward:
+    exp: 1000
+    coins: 1000
+    items:
+      - {item: revive_crystal, quantity: 3}
+
+- id: gather_scales
+  name: 沼鱗收購
+  category: gather
+  requires: [hunt_king]
+  description: 繳交沼蜥鱗片。
+  goal: {type: deliver, target: marsh_scale, count: 5}
+  reward: {exp: 150, coins: 180}
+
+- id: gather_obsidian
+  name: 黑曜收購
+  category: gather
+  requires: [hunt_queen]
+  description: 繳交黑曜碎塊。
+  goal: {type: deliver, target: obsidian_shard, count: 5}
+  reward: {exp: 280, coins: 320}

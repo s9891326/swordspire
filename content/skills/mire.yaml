@@ -1,0 +1,15 @@
+# 第 6～10 層怪物招式。數值暫定，時間單位是 tick（100ms）。
+
+- {id: tail_lash, name: 甩尾, motion: 粗尾貼地橫抽而來, attack_type: blunt, windup: 11, hits: 1, hit_interval: 1, multiplier: 0.9, sp_cost: 0, recovery: 10, cooldown: 40, interruptible: true, parryable: true, blockable: true, target: area}
+- {id: venom_spit, name: 毒液噴射, motion: 喉囊一縮噴出墨綠毒液, attack_type: pierce, windup: 12, hits: 1, hit_interval: 1, multiplier: 1.3, sp_cost: 0, recovery: 10, cooldown: 55, interruptible: true, parryable: false, blockable: true, target: single, inflict: {status: poison, chance: 0.5}}
+- {id: wing_blade, name: 翼刃掠擊, motion: 收翅俯衝，翼緣如刀劃過, attack_type: slash, windup: 8, hits: 2, hit_interval: 3, multiplier: 0.7, sp_cost: 0, recovery: 8, cooldown: 40, interruptible: true, parryable: true, blockable: true, target: single, inflict: {status: bleed, chance: 0.2}}
+- {id: shrill_cry, name: 刺耳尖鳴, motion: 張口發出穿腦的尖鳴, attack_type: blunt, windup: 14, hits: 1, hit_interval: 1, multiplier: 0.7, sp_cost: 0, recovery: 10, cooldown: 90, interruptible: true, parryable: false, blockable: true, target: area, inflict: {status: paralysis, chance: 0.25}}
+- {id: halberd_sweep, name: 長戟橫斬, motion: 鏽戟拖出刺耳聲響橫斬而過, attack_type: slash, windup: 14, hits: 1, hit_interval: 1, multiplier: 1.0, sp_cost: 0, recovery: 12, cooldown: 45, interruptible: true, parryable: true, blockable: true, target: area}
+- {id: guard_lunge, name: 衛兵突擊, motion: 踏步沉腰挺戟直刺, attack_type: pierce, windup: 12, hits: 1, hit_interval: 1, multiplier: 1.5, sp_cost: 0, recovery: 12, cooldown: 55, interruptible: true, parryable: true, blockable: false, target: single}
+
+# 蝕沼蜈后（第 10 層 BOSS）。
+- {id: scythe_legs, name: 鐮足掃掠, motion: 成排鐮足貼地掃過, attack_type: slash, windup: 11, hits: 1, hit_interval: 1, multiplier: 1.0, sp_cost: 0, recovery: 10, cooldown: 30, interruptible: true, parryable: true, blockable: true, target: area, inflict: {status: bleed, chance: 0.2}}
+- {id: queen_bite, name: 毒顎噬咬, motion: 昂首俯衝以毒顎咬合, attack_type: pierce, windup: 14, hits: 1, hit_interval: 1, multiplier: 1.6, sp_cost: 0, recovery: 12, cooldown: 60, interruptible: true, parryable: true, blockable: false, target: single, inflict: {status: poison, chance: 0.6}}
+- {id: acid_rain, name: 蝕雨, motion: 仰首噴出漫天酸液, attack_type: blunt, windup: 30, hits: 1, hit_interval: 1, multiplier: 1.6, sp_cost: 0, recovery: 20, cooldown: 160, interruptible: true, parryable: false, blockable: true, target: area, inflict: {status: poison, chance: 0.5}}
+- {id: coil_crush, name: 盤身絞殺, motion: 長軀盤捲收緊，節節絞壓, attack_type: blunt, windup: 25, hits: 4, hit_interval: 6, multiplier: 0.85, sp_cost: 0, recovery: 18, cooldown: 110, interruptible: false, parryable: true, blockable: true, target: single}
+- {id: brood_call, name: 喚卵, motion: 腹節鼓動，催破沼中的卵, attack_type: blunt, windup: 25, hits: 1, hit_interval: 1, multiplier: 1.0, sp_cost: 0, recovery: 15, cooldown: 400, interruptible: false, parryable: false, blockable: false, target: area, summon: {monster: mire_larva, count: 2, max: 4}}

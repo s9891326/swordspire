@@ -1,0 +1,15 @@
+# 第 11～15 層怪物招式。數值暫定，時間單位是 tick（100ms）。
+
+- {id: flame_lash, name: 火舌鞭擊, motion: 長舌裹著火焰抽出, attack_type: slash, windup: 10, hits: 1, hit_interval: 1, multiplier: 1.4, sp_cost: 0, recovery: 10, cooldown: 50, interruptible: true, parryable: true, blockable: true, target: single, inflict: {status: bleed, chance: 0.3}}
+- {id: cinder_burst, name: 燼火爆散, motion: 背脊火腺迸裂，火星四濺, attack_type: blunt, windup: 13, hits: 1, hit_interval: 1, multiplier: 0.9, sp_cost: 0, recovery: 11, cooldown: 45, interruptible: true, parryable: false, blockable: true, target: area}
+- {id: obsidian_fist, name: 黑曜重拳, motion: 巨臂後拉，挾風聲轟然砸出, attack_type: blunt, windup: 15, hits: 1, hit_interval: 1, multiplier: 1.7, sp_cost: 0, recovery: 14, cooldown: 60, interruptible: true, parryable: true, blockable: true, target: single, inflict: {status: stun, chance: 0.25}}
+- {id: quake_slam, name: 震岩雙擊, motion: 雙拳合握重擊地面, attack_type: blunt, windup: 16, hits: 1, hit_interval: 1, multiplier: 1.0, sp_cost: 0, recovery: 14, cooldown: 80, interruptible: false, parryable: false, blockable: true, target: area, inflict: {status: paralysis, chance: 0.2}}
+- {id: ash_bite, name: 灼牙撕咬, motion: 帶著火星縱身撲咬, attack_type: pierce, windup: 10, hits: 1, hit_interval: 1, multiplier: 1.4, sp_cost: 0, recovery: 9, cooldown: 50, interruptible: true, parryable: true, blockable: false, target: single, inflict: {status: bleed, chance: 0.25}}
+- {id: ash_wheel, name: 焦爪迴旋, motion: 原地翻旋甩出焦黑爪痕, attack_type: slash, windup: 9, hits: 2, hit_interval: 4, multiplier: 0.55, sp_cost: 0, recovery: 9, cooldown: 40, interruptible: true, parryable: true, blockable: true, target: area}
+
+# 燼冠巨像（第 15 層 BOSS）。
+- {id: colossus_sweep, name: 熔臂橫掃, motion: 燒紅的巨臂橫掃整片地面, attack_type: blunt, windup: 12, hits: 1, hit_interval: 1, multiplier: 1.0, sp_cost: 0, recovery: 11, cooldown: 30, interruptible: true, parryable: true, blockable: true, target: area}
+- {id: colossus_hammer, name: 墜岩鎚, motion: 高舉岩拳垂直砸落, attack_type: blunt, windup: 15, hits: 1, hit_interval: 1, multiplier: 1.7, sp_cost: 0, recovery: 13, cooldown: 60, interruptible: true, parryable: true, blockable: false, target: single, inflict: {status: stun, chance: 0.3}}
+- {id: crown_flare, name: 燼冠熾放, motion: 頭頂燼冠轟然噴出熾焰, attack_type: slash, windup: 32, hits: 1, hit_interval: 1, multiplier: 1.7, sp_cost: 0, recovery: 20, cooldown: 160, interruptible: true, parryable: false, blockable: true, target: area}
+- {id: meteor_fists, name: 流火連拳, motion: 雙拳燃火，一記接一記轟落, attack_type: blunt, windup: 26, hits: 5, hit_interval: 6, multiplier: 0.75, sp_cost: 0, recovery: 20, cooldown: 120, interruptible: false, parryable: true, blockable: true, target: single}
+- {id: kindle_sparks, name: 點燃火種, motion: 胸口爐心崩出跳動的火種, attack_type: blunt, windup: 25, hits: 1, hit_interval: 1, multiplier: 1.0, sp_cost: 0, recovery: 15, cooldown: 400, interruptible: false, parryable: false, blockable: false, target: area, summon: {monster: cinder_spark, count: 2, max: 4}}
