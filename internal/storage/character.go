@@ -134,6 +134,9 @@ func (s *Store) update(ctx context.Context, accountID int64, requestID string, c
 				return err
 			}
 		}
+		if err := writeQuests(ctx, tx, id, c); err != nil {
+			return err
+		}
 		if err := writeItems(ctx, tx, id, c.Items); err != nil {
 			return err
 		}
@@ -268,6 +271,16 @@ func readCharacter(ctx context.Context, tx pgx.Tx, accountID int64, lock string)
 	}
 	if c.Items, err = readCounts(ctx, tx,
 		`SELECT item_id, quantity FROM character_items WHERE character_id = $1`, id); err != nil {
+		return 0, account.Character{}, err
+	}
+	if c.Counters, err = readCounts(ctx, tx,
+		`SELECT key, count FROM character_counters WHERE character_id = $1`, id); err != nil {
+		return 0, account.Character{}, err
+	}
+	if len(c.Counters) == 0 {
+		c.Counters = nil // 沒有紀錄時是 nil
+	}
+	if c.Quests, err = readQuests(ctx, tx, id); err != nil {
 		return 0, account.Character{}, err
 	}
 	if c.Equipment, err = readEquipment(ctx, tx, id); err != nil {

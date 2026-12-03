@@ -272,6 +272,32 @@ export interface Intermission {
   gained?: Settlement;
   /** 本趟尚未帶回城鎮的收穫。 */
   haul: { coins: number; items: { name: string; quantity: number }[] };
+  /** 進整備點前遇到的關卡間事件；沒有時省略。 */
+  event?: StageEvent;
+}
+
+/** 關卡間事件對自己的影響。 */
+export interface StageEvent {
+  name: string;
+  kind: "chest" | "spring" | "trap";
+  line: string;
+  coins: number;
+  items: { name: string; quantity: number }[];
+  /** HP / SP 的實際變化，陷阱的 HP 是負值。 */
+  hp: number;
+  sp: number;
+}
+
+/** /api/quests 的一個任務，欄位定義以 internal/account/quest_http.go 為準。 */
+export interface Quest {
+  id: string;
+  name: string;
+  category: "guide" | "hunt" | "gather" | "craft";
+  description: string;
+  state: "locked" | "active" | "ready" | "done";
+  /** target 是顯示名稱，不限目標時為空字串。 */
+  goal: { type: "kill" | "floor" | "allocate" | "craft" | "deliver"; target: string; count: number; progress: number };
+  reward: { exp: number; coins: number; items: { item: Option; quantity: number }[] };
 }
 
 /** /api/recipes 的一條配方，欄位定義以 internal/account/craft_http.go 為準。 */

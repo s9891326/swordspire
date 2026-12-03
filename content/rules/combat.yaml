@@ -8,6 +8,7 @@
   # 以下時間單位是 tick（100ms）。
   ai_stale_ticks: 100 # 怪物招式閒置這麼久，選招權重加倍（上限）
   revive_hp_ratio: 0.3 # 過關後倒地角色起身的 HP 比例
+  stage_event_chance: 0.5 # 過關進整備點時觸發關卡間事件的機率（事件在 content/events/）
   break_duration: 30 # 攻擊被招架後的破綻時間
   # 主手武器耐久：每次出手都消耗，劍技消耗更多（招式可用 wear 覆寫）；歸零後攻擊力打折，直到修理。
   weapon_wear:

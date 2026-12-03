@@ -78,7 +78,7 @@
 | T27 | 狀態異常、連擊、隊友支援 | CBT-13、14、PTY-12 | T21 | [#60](https://github.com/s9891326/swordspire/issues/60) ✅ |
 | T28 | 劍技欄、角色資訊頁、戰後統計、追加戰報風格 | CHR-05、06、PTY-11、CBT-21 | T21 | [#62](https://github.com/s9891326/swordspire/issues/62) ✅ |
 | T29 | 手機版面 | UI-04 | T10 | [#64](https://github.com/s9891326/swordspire/issues/64) ✅ |
-| T30 | 關卡間事件、任務與新手引導、安全區回復 | WLD-04～06 | T21 | |
+| T30 | 關卡間事件、任務與新手引導、安全區回復 | WLD-04～06 | T21 | [#66](https://github.com/s9891326/swordspire/issues/66) ✅ |
 | T31 | 第 6～15 層與新武器 | WLD-07 | T26、T30 | |
 | T32 | 部署、監控、壓力測試、安全關閉 | NFR-06～08、10 | T21 | |
 

@@ -18,7 +18,7 @@ docker compose up -d --wait
 
 ## 角色資料
 
-`characters`（每帳號一列，含 `forging` 鍛造熟練度）、`character_proficiency`、`character_items`（素材與消耗品的堆疊數量）、`character_equipment`（每件裝備一列，`quality` 是品質百分比、預設 100，`slot` 為 NULL 代表在背包，同一欄位唯一）、`character_loadouts`（每把配置過劍技欄的武器一列）。戰鬥紀錄是 `characters` 的 `record_*` 欄位。能力值不存，由等級、已分配的屬性點與 `content/` 的數值算出。結算與分配屬性點都在單一 transaction 內以 `FOR UPDATE` 鎖定角色列。
+`characters`（每帳號一列，含 `forging` 鍛造熟練度）、`character_proficiency`、`character_items`（素材與消耗品的堆疊數量）、`character_equipment`（每件裝備一列，`quality` 是品質百分比、預設 100，`slot` 為 NULL 代表在背包，同一欄位唯一）、`character_loadouts`（每把配置過劍技欄的武器一列）、`character_counters`（任務進度用的擊倒與製作累計次數）、`character_quests`（已領過獎的任務）。戰鬥紀錄是 `characters` 的 `record_*` 欄位。能力值不存，由等級、已分配的屬性點與 `content/` 的數值算出。結算與分配屬性點都在單一 transaction 內以 `FOR UPDATE` 鎖定角色列。
 
 ## 備份與還原
 

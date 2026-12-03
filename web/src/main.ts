@@ -8,8 +8,10 @@ import { appendLines, clearLines, replaceLines } from "./log.ts";
 import { isLeader, reasonText } from "./party.ts";
 import { bindParty, renderParty, renderPartyList } from "./partyView.ts";
 import { loadStyle, saveStyle } from "./preference.ts";
-import type { Catalog, Character, EnhanceOutcome, EnhanceRules, Option as Choice, Party, Recipes, ServerMessage, Settlement, ShopItem } from "./protocol.ts";
+import type { Catalog, Character, EnhanceOutcome, EnhanceRules, Option as Choice, Party, Quest, Recipes, ServerMessage, Settlement, ShopItem } from "./protocol.ts";
 import { bindRest, renderRest } from "./restView.ts";
+import { claimQuest, fetchQuests } from "./quests.ts";
+import { renderQuests } from "./questView.ts";
 import { renderSheet } from "./sheet.ts";
 import { craft, fetchRecipes } from "./craft.ts";
 import { renderCraft } from "./craftView.ts";
@@ -44,6 +46,7 @@ let saving = false;
 let stock: ShopItem[] = [];
 let recipes: Recipes | null = null;
 let enhanceRules: EnhanceRules | null = null;
+let quests: Quest[] = [];
 const requestIds = new RequestIds();
 /** 已送出 battle.start、還沒收到回應。 */
 let starting = false;
@@ -115,11 +118,15 @@ function showCharacter(next: Character | null): void {
   }
   renderTown();
   updateControls();
+  // 角色一有變化，任務進度就可能跟著變。
+  if (next) void loadQuests();
+  else quests = [];
 }
 
 /** 重畫商店與製作頁；商品與配方還沒讀到時畫空的。 */
 function renderTown(): void {
   if (!character) return;
+  renderQuests(quests, saving, (questId) => void save(() => claimQuest(questId)));
   renderCraft(recipes, character, saving, (recipeId) => void trade(`craft:${recipeId}`, (id) => craft(recipeId, 1, id)).then(loadRecipes));
   renderEnhance(enhanceRules, character, saving, (equipmentId, direction, boosters) => void upgrade(equipmentId, direction, boosters));
   renderUpkeep(character, saving, {
@@ -154,6 +161,15 @@ async function loadRecipes(): Promise<void> {
     renderTown();
   } catch {
     notify("無法讀取製作配方。");
+  }
+}
+
+async function loadQuests(): Promise<void> {
+  try {
+    quests = await fetchQuests();
+    renderTown();
+  } catch {
+    notify("無法讀取任務。");
   }
 }
 
@@ -219,7 +235,7 @@ function renderBattle(current: Battle): void {
   renderTelegraphs(telegraphs(current));
   tickCountdowns();
   renderRestPoint(current);
-  const result = current.victory ? "平安回城！" : "全滅……";
+  const result = current.victory ? "平安回城！HP / SP 已回滿" : "全滅……回城後 HP / SP 回滿";
   showResult(current.ended ? result : "", current.settlement, statLines(current.stats ?? [], current.you));
 }
 
@@ -462,6 +478,7 @@ bindTabs((tab) => {
   if (tab === "shop") void loadStock();
   if (tab === "craft") void loadRecipes();
   if (tab === "enhance") void loadEnhance();
+  if (tab === "quests") void loadQuests();
 });
 showTab("pack");
 bindParty(send, () => party, () => styleSelect.value);

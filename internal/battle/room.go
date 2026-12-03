@@ -103,11 +103,12 @@ type Result struct {
 	UnlockFloor int
 	Used        map[string]int // 消耗掉的道具 ID → 數量，勝敗都要扣除
 	Cleared     int            // 這次通過的樓層；0 代表沒有通過關卡（全滅或回城）
+	Kills       map[string]int // 這一關過關時擊倒的敵人：怪物 ID → 數量，不含召喚的小怪
 	Tally       combat.Tally   // 這一關的戰鬥統計
 }
 
 func (r Result) empty() bool {
-	return r.Reward.Exp == 0 && r.Reward.Coins == 0 && len(r.Reward.Items) == 0 && r.Hits == 0 && r.Wear == 0 && len(r.Used) == 0 && r.UnlockFloor == 0 && r.Cleared == 0 && r.Tally == (combat.Tally{})
+	return r.Reward.Exp == 0 && r.Reward.Coins == 0 && len(r.Reward.Items) == 0 && r.Hits == 0 && r.Wear == 0 && len(r.Used) == 0 && r.UnlockFloor == 0 && r.Cleared == 0 && len(r.Kills) == 0 && r.Tally == (combat.Tally{})
 }
 
 // Settle 保存一位角色的結果並回報變化。每次保存（過關、回城、全滅）每位角色最多呼叫一次；
@@ -172,6 +173,7 @@ type Room struct {
 	carry     map[string]combat.Vitals
 	bag       map[string]map[string]int // 角色 ID → 道具 ID → 剩餘數量
 	haul      map[string]*combat.Haul   // 角色 ID → 本趟尚未帶回的收穫
+	found     map[string]*StageEvent    // 角色 ID → 進目前整備點前遇到的事件
 	acts      map[string]Act            // 參戰者最近一次開始的攻擊
 	events    []combat.Event            // 整趟的事件（tick 已加上 offset），供重播戰報
 	stageFrom int                       // 這一關的事件在 events 中的起點
@@ -211,6 +213,7 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand, opts ...Option) (*Ro
 		carry:    map[string]combat.Vitals{},
 		bag:      map[string]map[string]int{},
 		haul:     map[string]*combat.Haul{},
+		found:    map[string]*StageEvent{},
 		acts:     map[string]Act{},
 		subs:     map[*Subscriber]bool{},
 		hits:     map[string]int{},
@@ -606,7 +609,7 @@ func (r *Room) advance(ctx context.Context) []combat.Event {
 		}
 	}
 	if winner, ended := r.battle.Outcome(); ended {
-		r.endStage(ctx, winner == playerTeam)
+		events = append(events, r.endStage(ctx, winner == playerTeam)...)
 	}
 	return events
 }
@@ -648,7 +651,8 @@ func (r *Room) attackWear(skillID string) int {
 
 // endStage 在一關分出勝負時結算。過關：經驗、熟練度與消耗的道具立即入帳，晶幣與掉落
 // 進入本趟收穫，進入整備點（全員離線時直接回城）。全滅：失去全部素材與一半晶幣，這趟結束。
-func (r *Room) endStage(ctx context.Context, victory bool) {
+// 進入整備點時可能遇到關卡間事件，回傳它的戰鬥事件供廣播。
+func (r *Room) endStage(ctx context.Context, victory bool) []combat.Event {
 	results := make([]Result, len(r.players))
 	partDrops, lastHits := r.bossDrops(victory)
 	tallies := combat.Tallies(r.events[r.stageFrom:])
@@ -656,6 +660,10 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 		results[i] = Result{Victory: victory, Wiped: !victory, Hits: r.hits[id], Wear: r.wear[id], Used: r.used[id], Tally: tallies[id]}
 		if victory {
 			results[i].Cleared = r.floor
+			results[i].Kills = map[string]int{}
+			for _, def := range r.opponents {
+				results[i].Kills[def.ID]++
+			}
 		}
 		if victory && r.content.Rules.IsBossFloor(r.floor) {
 			results[i].UnlockFloor = r.floor + 1 // 所有參戰者都解鎖，倒地的也算
@@ -707,7 +715,9 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 			r.modes[id] = r.chosen[id]
 		}
 		r.phase, r.restFor = PhaseRest, 0
+		return r.stageEvent()
 	}
+	return nil
 }
 
 // leave 讓全隊回城：本趟收穫全部入帳，這趟結束。
@@ -803,6 +813,7 @@ func (r *Room) sendRest(s *Subscriber) {
 		ContinueAt: int(r.clock) + max(0, r.content.Rules.RestMinTicks-r.restFor),
 		Gained:     r.gained[s.player],
 		Haul:       Haul{Coins: haul.Coins, Items: r.itemList(haul.Items)},
+		Event:      r.found[s.player],
 	}})
 }
 
@@ -887,6 +898,10 @@ func (r *Room) states() []Fighter {
 			ID: f.ID, Name: r.actors[f.ID].Name, Team: f.Team,
 			HP: state.HP, MaxHP: f.MaxHP, SP: state.SP, MaxSP: f.MaxSP,
 			Phase: string(state.Phase), Mode: string(r.modes[f.ID]),
+		}
+		// 整備點顯示帶到下一關的 HP / SP，包含關卡間事件的影響。
+		if v, ok := r.carry[f.ID]; ok && r.phase == PhaseRest {
+			out[i].HP, out[i].SP = v.HP, v.SP
 		}
 		for _, s := range r.battle.Statuses(f.ID) {
 			out[i].Statuses = append(out[i].Statuses, r.content.Template(content.StyleMixed, "label_status_"+string(s), 0))

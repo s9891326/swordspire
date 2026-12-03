@@ -105,11 +105,13 @@ type CombatRules struct {
 	ReconnectTicks int
 	// RestMinTicks 是整備點停留多久後隊長才能按繼續。
 	RestMinTicks int
-	Switch       SwitchRules
-	Dodge        Reaction
-	Parry        Reaction
-	Block        Block
-	Auto         AutoRules
+	// StageEventChance 是過關進整備點時觸發關卡間事件的機率；0 代表沒有事件。
+	StageEventChance float64
+	Switch           SwitchRules
+	Dodge            Reaction
+	Parry            Reaction
+	Block            Block
+	Auto             AutoRules
 	// ReviveRatio 是過關後倒地角色起身時的 HP 比例。
 	ReviveRatio float64
 	// WeaponWear 是主手武器耐久的消耗與損壞的影響。
@@ -442,6 +444,9 @@ func parseCombatRules(o *object, c *Content) CombatRules {
 	r.ReconnectTicks = o.integer("reconnect_ticks", 1)
 	r.RestMinTicks = o.integer("rest_min_ticks", 0)
 	r.ReviveRatio = o.chance("revive_hp_ratio")
+	if _, ok := o.fields["stage_event_chance"]; ok {
+		r.StageEventChance = o.chance("stage_event_chance")
+	}
 	r.WeaponWear = parseWeaponWear(o, "weapon_wear")
 	r.Switch = parseSwitchRules(o, "switch")
 	r.Dodge = parseReaction(o, "dodge")

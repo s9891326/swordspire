@@ -1,0 +1,120 @@
+# 任務（WLD-05）。category：guide（新手引導）、hunt（討伐）、gather（蒐集）、craft（製作）。
+# requires 只能指向寫在前面的任務。goal.type：
+#   kill（擊倒怪物，target 是怪物 ID，省略代表任何怪物；只計過關時的敵人）
+#   floor（通過第 count 層）、allocate（分配屬性點）
+#   craft（製作次數，target 是配方 ID，省略代表任何配方）
+#   deliver（繳交素材，領獎時扣除）
+- id: guide_first_battle
+  name: 第一場戰鬥
+  category: guide
+  description: 到「出發進塔」按「出戰」，打倒第 1 層的灰脊狼，再回城。戰鬥自動進行，請看戰報：「迴避」是整個閃開、不受傷害，要消耗較多 SP；「招架」是用武器架開攻擊，不受傷害還會讓敵人露出破綻（硬直數秒），但時機更難抓。
+  goal: {type: kill, target: gray_wolf, count: 1}
+  reward:
+    exp: 40
+    coins: 20
+
+- id: guide_attributes
+  name: 磨練自身
+  category: guide
+  requires: [guide_first_battle]
+  description: 升級會得到屬性點。用角色資料旁的「＋」分配 1 點：力量提高傷害，敏捷提高迴避與招架。
+  goal: {type: allocate, count: 1}
+  reward:
+    coins: 20
+    items:
+      - {item: healing_potion, quantity: 2}
+
+- id: guide_second_floor
+  name: 更上一層
+  category: guide
+  requires: [guide_attributes]
+  description: 過關後在整備點按「繼續上一層」，通過第 2 層。想保住收穫就按「回城」；回城後 HP / SP 會回滿。
+  goal: {type: floor, count: 2}
+  reward:
+    coins: 30
+    items:
+      - {item: wolf_fang, quantity: 2}
+
+- id: guide_craft
+  name: 動手製作
+  category: guide
+  requires: [guide_second_floor]
+  description: 到「製作」頁用素材做任意一樣東西，例如用灰狼獠牙調製回復藥水。
+  goal: {type: craft, count: 1}
+  reward:
+    exp: 60
+    coins: 60
+
+- id: hunt_wolves
+  name: 清剿狼群
+  category: hunt
+  description: 擊倒灰脊狼。
+  goal: {type: kill, target: gray_wolf, count: 10}
+  reward: {exp: 80, coins: 60}
+
+- id: hunt_beetles
+  name: 敲碎硬殼
+  category: hunt
+  description: 擊倒岩甲蟲。
+  goal: {type: kill, target: rock_beetle, count: 5}
+  reward: {exp: 100, coins: 80}
+
+- id: hunt_boars
+  name: 驅逐野豬
+  category: hunt
+  description: 擊倒荊棘野豬。
+  goal: {type: kill, target: thorn_boar, count: 5}
+  reward: {exp: 120, coins: 90}
+
+- id: hunt_king
+  name: 裂牙獸王
+  category: hunt
+  requires: [hunt_wolves]
+  description: 擊倒第 5 層的裂牙獸王。
+  goal: {type: kill, target: fang_king, count: 1}
+  reward:
+    exp: 200
+    coins: 200
+    items:
+      - {item: revive_crystal, quantity: 1}
+
+- id: gather_fangs
+  name: 獠牙收購
+  category: gather
+  description: 繳交灰狼獠牙。
+  goal: {type: deliver, target: wolf_fang, count: 5}
+  reward: {exp: 40, coins: 60}
+
+- id: gather_shells
+  name: 甲殼收購
+  category: gather
+  description: 繳交岩甲蟲殼。
+  goal: {type: deliver, target: beetle_shell, count: 5}
+  reward: {exp: 60, coins: 100}
+
+- id: gather_tusks
+  name: 野豬牙收購
+  category: gather
+  description: 繳交荊棘野豬獠牙。
+  goal: {type: deliver, target: boar_tusk, count: 5}
+  reward: {exp: 80, coins: 120}
+
+- id: craft_apprentice
+  name: 見習工匠
+  category: craft
+  requires: [guide_craft]
+  description: 累積製作次數。
+  goal: {type: craft, count: 5}
+  reward:
+    exp: 120
+    coins: 100
+    items:
+      - {item: beetle_shell, quantity: 3}
+
+- id: craft_iron_sword_once
+  name: 第一把鐵劍
+  category: craft
+  requires: [guide_craft]
+  description: 製作一把鐵劍。
+  goal: {type: craft, target: craft_iron_sword, count: 1}
+  reward: {exp: 100, coins: 80}

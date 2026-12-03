@@ -120,7 +120,10 @@ type Content struct {
 	Weapons  map[string]Weapon
 	// Recipes 是製作配方；recipes 目錄可以省略。
 	Recipes map[string]Recipe
-	Rules   CombatRules
+	// Events 是關卡間事件（WLD-04）；Quests 依檔案中的順序列出任務（WLD-05）。
+	Events map[string]StageEvent
+	Quests []Quest
+	Rules  CombatRules
 	// Character 是角色成長數值。
 	Character CharacterRules
 	Styles    map[string]Style
@@ -134,11 +137,13 @@ const (
 	dirWeapons  = "weapons"
 	dirRules    = "rules"
 	dirRecipes  = "recipes"
+	dirEvents   = "events"
+	dirQuests   = "quests"
 
 	dirNarration = "narration"
 )
 
-var dirs = []string{dirSkills, dirItems, dirMonsters, dirWeapons, dirRules, dirRecipes, dirNarration}
+var dirs = []string{dirSkills, dirItems, dirMonsters, dirWeapons, dirRules, dirRecipes, dirEvents, dirQuests, dirNarration}
 
 // Load 讀取 fsys 根目錄下各分類子目錄的內容，每個 YAML 檔是一個清單。
 // 回傳的錯誤包含所有找到的問題，各自標示檔案、行號與欄位。
@@ -152,6 +157,7 @@ func Load(fsys fs.FS) (*Content, error) {
 		Monsters: map[string]Monster{},
 		Weapons:  map[string]Weapon{},
 		Recipes:  map[string]Recipe{},
+		Events:   map[string]StageEvent{},
 		Styles:   map[string]Style{},
 	}
 	// 武器參照招式、怪物參照招式與道具，所以被參照的分類要先讀。
@@ -174,6 +180,16 @@ func Load(fsys fs.FS) (*Content, error) {
 	if _, err := fs.Stat(fsys, dirRecipes); err == nil {
 		l.each(dirRecipes, func(o *object, id string) {
 			c.Recipes[id] = parseRecipe(o, id, c)
+		})
+	}
+	if _, err := fs.Stat(fsys, dirEvents); err == nil {
+		l.each(dirEvents, func(o *object, id string) {
+			c.Events[id] = parseStageEvent(o, id, c)
+		})
+	}
+	if _, err := fs.Stat(fsys, dirQuests); err == nil {
+		l.each(dirQuests, func(o *object, id string) {
+			c.Quests = append(c.Quests, parseQuest(o, id, c))
 		})
 	}
 	hasRules, hasCharacter := false, false
