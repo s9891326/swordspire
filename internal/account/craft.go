@@ -78,6 +78,7 @@ func (s *Characters) Craft(ctx context.Context, accountID int64, requestID, reci
 			}
 		}
 		c.Coins -= r.Coins * quantity
+		c.count(counterCraft+r.ID, quantity)
 		for _, m := range r.Materials {
 			c.Items[m.ItemID] -= m.Quantity * quantity
 		}

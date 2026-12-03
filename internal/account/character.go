@@ -51,6 +51,10 @@ type Character struct {
 	// Loadouts 是武器 ID → 配置在劍技欄的劍技；沒有該武器的項目代表使用預設。
 	Loadouts map[string][]string
 	Record   Record // 戰鬥紀錄統計
+	// Counters 是任務進度用的累計次數，鍵是 "kill:怪物 ID" 與 "craft:配方 ID"。
+	Counters map[string]int
+	// Quests 是已領過獎的任務 ID。
+	Quests map[string]bool
 }
 
 // CharacterStore 保存角色。
@@ -98,6 +102,7 @@ type Gain struct {
 	Wear        int            // 主手武器消耗的耐久
 	Wiped       bool           // 這次是全滅：身上裝備額外損失耐久（CRF-05）
 	Record      Record         // 要累加的戰鬥紀錄
+	Kills       map[string]int // 擊倒的怪物 ID → 數量，累計到任務進度
 	// UnlockFloor 大於 0 時，是擊敗樓層 BOSS 而解鎖的起始層；只會往上調整，不會降低。
 	UnlockFloor int
 }
@@ -215,6 +220,9 @@ func (s *Characters) apply(c *Character, g Gain) Progress {
 
 	c.Coins += g.Coins
 	c.Record = c.Record.Add(g.Record)
+	for id, n := range g.Kills {
+		c.count(counterKill+id, n)
+	}
 	c.UnlockedFloor = max(c.UnlockedFloor, g.UnlockFloor, 1)
 	if c.Items == nil {
 		c.Items = map[string]int{}

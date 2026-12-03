@@ -138,6 +138,21 @@ type Intermission struct {
 	ContinueAt int         `json:"continue_at"`
 	Gained     *Settlement `json:"gained,omitempty"` // 這一關入帳的經驗等；沒有保存函式時省略
 	Haul       Haul        `json:"haul"`
+	// Event 是進這個整備點前遇到的關卡間事件，沒有時省略。
+	Event *StageEvent `json:"event,omitempty"`
+}
+
+// StageEvent 是關卡間事件對觀看者自己的影響。
+type StageEvent struct {
+	Name string `json:"name"`
+	Kind string `json:"kind"` // chest、spring、trap
+	Line string `json:"line"`
+	// Coins 與 Items 是寶箱放進本趟收穫的內容。
+	Coins int        `json:"coins"`
+	Items []ItemGain `json:"items"`
+	// HP 與 SP 是實際的變化量，陷阱的 HP 是負值。
+	HP int `json:"hp"`
+	SP int `json:"sp"`
 }
 
 // Haul 是本趟尚未帶回城鎮的收穫。

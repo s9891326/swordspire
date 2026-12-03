@@ -144,6 +144,13 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 		key = "status_" + string(e.Cause)
 	case combat.EventModeChanged:
 		key, category = "mode_changed", System
+	case combat.EventStage:
+		stage := n.content.Events[e.StageEventID]
+		category = System
+		if stage.Kind == content.EventTrap {
+			category = Warning
+		}
+		return "stage_" + string(stage.Kind), category, map[string]string{"line": stage.Line}
 	case combat.EventBattleEnded:
 		key, category = "wipe", System
 		if e.Team == n.team {

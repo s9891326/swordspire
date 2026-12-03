@@ -48,6 +48,10 @@
             <button type="button" data-attribute="agility" aria-label="敏捷加一點">＋</button>
           </div>
           <p id="sheet-points"></p>
+          <section id="guide" aria-label="新手引導" hidden>
+            <h2>新手引導</h2>
+            <ul id="guide-list"></ul>
+          </section>
           <nav id="town-nav" aria-label="城鎮選單">
             <button type="button" data-tab="pack" aria-selected="true">背包</button>
             <button type="button" data-tab="profile" aria-selected="false">角色</button>
@@ -55,6 +59,7 @@
             <button type="button" data-tab="craft" aria-selected="false">製作</button>
             <button type="button" data-tab="enhance" aria-selected="false">強化</button>
             <button type="button" data-tab="upkeep" aria-selected="false">修理</button>
+            <button type="button" data-tab="quests" aria-selected="false">任務</button>
             <button type="button" data-tab="party" aria-selected="false">組隊</button>
             <button type="button" data-tab="depart" aria-selected="false">出發進塔</button>
           </nav>
@@ -84,6 +89,9 @@
             <p id="upkeep-status"></p>
             <button id="upkeep-all" type="button"></button>
             <ul id="upkeep-list" aria-label="裝備耐久"></ul>
+          </div>
+          <div id="town-quests" hidden>
+            <ul id="quest-list" aria-label="任務"></ul>
           </div>
           <div id="town-depart" hidden>
           <form id="start-form">

@@ -1,5 +1,5 @@
 // 角色 API 與顯示文字：不碰 DOM，供單元測試。能力值與屬性點一律由伺服器計算。
-import type { Character, Equipment, Intermission, Settlement, Slot, Stat } from "./protocol.ts";
+import type { Character, Equipment, Intermission, Settlement, Slot, Stat, StageEvent } from "./protocol.ts";
 
 /** 目前帳號的角色；尚未建立時回傳 null。 */
 export async function fetchCharacter(): Promise<Character | null> {
@@ -184,6 +184,13 @@ export function settlementLines(s: Settlement): string[] {
   return lines;
 }
 
+/** 關卡間事件的敘述與對自己的影響。 */
+export function eventLine(e: StageEvent): string {
+  const signed = (label: string, n: number) => (n === 0 ? [] : [`${label} ${n > 0 ? "+" : ""}${n}`]);
+  const effects = [...signed("晶幣", e.coins), ...e.items.map((i) => `${i.name} ×${i.quantity}`), ...signed("HP", e.hp), ...signed("SP", e.sp)];
+  return effects.length > 0 ? `${e.line}：${effects.join("・")}` : e.line;
+}
+
 /** 整備點的收穫，每項一行：這一關已入帳的經驗，以及回城才會帶回的晶幣與素材。 */
 export function restLines(rest: Intermission): string[] {
   const lines: string[] = [];
@@ -193,6 +200,7 @@ export function restLines(rest: Intermission): string[] {
     lines.push(gained.levels_gained > 0 ? `${exp}，升到 ${gained.level} 級！` : exp);
     lines.push(...wearLines(gained));
   }
+  if (rest.event) lines.push(eventLine(rest.event));
   const haul = [`晶幣 ${rest.haul.coins}`, ...rest.haul.items.map((i) => `${i.name} ×${i.quantity}`)];
   lines.push(`本趟收穫（回城才帶回，全滅會失去素材與一半晶幣）：${haul.join("・")}`);
   return lines;

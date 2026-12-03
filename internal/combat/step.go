@@ -58,6 +58,7 @@ const (
 	EventRevived         EventKind = "revived"          // ActorID 過關後起身，HP 為 TargetHP
 	EventPartBroken      EventKind = "part_broken"      // ActorID 破壞了 TargetID 的部位 Part
 	EventSummoned        EventKind = "summoned"         // ActorID 召喚了小怪 TargetID（MonsterID），HP 為 TargetHP
+	EventStage           EventKind = "stage_event"      // 關卡間事件（StageEventID）；由戰鬥房間產生，引擎不輸出
 	EventLastHit         EventKind = "last_hit"         // ActorID 一擊擊倒了 TargetID，得到最後一擊獎勵
 	EventItemUsed        EventKind = "item_used"        // ActorID 的道具對 TargetID 生效
 	EventBattleEnded     EventKind = "battle_ended"     // 戰鬥結束，勝方是 Team
@@ -117,6 +118,8 @@ type Event struct {
 	Combo bool
 	// MonsterID 只用於 EventSummoned，是被召喚的怪物的資料 ID。
 	MonsterID string
+	// StageEventID 只用於 EventStage，是關卡間事件的資料 ID。
+	StageEventID string
 }
 
 // Step 推進一個 tick 並回傳這個 tick 發生的事件，依序處理：

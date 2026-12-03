@@ -42,3 +42,9 @@
     label_critical: ["（暴擊）"]
     label_weakness: ["（弱點）"]
     label_switch: ["（切換）"]
+    stage_chest:
+      - "✦ {line} [寶箱]"
+    stage_spring:
+      - "✚ {line} [泉水]"
+    stage_trap:
+      - "⚠ {line} [陷阱]"

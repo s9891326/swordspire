@@ -136,6 +136,7 @@ func TestLoad(t *testing.T) {
 	}
 	want := &Content{
 		Recipes: map[string]Recipe{},
+		Events:  map[string]StageEvent{},
 		Skills: map[string]Skill{"bite": {
 			ID: "bite", Name: "撲咬", AttackType: Pierce, Windup: 5, Hits: 1, HitInterval: 1,
 			Multiplier: 1, Recovery: 4, Interruptible: true,

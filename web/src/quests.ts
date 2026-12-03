@@ -1,0 +1,75 @@
+// 任務 API 與顯示文字：不碰 DOM，供單元測試。進度與可否領獎一律由伺服器判定。
+import { post } from "./character.ts";
+import type { Character, Quest } from "./protocol.ts";
+
+export async function fetchQuests(): Promise<Quest[]> {
+  const response = await fetch("/api/quests");
+  const body = (await response.json().catch(() => ({}))) as { quests?: Quest[]; message?: string };
+  if (!response.ok || !body.quests) throw new Error(body.message ?? "無法連到伺服器");
+  return body.quests;
+}
+
+export function claimQuest(questId: string): Promise<Character> {
+  return post("/api/quests/claim", { quest_id: questId });
+}
+
+const categories: Record<Quest["category"], string> = { guide: "引導", hunt: "討伐", gather: "蒐集", craft: "製作" };
+
+const verbs: Record<Quest["goal"]["type"], string> = {
+  kill: "擊倒",
+  floor: "通過樓層",
+  allocate: "分配屬性點",
+  craft: "製作",
+  deliver: "繳交",
+};
+
+/** 目標與進度，例如「擊倒灰脊狼 3/10」。 */
+export function goalText(goal: Quest["goal"]): string {
+  return `${verbs[goal.type]}${goal.target} ${goal.progress}/${goal.count}`;
+}
+
+export function rewardText(reward: Quest["reward"]): string {
+  const parts = [
+    ...(reward.exp ? [`經驗 ${reward.exp}`] : []),
+    ...(reward.coins ? [`晶幣 ${reward.coins}`] : []),
+    ...reward.items.map((s) => `${s.item.name} ×${s.quantity}`),
+  ];
+  return `獎勵：${parts.join("・")}`;
+}
+
+export interface QuestRow {
+  key: string;
+  title: string;
+  description: string;
+  detail: string;
+  /** 目標達成、可以領獎。 */
+  ready: boolean;
+  done: boolean;
+}
+
+export function questRow(q: Quest): QuestRow {
+  const done = q.state === "done";
+  return {
+    key: q.id,
+    title: `【${categories[q.category]}】${q.name}${done ? "（已完成）" : ""}`,
+    description: q.description,
+    detail: done ? rewardText(q.reward) : `${goalText(q.goal)}・${rewardText(q.reward)}`,
+    ready: q.state === "ready",
+    done,
+  };
+}
+
+/** 任務列表：未解鎖的不顯示；可領獎的在前，已完成的在後。 */
+export function questRows(quests: Quest[]): QuestRow[] {
+  const rank = (r: QuestRow) => (r.ready ? 0 : r.done ? 2 : 1);
+  return quests
+    .filter((q) => q.state !== "locked")
+    .map(questRow)
+    .sort((a, b) => rank(a) - rank(b));
+}
+
+/** 目前的新手引導步驟；全部完成時是 null。 */
+export function currentGuide(quests: Quest[]): QuestRow | null {
+  const next = quests.find((q) => q.category === "guide" && (q.state === "active" || q.state === "ready"));
+  return next ? questRow(next) : null;
+}
