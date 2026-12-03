@@ -479,6 +479,8 @@ func TestConcurrentOperations(t *testing.T) {
 	writers.Wait()
 	for _, c := range clients {
 		s.Disconnect(c)
+		// 跟不上而在戰鬥中被移除的連線會保留位置（斷線重連），讓保留到期。
+		s.Expire(c.account)
 	}
 	readers.Wait()
 	if len(s.teams) != 0 || len(s.joined) != 0 || len(s.clients) != 0 {
