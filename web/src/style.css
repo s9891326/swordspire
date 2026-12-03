@@ -487,3 +487,111 @@ main,
   color: var(--warning);
   text-decoration: line-through;
 }
+
+/* 手機直向（UI-04）。戰鬥畫面高度不夠時改由整頁捲動，面板不互相重疊。 */
+@media (max-width: 40rem) {
+  body {
+    height: auto;
+    min-height: 100dvh;
+    padding: 0 0.75rem 0.75rem;
+    overflow-wrap: anywhere;
+  }
+
+  header {
+    flex-wrap: wrap;
+    column-gap: 0.75rem;
+    row-gap: 0.25rem;
+    padding: 0.5rem 0;
+  }
+
+  header h1 {
+    margin-block: 0;
+  }
+
+  button,
+  select,
+  input:not([type="checkbox"]) {
+    min-height: 2.75rem;
+  }
+
+  button {
+    min-width: 2.75rem;
+    touch-action: manipulation;
+  }
+
+  main,
+  #battle {
+    flex: 1 0 auto;
+  }
+
+  #auth-form,
+  #create-form {
+    flex-direction: column;
+    padding: 1.5rem 0;
+  }
+
+  #auth-form label,
+  #create-form label {
+    display: grid;
+  }
+
+  #town-nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  #town-nav button {
+    padding-inline: 0.25rem;
+  }
+
+  /* 人數多時隊伍卡片在區塊內捲動，預兆與戰報才留在畫面上。 */
+  .teams {
+    flex: none;
+    max-height: 40dvh;
+    overflow-y: auto;
+    align-items: start;
+    gap: 0.5rem;
+    padding: 2px;
+  }
+
+  .team {
+    min-width: 0;
+  }
+
+  .fighter {
+    padding: 0.35rem 0.5rem;
+  }
+
+  .head {
+    flex-wrap: wrap;
+    column-gap: 0.35rem;
+  }
+
+  .bar {
+    grid-template-columns: 1.4rem minmax(2rem, 1fr) auto;
+    gap: 0.35rem;
+  }
+
+  .bar .label,
+  .bar .value {
+    font-size: 0.75rem;
+  }
+
+  #log {
+    flex: none;
+    height: max(12rem, 30dvh);
+  }
+
+  #chat-log {
+    height: 5rem;
+  }
+
+  #rest-mode {
+    display: block;
+    width: 100%;
+  }
+
+  #rest-actions button {
+    flex: 1 1 9rem;
+  }
+}
