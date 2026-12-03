@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { equipmentRows, itemsText, levelText, restLines, settlementLines, skillText } from "../src/character.ts";
+import { equipmentRows, itemsText, levelText, loadoutTitle, profileSections, restLines, settlementLines, skillRows, skillText, statLines } from "../src/character.ts";
 import type { Character, Settlement } from "../src/protocol.ts";
 
 const settlement: Settlement = {
@@ -23,6 +23,40 @@ test("結算列出收穫", () => {
 test("升級與解鎖劍技另起一行", () => {
   const lines = settlementLines({ ...settlement, level: 2, levels_gained: 1, points_gained: 3, unlocked: ["三連突刺"] });
   assert.deepEqual(lines.slice(2), ["升到 2 級！獲得 3 點屬性點", "解鎖劍技：三連突刺"]);
+});
+
+const swordsman = {
+  level: 1, exp: 0, exp_next: 60, hp: 200, sp: 100, attack: 8, defense: 4, strength: 4, agility: 10,
+  proficiency: 20, skill_slots: 1, equipment: [],
+  skills: [
+    { id: "a", name: "甲", unlock_at: 0, unlocked: true, equipped: true },
+    { id: "b", name: "乙", unlock_at: 20, unlocked: true, equipped: false },
+    { id: "c", name: "丙", unlock_at: 60, unlocked: false, equipped: false },
+  ],
+  proficiencies: [{ weapon: { id: "rapier", name: "細劍" }, points: 20 }],
+  record: { clears: 3, wipes: 1, highest_floor: 0, damage: 50, taken: 9, parries: 2, switches: 1 },
+} as unknown as Character;
+
+test("劍技欄可裝上卸下，欄位滿時不能再裝", () => {
+  assert.equal(loadoutTitle(swordsman), "劍技欄 1/1");
+  const [equipped, spare, locked] = skillRows(swordsman);
+  assert.deepEqual(equipped.action, { label: "卸下", skills: [], disabled: false });
+  assert.deepEqual(spare.action, { label: "裝上", skills: ["a", "b"], disabled: true });
+  assert.equal(locked.action, undefined);
+  assert.equal(skillRows({ ...swordsman, skill_slots: 4 })[1].action?.disabled, false);
+});
+
+test("角色資訊頁列出熟練度與戰鬥紀錄", () => {
+  const sections = profileSections(swordsman);
+  assert.deepEqual(sections.map((s) => s.title), ["屬性", "裝備", "熟練度", "戰鬥紀錄"]);
+  assert.deepEqual(sections[2].lines, ["細劍 20", "鍛造 0"]);
+  assert.equal(sections[3].lines[1], "尚未通過任何一層");
+});
+
+test("戰後統計標示自己", () => {
+  const stats = [{ id: "p1", name: "小雪", damage: 10, parries: 1, taken: 5, switches: 0 }];
+  assert.deepEqual(statLines(stats, "p1"), ["小雪（你）：傷害 10・招架 1・承傷 5・切換 0"]);
+  assert.deepEqual(statLines(stats, "p2"), ["小雪：傷害 10・招架 1・承傷 5・切換 0"]);
 });
 
 test("保存失敗時不顯示收穫", () => {

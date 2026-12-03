@@ -1,0 +1,104 @@
+# 「實況轉播」戰報風格（CBT-21）。缺少的鍵改用混合風格。
+# 代換欄位與主詞規則見 mixed.yaml。
+- id: live
+  name: 實況轉播
+  templates:
+    attack_start:
+      - "⚔ 各位觀眾，{actor}鎖定{target}，要出手了！ [{skill}]"
+      - "⚔ 鏡頭帶到{actor}，目標很明確，就是{target} [{skill}]"
+    combo_start:
+      - "⚔ 還沒結束！{actor}直接接招打向{target} [{skill}・連擊]"
+      - "⚔ 連起來了！{actor}對{target}展開追擊 [{skill}・連擊]"
+    status_applied:
+      - "⚠ 糟了，{actor}被{target}打出{status}！ [{status}]"
+      - "⚠ 場上傳來壞消息，{actor}在{target}手下陷入{status} [{status}]"
+    status_damage:
+      - "⚠ {actor}的{status}還在扣血，情況不太妙 [{status} {damage}｜{actor} HP {hp}/{max_hp}]"
+      - "⚠ 我們看到{status}持續折磨著{actor} [{status} {damage}｜{actor} HP {hp}/{max_hp}]"
+    status_cured:
+      - "✚ 好消息！{actor}的{status}解掉了 [{status}解除]"
+      - "✚ 處理得漂亮，{actor}擺脫{status} [{status}解除]"
+    status_expired:
+      - "◆ 時間到，{actor}的{status}結束了 [{status}結束]"
+      - "◆ {actor}撐過來了，{status}消失 [{status}結束]"
+    status_woken:
+      - "◆ 這一下把{actor}打醒了！ [{status}解除]"
+      - "◆ {actor}回神了，重新加入戰局 [{status}解除]"
+    telegraph:
+      - "⚠ 注意看！{telegraph}，這招是衝著{target}來的 [{actor} {skill}]"
+      - "⚠ 大招預兆出現：{telegraph}，{target}要小心了 [{actor} {skill}]"
+    block_start:
+      - "🛡 {actor}選擇防守，架勢擺出來了 [格擋]"
+      - "🛡 我們看到{actor}舉起防禦，打算穩住 [格擋]"
+    hit:
+      - "⚔ 打中了！{actor}{motion}，{target}結結實實挨了這下 [{skill} {damage}{marks}｜{target} HP {hp}/{max_hp}]"
+      - "⚔ {actor}{motion}——有效命中！看看{target}的血量 [{skill} {damage}{marks}｜{target} HP {hp}/{max_hp}]"
+    hit_blocked:
+      - "🛡 {actor}{motion}，{target}擋住了！傷害壓得很低 [{skill} {damage}{marks}・格擋｜{target} HP {hp}/{max_hp}]"
+      - "🛡 {actor}{motion}，但{target}防守到位 [{skill} {damage}{marks}・格擋｜{target} HP {hp}/{max_hp}]"
+    missed:
+      - "⚔ {actor}{motion}，哎呀，{target}已經倒了，這招空了 [{skill} 落空]"
+      - "⚔ 落空！{actor}出手時{target}早已退場 [{skill} 落空]"
+    missed_area:
+      - "⚔ {actor}{motion}，場上沒有目標，落空 [{skill} 落空]"
+      - "⚔ {actor}這招放空了，場邊一片嘆息 [{skill} 落空]"
+    dodged:
+      - "🛡 閃掉了！{actor}完美避開{target}的攻擊 [{skill}・迴避]"
+      - "🛡 {target}沒打到！{actor}的腳步太靈活了 [{skill}・迴避]"
+    parried:
+      - "🛡 招架成功！{actor}把{target}的攻勢彈了回去，太精采了 [{skill}・招架]"
+      - "🛡 這個時機！{actor}精準架開{target}這一下 [{skill}・招架]"
+    broken:
+      - "⚠ {actor}出現破綻！在{target}面前門戶大開 [破綻]"
+      - "⚠ {actor}站不穩了，這是{target}的大好機會 [破綻]"
+    switched:
+      - "⚔ 換手！{actor}接替{target}上前，配合得天衣無縫 [切換]"
+      - "⚔ 漂亮的切換，{actor}從{target}手中接下攻勢 [切換]"
+    interrupted:
+      - "⚔ 打斷！{target}搶先一步，{actor}的招式沒放出來 [{skill}・打斷]"
+      - "⚔ {actor}被{target}中途攔下，蓄力全部白費 [{skill}・打斷]"
+    guard_released:
+      - "🛡 {actor}解除防禦，看來要轉換節奏了 [解除格擋]"
+      - "🛡 {actor}放下架勢 [解除格擋]"
+    guard_broken:
+      - "⚠ 破防了！{actor}的氣力見底 [破防]"
+      - "⚠ {actor}守不住了，架勢整個被撞開 [破防]"
+    defeated:
+      - "⚠ {actor}倒下了！現場一陣驚呼 [{actor} 倒地]"
+      - "⚠ {actor}退出戰線，局勢出現變化 [{actor} 倒地]"
+    item_start:
+      - "✚ {actor}拿出{skill}，看樣子要給{target}用 [{skill}]"
+      - "✚ 場上出現道具：{actor}準備對{target}使用{skill} [{skill}]"
+    item_heal:
+      - "✚ {actor}的{skill}生效，{target}血量回來了 [{skill} +{heal}｜{target} HP {hp}/{max_hp}]"
+      - "✚ {actor}這瓶{skill}很及時！{target}喘了一口氣 [{skill} +{heal}｜{target} HP {hp}/{max_hp}]"
+    item_revive:
+      - "✚ 復活！{actor}用{skill}把{target}救了回來 [{skill}｜{target} HP {hp}/{max_hp}]"
+      - "✚ 關鍵道具{skill}登場，{actor}讓{target}重返戰場 [{skill}｜{target} HP {hp}/{max_hp}]"
+    revived:
+      - "◆ {actor}站起來了，觀眾給予掌聲 [起身｜{actor} HP {hp}/{max_hp}]"
+      - "◆ 本節結束，{actor}順利起身 [起身｜{actor} HP {hp}/{max_hp}]"
+    mode_changed:
+      - "◆ 戰術調整！{actor}改為主動進攻 [模式：自動戰鬥]"
+      - "◆ 沒有其他攻擊手了，{actor}親自上陣 [模式：自動戰鬥]"
+    phase_change:
+      - "◆ 比賽進入新階段，{actor}：{line} [階段轉換]"
+      - "◆ {actor}打法變了：{line} [階段轉換]"
+    enrage:
+      - "◆ 失控了！{actor}進入狂暴：{line} [狂暴]"
+      - "◆ 警報響起，{actor}火力全開：{line} [狂暴]"
+    part_broken:
+      - "◆ 部位破壞！{actor}打壞了{target}的{part} [{part} 破壞]"
+      - "◆ 看那邊！{target}的{part}被{actor}敲碎了 [{part} 破壞]"
+    summoned:
+      - "⚠ 場上多了新成員，{actor}叫來了{target} [召喚 {target}]"
+      - "⚠ {actor}呼叫支援，{target}登場 [召喚 {target}]"
+    last_hit:
+      - "◆ 終結比賽！{actor}對{target}送出最後一擊 [最後一擊]"
+      - "◆ 最後一擊由{actor}拿下，{target}出局 [最後一擊]"
+    victory:
+      - "◆ 比賽結束，我方拿下這一關！ [過關]"
+      - "◆ 勝負已分，恭喜隊伍順利過關 [過關]"
+    wipe:
+      - "◆ 全員倒地，本場轉播到此結束 [全滅]"
+      - "◆ 很遺憾，挑戰失敗，我們下次再見 [全滅]"

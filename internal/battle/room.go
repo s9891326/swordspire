@@ -102,10 +102,12 @@ type Result struct {
 	// UnlockFloor 大於 0 時，是這一關擊敗樓層 BOSS 而解鎖的起始層。
 	UnlockFloor int
 	Used        map[string]int // 消耗掉的道具 ID → 數量，勝敗都要扣除
+	Cleared     int            // 這次通過的樓層；0 代表沒有通過關卡（全滅或回城）
+	Tally       combat.Tally   // 這一關的戰鬥統計
 }
 
 func (r Result) empty() bool {
-	return r.Reward.Exp == 0 && r.Reward.Coins == 0 && len(r.Reward.Items) == 0 && r.Hits == 0 && r.Wear == 0 && len(r.Used) == 0 && r.UnlockFloor == 0
+	return r.Reward.Exp == 0 && r.Reward.Coins == 0 && len(r.Reward.Items) == 0 && r.Hits == 0 && r.Wear == 0 && len(r.Used) == 0 && r.UnlockFloor == 0 && r.Cleared == 0 && r.Tally == (combat.Tally{})
 }
 
 // Settle 保存一位角色的結果並回報變化。每次保存（過關、回城、全滅）每位角色最多呼叫一次；
@@ -172,6 +174,7 @@ type Room struct {
 	haul      map[string]*combat.Haul   // 角色 ID → 本趟尚未帶回的收穫
 	acts      map[string]Act            // 參戰者最近一次開始的攻擊
 	events    []combat.Event            // 整趟的事件（tick 已加上 offset），供重播戰報
+	stageFrom int                       // 這一關的事件在 events 中的起點
 	last      []Fighter                 // 上次廣播的參戰者狀態
 	subs      map[*Subscriber]bool
 	// away 是沒有訂閱者的角色剩餘的重連 tick 數，0 代表時限已過；尚未訂閱的角色也算。
@@ -313,6 +316,7 @@ func (r *Room) newStage() error {
 		return fmt.Errorf("建立戰鬥房間: %w", err)
 	}
 	r.offset = r.clock
+	r.stageFrom = len(r.events)
 	r.acts = map[string]Act{}
 	r.last = nil
 	return nil
@@ -647,8 +651,12 @@ func (r *Room) attackWear(skillID string) int {
 func (r *Room) endStage(ctx context.Context, victory bool) {
 	results := make([]Result, len(r.players))
 	partDrops, lastHits := r.bossDrops(victory)
+	tallies := combat.Tallies(r.events[r.stageFrom:])
 	for i, id := range r.players {
-		results[i] = Result{Victory: victory, Wiped: !victory, Hits: r.hits[id], Wear: r.wear[id], Used: r.used[id]}
+		results[i] = Result{Victory: victory, Wiped: !victory, Hits: r.hits[id], Wear: r.wear[id], Used: r.used[id], Tally: tallies[id]}
+		if victory {
+			results[i].Cleared = r.floor
+		}
 		if victory && r.content.Rules.IsBossFloor(r.floor) {
 			results[i].UnlockFloor = r.floor + 1 // 所有參戰者都解鎖，倒地的也算
 		}
@@ -851,11 +859,23 @@ func (r *Room) update(player string, fighters []Fighter, lines []narrate.Line) U
 	}
 	if over {
 		u.Settlement = r.total[player]
+		u.Stats = r.runStats()
 	}
 	for i, l := range lines {
 		u.Lines[i] = Line{Seq: l.Seq, Tick: int(l.Tick), Category: l.Category, Text: l.Text}
 	}
 	return u
+}
+
+// runStats 依進場順序回傳全隊整趟的戰鬥統計，所有觀看者看到的相同。
+func (r *Room) runStats() []Stat {
+	tallies := combat.Tallies(r.events)
+	out := make([]Stat, len(r.players))
+	for i, id := range r.players {
+		t := tallies[id]
+		out[i] = Stat{ID: id, Name: r.actors[id].Name, Damage: t.Damage, Parries: t.Parries, Taken: t.Taken, Switches: t.Switches}
+	}
+	return out
 }
 
 // states 回傳所有參戰者狀態的副本。

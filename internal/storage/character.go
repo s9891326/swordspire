@@ -112,8 +112,10 @@ func (s *Store) update(ctx context.Context, accountID int64, requestID string, c
 		if _, err := tx.Exec(ctx,
 			`UPDATE characters SET level = $2, exp = $3, unspent_points = $4,
 			 strength_points = $5, agility_points = $6, coins = $7, weapon_id = $8,
-			 unlocked_floor = $9, forging = $10 WHERE id = $1`,
-			id, c.Level, c.Exp, c.UnspentPoints, c.StrengthPoints, c.AgilityPoints, c.Coins, c.WeaponID, max(1, c.UnlockedFloor), c.Forging); err != nil {
+			 unlocked_floor = $9, forging = $10, record_clears = $11, record_wipes = $12, record_floor = $13,
+			 record_damage = $14, record_taken = $15, record_parries = $16, record_switches = $17 WHERE id = $1`,
+			id, c.Level, c.Exp, c.UnspentPoints, c.StrengthPoints, c.AgilityPoints, c.Coins, c.WeaponID, max(1, c.UnlockedFloor), c.Forging,
+			c.Record.Clears, c.Record.Wipes, c.Record.HighestFloor, c.Record.Damage, c.Record.Taken, c.Record.Parries, c.Record.Switches); err != nil {
 			return err
 		}
 		for weapon, points := range c.Proficiency {
@@ -121,6 +123,14 @@ func (s *Store) update(ctx context.Context, accountID int64, requestID string, c
 				`INSERT INTO character_proficiency (character_id, weapon_id, points) VALUES ($1, $2, $3)
 				 ON CONFLICT (character_id, weapon_id) DO UPDATE SET points = excluded.points`,
 				id, weapon, points); err != nil {
+				return err
+			}
+		}
+		for weapon, skills := range c.Loadouts {
+			if _, err := tx.Exec(ctx,
+				`INSERT INTO character_loadouts (character_id, weapon_id, skill_ids) VALUES ($1, $2, $3)
+				 ON CONFLICT (character_id, weapon_id) DO UPDATE SET skill_ids = excluded.skill_ids`,
+				id, weapon, append([]string{}, skills...)); err != nil { // 空清單存成空陣列而不是 NULL
 				return err
 			}
 		}
@@ -238,9 +248,11 @@ func readCharacter(ctx context.Context, tx pgx.Tx, accountID int64, lock string)
 	var id int64
 	var c account.Character
 	err := tx.QueryRow(ctx,
-		`SELECT id, name, weapon_id, level, exp, unspent_points, strength_points, agility_points, coins, unlocked_floor, forging
+		`SELECT id, name, weapon_id, level, exp, unspent_points, strength_points, agility_points, coins, unlocked_floor, forging,
+		 record_clears, record_wipes, record_floor, record_damage, record_taken, record_parries, record_switches
 		 FROM characters WHERE account_id = $1 `+lock, accountID).
-		Scan(&id, &c.Name, &c.WeaponID, &c.Level, &c.Exp, &c.UnspentPoints, &c.StrengthPoints, &c.AgilityPoints, &c.Coins, &c.UnlockedFloor, &c.Forging)
+		Scan(&id, &c.Name, &c.WeaponID, &c.Level, &c.Exp, &c.UnspentPoints, &c.StrengthPoints, &c.AgilityPoints, &c.Coins, &c.UnlockedFloor, &c.Forging,
+			&c.Record.Clears, &c.Record.Wipes, &c.Record.HighestFloor, &c.Record.Damage, &c.Record.Taken, &c.Record.Parries, &c.Record.Switches)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, account.Character{}, account.ErrNoCharacter
 	}
@@ -251,6 +263,9 @@ func readCharacter(ctx context.Context, tx pgx.Tx, accountID int64, lock string)
 		`SELECT weapon_id, points FROM character_proficiency WHERE character_id = $1`, id); err != nil {
 		return 0, account.Character{}, err
 	}
+	if c.Loadouts, err = readLoadouts(ctx, tx, id); err != nil {
+		return 0, account.Character{}, err
+	}
 	if c.Items, err = readCounts(ctx, tx,
 		`SELECT item_id, quantity FROM character_items WHERE character_id = $1`, id); err != nil {
 		return 0, account.Character{}, err
@@ -259,6 +274,27 @@ func readCharacter(ctx context.Context, tx pgx.Tx, accountID int64, lock string)
 		return 0, account.Character{}, err
 	}
 	return id, c, nil
+}
+
+// readLoadouts 讀取各武器配置的劍技。
+func readLoadouts(ctx context.Context, tx pgx.Tx, characterID int64) (map[string][]string, error) {
+	rows, err := tx.Query(ctx, `SELECT weapon_id, skill_ids FROM character_loadouts WHERE character_id = $1`, characterID)
+	if err != nil {
+		return nil, err
+	}
+	var out map[string][]string // 沒有配置時是 nil
+	var weapon string
+	var skills []string
+	if _, err := pgx.ForEachRow(rows, []any{&weapon, &skills}, func() error {
+		if out == nil {
+			out = map[string][]string{}
+		}
+		out[weapon] = slices.Clone(skills)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // readCounts 讀取「ID、數量」兩欄的查詢結果。

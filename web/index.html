@@ -50,6 +50,7 @@
           <p id="sheet-points"></p>
           <nav id="town-nav" aria-label="城鎮選單">
             <button type="button" data-tab="pack" aria-selected="true">背包</button>
+            <button type="button" data-tab="profile" aria-selected="false">角色</button>
             <button type="button" data-tab="shop" aria-selected="false">商店</button>
             <button type="button" data-tab="craft" aria-selected="false">製作</button>
             <button type="button" data-tab="enhance" aria-selected="false">強化</button>
@@ -58,10 +59,12 @@
             <button type="button" data-tab="depart" aria-selected="false">出發進塔</button>
           </nav>
           <div id="town-pack">
+            <p id="sheet-loadout"></p>
             <ul id="sheet-skills" aria-label="劍技"></ul>
           <p id="sheet-items"></p>
           <ul id="sheet-equipment" aria-label="裝備"></ul>
           </div>
+          <div id="town-profile" hidden></div>
           <div id="town-shop" hidden>
             <p id="shop-coins"></p>
             <h2>購買</h2>
@@ -150,7 +153,11 @@
         </div>
         <div id="result" hidden>
           <strong id="result-text"></strong>
-          <ul id="settlement" aria-label="結算"></ul>
+          <div>
+            <ul id="settlement" aria-label="結算"></ul>
+            <p id="stats-title" hidden>戰後統計</p>
+            <ul id="stats" aria-label="戰後統計"></ul>
+          </div>
           <button id="again" type="button">回到大廳</button>
         </div>
       </section>

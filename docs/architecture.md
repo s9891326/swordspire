@@ -57,7 +57,8 @@ migrations/          資料庫 migration
 - `POST /api/register`、`POST /api/login`：內文是 JSON `username`、`password`（`Content-Type` 必須是 `application/json`）；成功回 `username`（註冊 201、登入 200 並設定 session cookie）。註冊不自動登入。
 - `POST /api/logout`：讓目前的 session 失效、清除 cookie，回 204。
 - `GET /api/session`：回目前登入的 `username`，未登入回 401。
-- `GET /api/character`：目前帳號的角色（能力值、等級、經驗、屬性點、晶幣、素材、熟練度與劍技解鎖狀態）；沒有角色回 404 `no_character`。
+- `GET /api/character`：目前帳號的角色（能力值、等級、經驗、屬性點、晶幣、素材、熟練度與劍技解鎖狀態、劍技欄位數 `skill_slots`、各武器熟練度 `proficiencies`、戰鬥紀錄 `record`）；沒有角色回 404 `no_character`。
+- `POST /api/character/skills`：JSON `skills`（劍技 ID 陣列），設定目前武器的劍技欄，回更新後的角色；爬塔期間回 409 `in_run`。
 - `POST /api/character`：JSON `name`、`weapon`，建立角色，成功回 201 與角色。
 - `POST /api/character/attributes`：JSON `strength`、`agility`（可省略其一），分配屬性點，回更新後的角色。
 - `POST /api/character/equipment`：JSON `equipment_id`、`slot`（`main_hand`、`off_hand`、`body`、`accessory_1`、`accessory_2`，空字串代表卸下），回更新後的角色。角色回應的 `equipment` 列出每件裝備。
@@ -106,7 +107,7 @@ migrations/          資料庫 migration
 - 客戶端訊息的 `seq` 是客戶端遞增的正整數；外層與 `data` 都拒絕未知欄位。伺服器訊息只有 `error` 帶 `seq`（格式錯誤到讀不出 `seq` 時省略）。
 - `error` 的 `data` 是 `code` 與 `message`；`code` 有 `bad_message`、`unknown_type`、`invalid_data`、`rate_limited`、`battle_in_progress`、`no_battle`、`no_character`、`internal`，以及組隊的 `in_party`、`not_in_party`、`party_not_found`、`party_full`、`party_kicked`、`not_leader`、`not_ready`、`floor_locked`、`no_member`、`no_attacker`，整備點的 `not_resting`（不在整備點）、`too_soon`（停留未滿 1 秒）、`top_floor`（已到目前開放的最高層，只能回城）。
 - `battle.snapshot`：`style`、`styles`（可選風格）、`you`（自己的角色 ID），加上 `battle.events` 的欄位，其中 `lines` 是目前為止的全部戰報。
-- `battle.events`：`phase`（`fight` 關卡進行中、`rest` 整備點、`over` 這趟結束）、`floor`（目前樓層）、`tick`（房間累計的 tick，戰鬥與整備點連續遞增）、`ended`（這趟結束）、`victory`（結束時 true 是回城、false 是全滅）、`fighters`、`lines`（這個 tick 新增的戰報）；狀態與戰報都沒變的 tick 不送。這趟結束的那一批附自己角色整趟累計的 `settlement`（是否保存成功、經驗 / 晶幣 / 掉落 / 消耗道具 / 熟練度、等級與屬性點變化、解鎖的劍技、主手武器本場消耗的 `wear` 與結算後的 `durability` / `max_durability`，全滅時另有 `lost_coins`、`lost_items`）。閘道預設啟用立即結算（`Options.Live` 為 true 時才逐 tick 進行）：房間在每一關開始時一次打完，整場戰報合成一批 `battle.events` 送出，之後才是 `run.intermission`；戰報行的 tick 仍是戰鬥內的時間。
+- `battle.events`：`phase`（`fight` 關卡進行中、`rest` 整備點、`over` 這趟結束）、`floor`（目前樓層）、`tick`（房間累計的 tick，戰鬥與整備點連續遞增）、`ended`（這趟結束）、`victory`（結束時 true 是回城、false 是全滅）、`fighters`、`lines`（這個 tick 新增的戰報）；狀態與戰報都沒變的 tick 不送。這趟結束的那一批附自己角色整趟累計的 `settlement`（是否保存成功、經驗 / 晶幣 / 掉落 / 消耗道具 / 熟練度、等級與屬性點變化、解鎖的劍技、主手武器本場消耗的 `wear` 與結算後的 `durability` / `max_durability`，全滅時另有 `lost_coins`、`lost_items`）。結束後另附全隊相同的 `stats`（每位角色的 `id`、`name`、`damage`、`parries`、`taken`、`switches`）。閘道預設啟用立即結算（`Options.Live` 為 true 時才逐 tick 進行）：房間在每一關開始時一次打完，整場戰報合成一批 `battle.events` 送出，之後才是 `run.intermission`；戰報行的 tick 仍是戰鬥內的時間。
 - `run.intermission`：`cleared`（剛通過的樓層）、`next`（繼續時的樓層，0 代表已到目前最高層）、`continue_at`（隊長可按繼續的 tick，與 `battle.events` 的 `tick` 同一時鐘）、`gained`（這一關入帳的結算）、`haul`（`coins`、`items`：本趟尚未帶回的收穫，每位觀看者看到自己的）。進入整備點時緊接在該批 `battle.events` 之後送出；在整備點重連時緊接在 `battle.snapshot` 之後。
 - `fighters` 每項含 ID、名稱、隊伍、HP / SP 與上限、階段、模式；怪物另有 `parts`（各部位的 ID、名稱、剩餘耐久與上限、是否破壞）；攻擊前搖與判定中附 `action`（招式、預兆、目標、下一段判定 tick）。欄位定義見 `internal/battle/message.go`。
 - 一條連線同時只觀看一趟爬塔，這趟結束後才能再開。房間不因沒有觀看者而停止；這趟結束後，沒有觀看者且沒有角色還在重連時限內才回收。房間的階段是戰鬥（`fight`）→ 整備點（`rest`）→ 戰鬥……，直到隊長回城、全滅，或全員離線超過時限而自動回城；每一關建立新的引擎戰鬥，上一關的 HP / SP 以 `Carry` 帶入，戰報事件的 tick 加上該關的起點後接在同一份事件列表。

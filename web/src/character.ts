@@ -1,5 +1,5 @@
 // 角色 API 與顯示文字：不碰 DOM，供單元測試。能力值與屬性點一律由伺服器計算。
-import type { Character, Equipment, Intermission, Settlement, Slot } from "./protocol.ts";
+import type { Character, Equipment, Intermission, Settlement, Slot, Stat } from "./protocol.ts";
 
 /** 目前帳號的角色；尚未建立時回傳 null。 */
 export async function fetchCharacter(): Promise<Character | null> {
@@ -19,6 +19,11 @@ export function allocate(points: { strength?: number; agility?: number }): Promi
 /** 把裝備放進欄位；slot 為空字串時卸下。 */
 export function equip(equipmentId: number, slot: Slot | ""): Promise<Character> {
   return post("/api/character/equipment", { equipment_id: equipmentId, slot });
+}
+
+/** 設定目前武器的劍技欄；空陣列代表只用普通攻擊。 */
+export function setLoadout(skills: string[]): Promise<Character> {
+  return post("/api/character/skills", { skills });
 }
 
 export async function post(path: string, body: object): Promise<Character> {
@@ -45,6 +50,66 @@ export function levelText(c: Character): string {
 
 export function skillText(skill: Character["skills"][number], proficiency: number): string {
   return skill.unlocked ? skill.name : `${skill.name}（熟練度 ${proficiency}/${skill.unlock_at}）`;
+}
+
+export interface SkillRow {
+  text: string;
+  locked: boolean;
+  /** 裝上或卸下後的完整劍技欄；未解鎖時沒有按鈕。 */
+  action?: { label: string; skills: string[]; disabled: boolean };
+}
+
+/** 劍技欄列表：已解鎖的劍技可裝上或卸下，欄位滿時不能再裝。 */
+export function skillRows(c: Character): SkillRow[] {
+  const equipped = c.skills.filter((s) => s.equipped).map((s) => s.id);
+  return c.skills.map((s) => {
+    const text = skillText(s, c.proficiency);
+    if (!s.unlocked) return { text, locked: true };
+    const action = s.equipped
+      ? { label: "卸下", skills: equipped.filter((id) => id !== s.id), disabled: false }
+      : { label: "裝上", skills: [...equipped, s.id], disabled: equipped.length >= c.skill_slots };
+    return { text: s.equipped ? `★ ${text}` : text, locked: false, action };
+  });
+}
+
+export function loadoutTitle(c: Character): string {
+  const count = c.skills.filter((s) => s.equipped).length;
+  const note = count === 0 ? "：只會使用普通攻擊" : "";
+  return `劍技欄 ${count}/${c.skill_slots}${note}`;
+}
+
+/** 角色資訊頁的各段內容。 */
+export function profileSections(c: Character): { title: string; lines: string[] }[] {
+  const worn = equipmentRows(c).filter((row) => c.equipment.some((e) => e.id === row.id && e.slot));
+  const r = c.record;
+  return [
+    {
+      title: "屬性",
+      lines: [levelText(c), `HP ${c.hp}・SP ${c.sp}`, `武器攻擊力 ${c.attack}・防禦 ${c.defense}`, `力量 ${c.strength}・敏捷 ${c.agility}`],
+    },
+    { title: "裝備", lines: worn.map((row) => row.text) },
+    {
+      title: "熟練度",
+      lines: [...c.proficiencies.map((p) => `${p.weapon.name} ${p.points}`), `鍛造 ${c.forging ?? 0}`],
+    },
+    {
+      title: "戰鬥紀錄",
+      lines: [
+        `通過關卡 ${r.clears}・全滅 ${r.wipes}`,
+        r.highest_floor > 0 ? `最高通過第 ${r.highest_floor} 層` : "尚未通過任何一層",
+        `造成傷害 ${r.damage}・承受傷害 ${r.taken}`,
+        `招架成功 ${r.parries}・切換接手 ${r.switches}`,
+      ],
+    },
+  ];
+}
+
+/** 戰後統計，每位隊員一行；自己的那行加註。 */
+export function statLines(stats: Stat[], you: string): string[] {
+  return stats.map(
+    (s) =>
+      `${s.name}${s.id === you ? "（你）" : ""}：傷害 ${s.damage}・招架 ${s.parries}・承傷 ${s.taken}・切換 ${s.switches}`,
+  );
 }
 
 export function itemsText(c: Character): string {

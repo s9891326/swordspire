@@ -39,6 +39,18 @@ type Update struct {
 	Lines    []Line    `json:"lines"`
 	// Settlement 是觀看者自己角色的結算，分出勝負後附上。
 	Settlement *Settlement `json:"settlement,omitempty"`
+	// Stats 是全隊整趟的戰後統計，這趟結束後附上。
+	Stats []Stat `json:"stats,omitempty"`
+}
+
+// Stat 是一位角色整趟的戰鬥統計（PTY-11）。
+type Stat struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Damage   int    `json:"damage"`
+	Parries  int    `json:"parries"`
+	Taken    int    `json:"taken"`
+	Switches int    `json:"switches"`
 }
 
 // Settlement 是戰鬥結束後角色取得與變化的內容。
