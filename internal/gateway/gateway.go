@@ -59,13 +59,38 @@ type Options struct {
 	TickInterval time.Duration // 戰鬥 tick 的間隔
 	// Live 為 true 時戰鬥依 tick 逐步進行；預設每一關立即打完，只送出結果。
 	Live bool
+	// Metrics 接收連線與戰鬥房間的指標，nil 時不收集。
+	Metrics Recorder
 }
+
+// Recorder 接收閘道的指標，需可由多個 goroutine 同時呼叫。
+type Recorder interface {
+	battle.Observer
+	RoomStarted()
+	RoomEnded()
+	ConnOpened()
+	ConnClosed()
+}
+
+type noMetrics struct{}
+
+func (noMetrics) ObserveTick(time.Duration) {}
+func (noMetrics) RoomStarted()              {}
+func (noMetrics) RoomEnded()                {}
+func (noMetrics) ConnOpened()               {}
+func (noMetrics) ConnClosed()               {}
+
+// flushTimeout 是關閉時等待戰鬥的最後訊息送達客戶端的時限。
+const flushTimeout = 2 * time.Second
 
 func (o Options) withDefaults() Options {
 	defaults := Options{
 		ReadLimit: 4096, Rate: 5, Burst: 10, MaxDropped: 50,
 		WriteTimeout: 10 * time.Second, PingInterval: 30 * time.Second,
-		TickInterval: battle.TickInterval, Live: o.Live,
+		TickInterval: battle.TickInterval, Live: o.Live, Metrics: o.Metrics,
+	}
+	if defaults.Metrics == nil {
+		defaults.Metrics = noMetrics{}
 	}
 	if o.ReadLimit > 0 {
 		defaults.ReadLimit = o.ReadLimit
@@ -99,10 +124,14 @@ type Gateway struct {
 	opts       Options
 	parties    *party.Service
 
-	ctx    context.Context // Close 時取消
+	ctx    context.Context // Close 中斷連線時取消
 	cancel context.CancelFunc
+	// drain 在 Close 開始時取消，讓戰鬥房間先中止並結算，之後才中斷連線。
+	drain      context.Context
+	startDrain context.CancelFunc
+	rooms      sync.WaitGroup // Close 開始前啟動的戰鬥房間
 
-	mu     sync.Mutex // 保護 closed、online 與 conns.Add 的先後
+	mu     sync.Mutex // 保護 closed、online 與 conns.Add、rooms.Add 的先後
 	closed bool
 	online map[int64]*connection // 每個帳號唯一有效的連線
 	trips  map[int64]trip        // 帳號最近一場仍存在的戰鬥，由 mu 保護
@@ -126,8 +155,10 @@ type connection struct {
 // New 建立閘道。
 func New(c *content.Content, auth Authenticator, characters Characters, opts Options) *Gateway {
 	ctx, cancel := context.WithCancel(context.Background())
+	drain, startDrain := context.WithCancel(context.Background())
 	return &Gateway{
 		content: c, auth: auth, characters: characters, opts: opts.withDefaults(), ctx: ctx, cancel: cancel,
+		drain: drain, startDrain: startDrain,
 		parties: party.NewService(nil),
 		online:  make(map[int64]*connection),
 		trips:   make(map[int64]trip),
@@ -192,14 +223,40 @@ func (g *Gateway) unregister(accountID int64, c *connection) {
 	}
 }
 
-// Close 中斷所有連線並等待戰鬥房間結束，之後拒絕新連線。
+// Close 安全關閉閘道：拒絕新連線，中止進行中的爬塔並結算（NFR-10），
+// 把最後的戰鬥訊息送給客戶端，再中斷所有連線。
 // http.Server.Shutdown 不處理 WebSocket 連線，關閉伺服器時需另外呼叫。
 func (g *Gateway) Close() {
 	g.mu.Lock()
 	g.closed = true
 	g.mu.Unlock()
+	g.startDrain()
+	g.rooms.Wait()
+	g.flush()
 	g.cancel()
 	g.conns.Wait()
+}
+
+// flush 等各連線送完已結束房間的訊息，最多等 flushTimeout。
+func (g *Gateway) flush() {
+	g.mu.Lock()
+	var sessions []*session
+	for _, c := range g.online {
+		sessions = append(sessions, c.session)
+	}
+	g.mu.Unlock()
+	timeout := time.After(flushTimeout)
+	for _, s := range sessions {
+		w := s.current()
+		if w == nil {
+			continue
+		}
+		select {
+		case <-w.forwarded:
+		case <-timeout:
+			return
+		}
+	}
 }
 
 // ServeHTTP 接受已登入的 WebSocket 連線並服務到它中斷為止。跨來源的瀏覽器連線會被拒絕。
@@ -232,6 +289,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ws.SetReadLimit(g.opts.ReadLimit)
+	g.opts.Metrics.ConnOpened()
+	defer g.opts.Metrics.ConnClosed()
 
 	ctx, cancel := context.WithCancel(r.Context())
 	s := &session{gateway: g, ws: ws, accountID: identity.Account.ID, style: content.StyleMixed}
@@ -447,17 +506,29 @@ func loggable(heroes []battle.Hero) []battle.Hero {
 // newRoom 以新的隨機種子建立戰鬥房間。
 func (g *Gateway) newRoom(heroes []battle.Hero, floor int) (*battle.Room, [2]uint64, error) {
 	seeds := [2]uint64{rand.Uint64(), rand.Uint64()}
-	room, err := battle.New(g.content, heroes, rand.New(rand.NewPCG(seeds[0], seeds[1])), battle.WithFloor(floor), g.instant())
+	room, err := battle.New(g.content, heroes, rand.New(rand.NewPCG(seeds[0], seeds[1])),
+		battle.WithFloor(floor), battle.WithObserver(g.opts.Metrics), g.instant())
 	return room, seeds, err
 }
 
 // run 啟動房間；成員需先用 watch 訂閱。finished 非 nil 時在分出勝負或房間結束後呼叫一次。
-// 只能由進行中的連線呼叫。
+// 只能由進行中的連線呼叫。閘道關閉中時房間會立即中止並結算。
 func (g *Gateway) run(room *battle.Room, finished func()) {
+	g.mu.Lock()
+	tracked := !g.closed
+	if tracked {
+		g.rooms.Add(1)
+	}
+	g.mu.Unlock()
+	g.opts.Metrics.RoomStarted()
 	g.conns.Go(func() {
+		if tracked {
+			defer g.rooms.Done()
+		}
+		defer g.opts.Metrics.RoomEnded()
 		ticker := time.NewTicker(g.opts.TickInterval)
 		defer ticker.Stop()
-		room.Run(g.ctx, ticker.C)
+		room.Run(g.drain, ticker.C)
 		g.endTrips(room)
 	})
 	if finished == nil {
@@ -640,7 +711,7 @@ func (s *session) forward(ctx context.Context, sub *battle.Subscriber, leaving <
 	select {
 	case <-leaving:
 	case <-ctx.Done():
-	case <-s.gateway.ctx.Done(): // 閘道關閉時房間一併結束
+	case <-s.gateway.drain.Done(): // 閘道關閉時房間一併結束
 	default:
 		_ = s.ws.Close(websocket.StatusPolicyViolation, "接收速度過慢")
 	}

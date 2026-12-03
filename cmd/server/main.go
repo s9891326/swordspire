@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -16,14 +17,16 @@ import (
 	"github.com/s9891326/swordspire/internal/config"
 	"github.com/s9891326/swordspire/internal/content"
 	"github.com/s9891326/swordspire/internal/gateway"
+	"github.com/s9891326/swordspire/internal/metrics"
 	"github.com/s9891326/swordspire/internal/server"
 	"github.com/s9891326/swordspire/internal/storage"
 	"github.com/s9891326/swordspire/migrations"
 )
 
 const (
-	shutdownTimeout = 10 * time.Second
-	startupTimeout  = 30 * time.Second // 連線資料庫與 migration
+	shutdownTimeout      = 10 * time.Second
+	startupTimeout       = 30 * time.Second // 連線資料庫與 migration
+	metricsHeaderTimeout = 5 * time.Second
 )
 
 func main() {
@@ -67,10 +70,29 @@ func run(ctx context.Context) error {
 	}
 	slog.Info("伺服器啟動", "addr", ln.Addr().String())
 
+	var web http.Handler
+	if cfg.WebDir != "" {
+		if web, err = server.NewStatic(os.DirFS(cfg.WebDir)); err != nil {
+			return fmt.Errorf("%s=%q: %w", config.EnvWebDir, cfg.WebDir, err)
+		}
+	}
+	stats := &metrics.Metrics{}
+	if cfg.MetricsAddr != "" {
+		stop, err := serveMetrics(cfg.MetricsAddr, stats)
+		if err != nil {
+			return err
+		}
+		// 最後才關閉：中止爬塔期間仍可讀取指標。
+		defer stop()
+	}
+
 	accounts := account.NewService(store, account.Options{})
 	characters := account.NewCharacters(store, gameContent)
-	handler, ws := newHandler(gameContent, accounts, characters, cfg.CookieSecure)
-	// HTTP 關閉流程不處理 WebSocket 連線，由閘道自行中斷。
+	handler, ws := newHandler(gameContent, accounts, characters, handlerOptions{
+		cookieSecure: cfg.CookieSecure, web: web, metrics: stats,
+	})
+	// HTTP 關閉流程不處理 WebSocket 連線；閘道自行中止爬塔、結算後中斷連線。
+	// 資料庫在這之後才關閉。
 	defer ws.Close()
 
 	if err := server.Run(ctx, ln, handler, shutdownTimeout); err != nil {
@@ -78,6 +100,24 @@ func run(ctx context.Context) error {
 	}
 	slog.Info("伺服器已關閉")
 	return nil
+}
+
+// serveMetrics 在另一個位址提供 GET /metrics，回傳關閉函式。
+func serveMetrics(addr string, h http.Handler) (func(), error) {
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return nil, fmt.Errorf("監聽指標位址 %s: %w", addr, err)
+	}
+	mux := http.NewServeMux()
+	mux.Handle("GET /metrics", h)
+	srv := &http.Server{Handler: mux, ReadHeaderTimeout: metricsHeaderTimeout}
+	go func() {
+		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("指標端點異常結束", "error", err)
+		}
+	}()
+	slog.Info("指標端點啟動", "addr", ln.Addr().String())
+	return func() { _ = srv.Close() }, nil
 }
 
 // openStore 連線資料庫並升級到最新版本，在接受連線前完成。
@@ -95,11 +135,18 @@ func openStore(ctx context.Context, url string) (*storage.Store, error) {
 	return store, nil
 }
 
+// handlerOptions 是組裝路由時的設定，零值是不提供網頁、不收集指標。
+type handlerOptions struct {
+	cookieSecure bool
+	web          http.Handler
+	metrics      gateway.Recorder
+}
+
 // newHandler 組裝 HTTP 路由與 WebSocket 閘道。
-func newHandler(c *content.Content, accounts *account.Service, characters *account.Characters, cookieSecure bool) (http.Handler, *gateway.Gateway) {
-	ws := gateway.New(c, accounts, characters, gateway.Options{})
+func newHandler(c *content.Content, accounts *account.Service, characters *account.Characters, opts handlerOptions) (http.Handler, *gateway.Gateway) {
+	ws := gateway.New(c, accounts, characters, gateway.Options{Metrics: opts.metrics})
 	api := account.NewHandler(accounts, account.HandlerOptions{
-		SecureCookie: cookieSecure, OnLogout: ws.Disconnect, Characters: characters, Busy: ws.InRun,
+		SecureCookie: opts.cookieSecure, OnLogout: ws.Disconnect, Characters: characters, Busy: ws.InRun,
 	})
-	return server.NewHandler(ws, http.HandlerFunc(ws.ServeCatalog), api), ws
+	return server.NewHandler(ws, http.HandlerFunc(ws.ServeCatalog), api, opts.web), ws
 }

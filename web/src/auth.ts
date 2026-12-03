@@ -1,6 +1,7 @@
 // 帳號 API 與連線中斷原因。session token 在 HttpOnly cookie 裡，程式讀不到。
 
 /** 伺服器主動中斷 WebSocket 的關閉碼，定義見 internal/gateway。 */
+export const CLOSE_GOING_AWAY = 1001;
 export const CLOSE_REPLACED = 4001;
 export const CLOSE_LOGGED_OUT = 4002;
 
@@ -14,6 +15,10 @@ export type Disconnect = { login: true } | { login: false; notice: string };
 
 export function disconnect(code: number, inBattle: boolean): Disconnect {
   if (code === CLOSE_LOGGED_OUT) return { login: true };
+  // 關閉前爬塔已中止並結算，沒有可以接回的戰鬥。
+  if (code === CLOSE_GOING_AWAY) {
+    return { login: false, notice: "伺服器關閉，爬塔已中止，先前通過關卡的收穫已帶回。請稍後重新整理。" };
+  }
   const reason = code === CLOSE_REPLACED ? "這個帳號已在其他地方連線" : "與伺服器的連線中斷";
   return { login: false, notice: inBattle ? `${reason}，限時內重新連線可回到戰鬥。` : `${reason}。` };
 }

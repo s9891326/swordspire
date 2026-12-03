@@ -39,6 +39,7 @@ internal/item/       背包、商店、製作
 internal/content/    讀取與驗證 YAML
 internal/narrate/    戰鬥事件轉戰報文字
 internal/storage/    資料庫存取
+internal/metrics/    指標（房間數、連線數、tick 耗時），標準函式庫輸出 Prometheus 文字格式
 content/             招式、怪物、道具、配方、戰報模板
 web/                 前端
 migrations/          資料庫 migration
@@ -46,13 +47,14 @@ migrations/          資料庫 migration
 
 目錄在實作到對應 issue 時才建立。
 
-開發時前端由 Vite 提供，`/api` 與 `/ws` 代理到本機伺服器（見 `web/vite.config.ts`）；正式部署如何提供靜態檔在 NFR-08 決定。
+開發時前端由 Vite 提供，`/api` 與 `/ws` 代理到本機伺服器（見 `web/vite.config.ts`）；正式部署由伺服器提供建置好的靜態檔（`SWORDSPIRE_WEB_DIR`）。
 
 前端只用 TypeScript 與 Vite，不用框架；畫面狀態與顯示規則（`web/src/state.ts`）與 DOM 分開，用 Node 內建的測試工具測試。
 
 ## HTTP API
 
 - `GET /healthz`：健康檢查。
+- `GET /metrics`：指標，在獨立的監聽位址（`SWORDSPIRE_METRICS_ADDR`）。
 - `GET /api/battle/options`：建立角色與開戰前的選項。`weapons` 與 `styles` 每項含 `id`、`name`；`tick_ms` 是一個 tick 的毫秒數。
 - `POST /api/register`、`POST /api/login`：內文是 JSON `username`、`password`（`Content-Type` 必須是 `application/json`）；成功回 `username`（註冊 201、登入 200 並設定 session cookie）。註冊不自動登入。
 - `POST /api/logout`：讓目前的 session 失效、清除 cookie，回 204。
@@ -120,6 +122,6 @@ migrations/          資料庫 migration
 - `chat.messages`：`history`（true 是加入或重連時的近期訊息，取代客戶端手上的內容）、`messages`（`seq`、`member_id`、`name`、`text`，由舊到新）。聊天與 `party.state` 走同一個佇列，彼此順序固定；發言被拒絕時回 `error`（`not_in_party` 或 `invalid_data`）。
 - 組隊狀態由 `party.Service` 以單一鎖依序修改，成員看到一致的順序；跟不上進度的連線會被中斷。
 
-## 尚未決定
+## 部署
 
-部署環境。
+單機 Docker Compose：一個 PostgreSQL 容器與一個伺服器容器（`Dockerfile`），細節與安全關閉見[非功能需求](requirements/07-non-functional.md)。

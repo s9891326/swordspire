@@ -36,7 +36,7 @@ func TestLoginAndBattle(t *testing.T) {
 			t.Fatal(err)
 		}
 		handler, ws := newHandler(gameContent, account.NewService(store, account.Options{}),
-			account.NewCharacters(store, gameContent), false)
+			account.NewCharacters(store, gameContent), handlerOptions{})
 		srv := httptest.NewServer(handler)
 		t.Cleanup(func() {
 			ws.Close()

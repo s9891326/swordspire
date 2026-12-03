@@ -94,8 +94,28 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: 啟動完整服務
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: 網頁、健康檢查與指標可開啟
+        run: |
+          curl -fsS http://127.0.0.1:8080/healthz
+          curl -fsS http://127.0.0.1:8080/ | grep -qi '<title>'
+          curl -fsS http://127.0.0.1:9090/metrics | grep '^swordspire_battle_rooms '
+      - name: 關閉時正常結束
+        run: |
+          docker compose stop server
+          docker compose logs server | grep -q '伺服器已關閉'
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -aq server)")" = 0
+      - name: 失敗時列出日誌
+        if: failure()
+        run: docker compose logs
+
   merge:
-    needs: [build, lint, test, web]
+    needs: [build, lint, test, web, compose]
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&

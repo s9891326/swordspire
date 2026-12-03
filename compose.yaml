@@ -1,10 +1,12 @@
-# 本機開發用的資料庫。正式部署（NFR-08）另行規劃。
+# 一行啟動完整服務（NFR-08）：docker compose up -d --build --wait，開 http://localhost:8080。
+# 開發時只需要資料庫：docker compose up -d --wait db（task db）。
+# 可用環境變數或 .env 覆寫下面 ${...} 的值。
 services:
   db:
     image: postgres:18-alpine
     environment:
       POSTGRES_USER: swordspire
-      POSTGRES_PASSWORD: swordspire # 開發用密碼，只開放本機連線
+      POSTGRES_PASSWORD: ${SWORDSPIRE_DB_PASSWORD:-swordspire} # 預設是開發用密碼；只開放本機連線
       POSTGRES_DB: swordspire
     ports:
       - "127.0.0.1:5432:5432"
@@ -15,6 +17,31 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
+
+  server:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # 密碼放進連線字串，只能用英數字與 -_.~。
+      SWORDSPIRE_DATABASE_URL: postgres://swordspire:${SWORDSPIRE_DB_PASSWORD:-swordspire}@db:5432/swordspire?sslmode=disable
+      SWORDSPIRE_LOG_LEVEL: ${SWORDSPIRE_LOG_LEVEL:-info}
+      # localhost 或 HTTPS 保持 true；只有用非 localhost 的 HTTP 測試時才設 false。
+      SWORDSPIRE_COOKIE_SECURE: ${SWORDSPIRE_COOKIE_SECURE:-true}
+    ports:
+      # 預設只開放本機。要讓其他裝置連線時設 SWORDSPIRE_BIND=0.0.0.0，對外應放在 HTTPS 反向代理後面。
+      - "${SWORDSPIRE_BIND:-127.0.0.1}:8080:8080"
+      - "127.0.0.1:9090:9090" # 指標只開放本機
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # 關閉時要中止爬塔並結算，給足時間再強制結束。
+    stop_grace_period: 30s
+    restart: unless-stopped
 
 volumes:
   db:
