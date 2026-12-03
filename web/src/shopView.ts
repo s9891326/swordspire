@@ -3,9 +3,9 @@ import { byId, make } from "./dom.ts";
 import type { Character, ShopItem } from "./protocol.ts";
 import { buyRows, type ShopRow, sellRows } from "./shop.ts";
 
-export type TownTab = "pack" | "shop" | "craft" | "enhance" | "upkeep" | "party" | "depart";
+export type TownTab = "pack" | "profile" | "shop" | "craft" | "enhance" | "upkeep" | "party" | "depart";
 
-const tabs: TownTab[] = ["pack", "shop", "craft", "enhance", "upkeep", "party", "depart"];
+const tabs: TownTab[] = ["pack", "profile", "shop", "craft", "enhance", "upkeep", "party", "depart"];
 
 /** 切換城鎮選單的分頁。 */
 export function showTab(tab: TownTab): void {

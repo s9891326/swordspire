@@ -1,7 +1,7 @@
 import "./style.css";
 import { currentUser, disconnect, logout, submitCredentials } from "./auth.ts";
 import { bindChat, clearChat, receiveChat, showChat } from "./chat.ts";
-import { allocate, createCharacter, equip, fetchCharacter, settlementLines } from "./character.ts";
+import { allocate, createCharacter, equip, fetchCharacter, setLoadout, settlementLines, statLines } from "./character.ts";
 import { byId, make } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
 import { appendLines, clearLines, replaceLines } from "./log.ts";
@@ -88,11 +88,13 @@ function show(screen: "auth" | "lobby" | "battle"): void {
   byId("floor").hidden = screen !== "battle";
 }
 
-function showResult(text: string, settlement?: Settlement): void {
+function showResult(text: string, settlement?: Settlement, stats: string[] = []): void {
   byId("result").hidden = text === "";
   byId("result-text").textContent = text;
   const lines = settlement ? settlementLines(settlement) : [];
   byId("settlement").replaceChildren(...lines.map((line) => make("li", "", line)));
+  byId("stats-title").hidden = stats.length === 0;
+  byId("stats").replaceChildren(...stats.map((line) => make("li", "", line)));
 }
 
 /** 顯示大廳的角色狀態；還沒有角色時顯示建立表單。 */
@@ -100,7 +102,12 @@ function showCharacter(next: Character | null): void {
   character = next;
   byId("create-form").hidden = next !== null;
   byId("sheet").hidden = next === null;
-  if (next) renderSheet(next, (id, slot) => void save(() => equip(id, slot)));
+  if (next) {
+    renderSheet(next, {
+      equip: (id, slot) => void save(() => equip(id, slot)),
+      loadout: (skills) => void save(() => setLoadout(skills)),
+    });
+  }
   renderTown();
   updateControls();
 }
@@ -208,7 +215,7 @@ function renderBattle(current: Battle): void {
   tickCountdowns();
   renderRestPoint(current);
   const result = current.victory ? "平安回城！" : "全滅……";
-  showResult(current.ended ? result : "", current.settlement);
+  showResult(current.ended ? result : "", current.settlement, statLines(current.stats ?? [], current.you));
 }
 
 /** 整備點的畫面；繼續鈕在停留時間夠了之後才能按。 */

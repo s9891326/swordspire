@@ -1,0 +1,104 @@
+# 「熱血小說」戰報風格（CBT-21）。缺少的鍵改用混合風格。
+# 代換欄位與主詞規則見 mixed.yaml。
+- id: novel
+  name: 熱血小說
+  templates:
+    attack_start:
+      - "⚔ 「就是現在！」{actor}戰意沸騰，直撲{target} [{skill}]"
+      - "⚔ {actor}握緊兵器，眼中只剩下{target}的身影 [{skill}]"
+    combo_start:
+      - "⚔ 「還沒完！」{actor}燃盡餘勁，再度殺向{target} [{skill}・連擊]"
+      - "⚔ {actor}的鬥志不肯停歇，下一招已咬住{target} [{skill}・連擊]"
+    status_applied:
+      - "⚠ 可惡！{actor}中了{target}的暗手，陷入{status} [{status}]"
+      - "⚠ {actor}咬緊牙關，{target}留下的{status}正啃噬著鬥志 [{status}]"
+    status_damage:
+      - "⚠ {status}的痛楚灼燒著{actor}，但那雙眼睛還沒認輸 [{status} {damage}｜{actor} HP {hp}/{max_hp}]"
+      - "⚠ 「這點痛算什麼……」{actor}硬撐著承受{status} [{status} {damage}｜{actor} HP {hp}/{max_hp}]"
+    status_cured:
+      - "✚ 力量重新湧上來！{actor}掙脫了{status} [{status}解除]"
+      - "✚ {actor}大喝一聲，把{status}徹底甩開 [{status}解除]"
+    status_expired:
+      - "◆ {actor}熬過了{status}，鬥志反而更盛 [{status}結束]"
+      - "◆ 憑著一股意志，{actor}撐到{status}散去 [{status}結束]"
+    status_woken:
+      - "◆ 劇痛如雷貫腦，{actor}怒吼著醒了過來 [{status}解除]"
+      - "◆ 「我怎麼能在這裡睡著！」{actor}猛然回神 [{status}解除]"
+    telegraph:
+      - "⚠ 空氣為之凝結——{telegraph}！矛頭指向{target} [{actor} {skill}]"
+      - "⚠ 「快躲開！」{telegraph}，{target}命懸一線 [{actor} {skill}]"
+    block_start:
+      - "🛡 「想過去，先踏過我！」{actor}架起防禦 [格擋]"
+      - "🛡 {actor}雙腳扎根大地，準備正面承受 [格擋]"
+    hit:
+      - "⚔ 「喝啊啊！」{actor}{motion}，重重轟在{target}身上 [{skill} {damage}{marks}｜{target} HP {hp}/{max_hp}]"
+      - "⚔ {actor}賭上全身的氣力{motion}，{target}被打得身形劇震 [{skill} {damage}{marks}｜{target} HP {hp}/{max_hp}]"
+    hit_blocked:
+      - "🛡 {actor}{motion}，{target}怒吼著死守不退 [{skill} {damage}{marks}・格擋｜{target} HP {hp}/{max_hp}]"
+      - "🛡 轟然巨響！{actor}{motion}，卻被{target}的鐵壁擋下大半 [{skill} {damage}{marks}・格擋｜{target} HP {hp}/{max_hp}]"
+    missed:
+      - "⚔ {actor}{motion}，然而{target}早已倒下，熱血無處宣洩 [{skill} 落空]"
+      - "⚔ {actor}這一擊撕裂長空，{target}卻已不在那裡 [{skill} 落空]"
+    missed_area:
+      - "⚔ {actor}{motion}，聲勢驚人，卻再無對手 [{skill} 落空]"
+      - "⚔ {actor}的怒濤掃過無人的戰場 [{skill} 落空]"
+    dodged:
+      - "🛡 「太慢了！」{actor}在千鈞一髮之際閃過{target}的攻勢 [{skill}・迴避]"
+      - "🛡 {target}的殺招落下，{actor}的身影卻已化作殘像 [{skill}・迴避]"
+    parried:
+      - "🛡 鏘——！{actor}以毫釐之差彈開{target}的殺招 [{skill}・招架]"
+      - "🛡 「看穿了！」{actor}迎著{target}的鋒芒反手一架 [{skill}・招架]"
+    broken:
+      - "⚠ 破綻！{actor}在{target}面前再也藏不住要害 [破綻]"
+      - "⚠ {actor}架勢大亂，{target}等的就是這一瞬 [破綻]"
+    switched:
+      - "⚔ 「交給我！」{actor}與{target}擦身而過，攻勢無縫接續 [切換]"
+      - "⚔ 無須多言，{actor}已接下{target}用性命拚出的機會 [切換]"
+    interrupted:
+      - "⚔ {target}的一擊後發先至，{actor}的招式硬生生斷了 [{skill}・打斷]"
+      - "⚔ 「休想！」{target}搶先出手，擊潰{actor}蓄起的氣勢 [{skill}・打斷]"
+    guard_released:
+      - "🛡 {actor}收起守勢——反擊的時候到了 [解除格擋]"
+      - "🛡 {actor}緩緩放下兵器，鬥志卻未曾放下 [解除格擋]"
+    guard_broken:
+      - "⚠ 怎麼會！{actor}的防禦被正面擊碎 [破防]"
+      - "⚠ {actor}力竭了，守勢如玻璃般崩裂 [破防]"
+    defeated:
+      - "⚠ {actor}不甘地伸出手，終究倒了下去 [{actor} 倒地]"
+      - "⚠ 「還不能……倒下……」{actor}的意識沉入黑暗 [{actor} 倒地]"
+    item_start:
+      - "✚ {actor}沒有放棄，掏出{skill}要交給{target} [{skill}]"
+      - "✚ 「撐住！」{actor}握緊{skill}奔向{target} [{skill}]"
+    item_heal:
+      - "✚ {actor}祭出{skill}，暖流竄遍{target}全身，鬥志再度燃起 [{skill} +{heal}｜{target} HP {hp}/{max_hp}]"
+      - "✚ 「還能打！」靠著{actor}的{skill}，{target}重新挺直了腰桿 [{skill} +{heal}｜{target} HP {hp}/{max_hp}]"
+    item_revive:
+      - "✚ 「給我站起來！」{actor}捏碎{skill}，喚回了{target} [{skill}｜{target} HP {hp}/{max_hp}]"
+      - "✚ {skill}迸出耀眼光芒，{actor}把{target}從絕境中拉回 [{skill}｜{target} HP {hp}/{max_hp}]"
+    revived:
+      - "◆ {actor}拄著兵器，一寸一寸重新站起 [起身｜{actor} HP {hp}/{max_hp}]"
+      - "◆ 傳說還沒結束，{actor}再度起身 [起身｜{actor} HP {hp}/{max_hp}]"
+    mode_changed:
+      - "◆ 「只剩我了嗎……那就上吧！」{actor}轉守為攻 [模式：自動戰鬥]"
+      - "◆ {actor}背負同伴的意志踏出一步 [模式：自動戰鬥]"
+    phase_change:
+      - "◆ 真正的惡戰才要開始！{actor}：{line} [階段轉換]"
+      - "◆ {actor}解放了沉睡的力量：{line} [階段轉換]"
+    enrage:
+      - "◆ 天地變色！{actor}陷入狂怒：{line} [狂暴]"
+      - "◆ {actor}的咆哮撼動整座高塔：{line} [狂暴]"
+    part_broken:
+      - "◆ 打碎了！{actor}擊破{target}引以為傲的{part} [{part} 破壞]"
+      - "◆ {actor}的執念貫穿防線，{target}的{part}應聲崩裂 [{part} 破壞]"
+    summoned:
+      - "⚠ {actor}仰天長嘯，{target}應召現身 [召喚 {target}]"
+      - "⚠ 援軍？{actor}身旁竟又竄出{target} [召喚 {target}]"
+    last_hit:
+      - "◆ 「到此為止了！」{actor}給了{target}最後一擊 [最後一擊]"
+      - "◆ 決定勝負的一閃來自{actor}，{target}轟然倒下 [最後一擊]"
+    victory:
+      - "◆ 贏了！歡呼聲迴盪在高塔之中 [過關]"
+      - "◆ 傷痕累累，但站著的是我們 [過關]"
+    wipe:
+      - "◆ 最後一道身影倒下，故事在此暫時畫下句點 [全滅]"
+      - "◆ 高塔再次沉默，等待下一次挑戰 [全滅]"

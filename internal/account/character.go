@@ -48,6 +48,9 @@ type Character struct {
 	Proficiency   map[string]int // 武器 ID → 熟練度
 	Items         map[string]int // 素材與消耗品的道具 ID → 數量
 	Equipment     []Equipment    // 持有的裝備，含穿在身上的
+	// Loadouts 是武器 ID → 配置在劍技欄的劍技；沒有該武器的項目代表使用預設。
+	Loadouts map[string][]string
+	Record   Record // 戰鬥紀錄統計
 }
 
 // CharacterStore 保存角色。
@@ -81,7 +84,7 @@ type Sheet struct {
 	Character
 	Stats    Stats
 	ExpNext  int      // 升到下一級需要的經驗；已滿級時為 0
-	SkillIDs []string // 目前武器已解鎖的劍技
+	SkillIDs []string // 目前武器出戰時使用的劍技（劍技欄）
 }
 
 // Gain 是一場戰鬥結束時要存進角色的收穫。
@@ -94,6 +97,7 @@ type Gain struct {
 	Used        map[string]int // 戰鬥中消耗掉的道具
 	Wear        int            // 主手武器消耗的耐久
 	Wiped       bool           // 這次是全滅：身上裝備額外損失耐久（CRF-05）
+	Record      Record         // 要累加的戰鬥紀錄
 	// UnlockFloor 大於 0 時，是擊敗樓層 BOSS 而解鎖的起始層；只會往上調整，不會降低。
 	UnlockFloor int
 }
@@ -210,6 +214,7 @@ func (s *Characters) apply(c *Character, g Gain) Progress {
 	p.Level = c.Level
 
 	c.Coins += g.Coins
+	c.Record = c.Record.Add(g.Record)
 	c.UnlockedFloor = max(c.UnlockedFloor, g.UnlockFloor, 1)
 	if c.Items == nil {
 		c.Items = map[string]int{}
@@ -316,10 +321,6 @@ func (s *Characters) sheet(c Character) (Sheet, error) {
 		}
 	}
 	sheet.Stats.Effects.DodgeChance = min(1, sheet.Stats.Effects.DodgeChance)
-	for i, id := range w.SkillIDs {
-		if c.Proficiency[c.WeaponID] >= w.UnlockAt[i] {
-			sheet.SkillIDs = append(sheet.SkillIDs, id)
-		}
-	}
+	sheet.SkillIDs = s.equippedSkills(c, w)
 	return sheet, nil
 }

@@ -115,8 +115,44 @@ main,
   margin: 0.25rem 0;
 }
 
+#sheet-skills {
+  padding: 0;
+  list-style: none;
+}
+
+.skill {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.35rem 0;
+}
+
 .skill.locked {
   color: var(--muted);
+}
+
+#town-profile h2 {
+  font-size: 1rem;
+  margin: 0.75rem 0 0.25rem;
+}
+
+.profile {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#stats-title {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+}
+
+#stats {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.95rem;
 }
 
 #start-form {

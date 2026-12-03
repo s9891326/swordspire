@@ -64,6 +64,19 @@ type characterBody struct {
 	Proficiency   int             `json:"proficiency"` // 目前武器的熟練度
 	Forging       int             `json:"forging"`     // 鍛造熟練度
 	Skills        []skillBody     `json:"skills"`      // 目前武器的所有劍技
+	SkillSlots    int             `json:"skill_slots"` // 劍技欄位數
+	// Proficiencies 是各武器的熟練度，包含沒有練過的武器。
+	Proficiencies []proficiencyBody `json:"proficiencies"`
+	Record        Record            `json:"record"`
+}
+
+type proficiencyBody struct {
+	Weapon namedBody `json:"weapon"`
+	Points int       `json:"points"`
+}
+
+type loadoutRequest struct {
+	Skills []string `json:"skills"`
 }
 
 type namedBody struct {
@@ -82,6 +95,7 @@ type skillBody struct {
 	namedBody
 	UnlockAt int  `json:"unlock_at"`
 	Unlocked bool `json:"unlocked"`
+	Equipped bool `json:"equipped"` // 已放進劍技欄
 }
 
 func (a *api) character(w http.ResponseWriter, r *http.Request) {
@@ -152,6 +166,28 @@ func (a *api) equip(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, a.opts.Characters.body(sheet))
 }
 
+func (a *api) loadout(w http.ResponseWriter, r *http.Request) {
+	identity, err := a.service.Authenticate(r.Context(), Token(r))
+	if err != nil {
+		writeFailure(w, err)
+		return
+	}
+	var in loadoutRequest
+	if !readJSON(w, r, &in, "內容必須是含字串陣列 skills 的 JSON 物件") {
+		return
+	}
+	if in.Skills == nil {
+		writeFailure(w, &InputError{Message: "缺少 skills"})
+		return
+	}
+	sheet, err := a.opts.Characters.SetLoadout(r.Context(), identity.Account.ID, in.Skills)
+	if err != nil {
+		writeFailure(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, a.opts.Characters.body(sheet))
+}
+
 // body 把角色轉成回應內容，附上顯示用的名稱。
 func (s *Characters) body(sheet Sheet) characterBody {
 	weapon := s.content.Weapons[sheet.WeaponID]
@@ -164,8 +200,14 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		Coins:       sheet.Coins,
 		Items:       []itemBody{},
 		Proficiency: sheet.Proficiency[sheet.WeaponID], Forging: sheet.Forging,
-		Skills:    []skillBody{},
-		Equipment: []equipmentBody{},
+		Skills:     []skillBody{},
+		Equipment:  []equipmentBody{},
+		SkillSlots: s.content.Character.SkillSlots, Record: sheet.Record,
+	}
+	for _, id := range slices.Sorted(maps.Keys(s.content.Weapons)) {
+		out.Proficiencies = append(out.Proficiencies, proficiencyBody{
+			Weapon: namedBody{ID: id, Name: s.content.Weapons[id].Name}, Points: sheet.Proficiency[id],
+		})
 	}
 	for _, e := range sheet.Equipment {
 		item := s.content.Items[e.ItemID]
@@ -200,7 +242,8 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		out.Skills = append(out.Skills, skillBody{
 			namedBody: namedBody{ID: id, Name: s.content.Skills[id].Name},
 			UnlockAt:  weapon.UnlockAt[i],
-			Unlocked:  slices.Contains(sheet.SkillIDs, id),
+			Unlocked:  sheet.Proficiency[sheet.WeaponID] >= weapon.UnlockAt[i],
+			Equipped:  slices.Contains(sheet.SkillIDs, id),
 		})
 	}
 	return out

@@ -69,6 +69,7 @@ const (
   floors: [{monsters: [wolf]}]
 - id: character
   base: {hp: 100, sp: 50, strength: 5, agility: 6}
+  skill_slots: 4
   starter_items: [{item: tonic, quantity: 2}]
   per_level: {hp: 10, sp: 1, attribute_points: 3}
   level: {max: 20, exp_base: 60, exp_step: 40}
@@ -172,6 +173,7 @@ func TestLoad(t *testing.T) {
 			StarterItems: []ItemStack{{ItemID: "tonic", Quantity: 2}},
 			PerLevel:     LevelGain{HP: 10, SP: 1, AttributePoints: 3},
 			Level:        LevelCurve{Max: 20, ExpBase: 60, ExpStep: 40},
+			SkillSlots:   4,
 		},
 		Items: map[string]Item{
 			"fang": {ID: "fang", Name: "狼牙", Kind: KindMaterial, Rarity: RarityCommon},

@@ -196,6 +196,8 @@ type CharacterRules struct {
 	Base     BaseStats
 	PerLevel LevelGain
 	Level    LevelCurve
+	// SkillSlots 是劍技欄位數（CHR-05）。
+	SkillSlots int
 	// StarterItems 是建立角色時持有的素材與消耗品。
 	StarterItems []ItemStack
 	// Forging 是鍛造熟練度的數值。
@@ -547,7 +549,7 @@ func parseAttributeRules(parent *object, key string) AttributeRules {
 }
 
 func parseCharacterRules(o *object, c *Content) CharacterRules {
-	r := CharacterRules{StarterItems: parseStarterItems(o, c), Forging: parseForging(o), Enhance: parseEnhance(o, c), Upkeep: parseUpkeep(o)}
+	r := CharacterRules{SkillSlots: o.integer("skill_slots", 1), StarterItems: parseStarterItems(o, c), Forging: parseForging(o), Enhance: parseEnhance(o, c), Upkeep: parseUpkeep(o)}
 	if b := o.object("base"); b != nil {
 		r.Base = BaseStats{
 			HP: b.integer("hp", 1), SP: b.integer("sp", 0),

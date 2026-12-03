@@ -65,7 +65,35 @@ export interface Character {
   proficiency: number;
   /** 鍛造熟練度；舊資料沒有這個欄位。 */
   forging?: number;
-  skills: (Option & { unlock_at: number; unlocked: boolean })[];
+  /** equipped 是已放進劍技欄。 */
+  skills: (Option & { unlock_at: number; unlocked: boolean; equipped: boolean })[];
+  /** 劍技欄位數。 */
+  skill_slots: number;
+  /** 各武器的熟練度，包含沒有練過的武器。 */
+  proficiencies: { weapon: Option; points: number }[];
+  record: CharacterRecord;
+}
+
+/** 角色累積的戰鬥紀錄。 */
+export interface CharacterRecord {
+  clears: number;
+  wipes: number;
+  /** 0 代表還沒通過任何一層。 */
+  highest_floor: number;
+  damage: number;
+  taken: number;
+  parries: number;
+  switches: number;
+}
+
+/** 一位角色整趟的戰後統計。 */
+export interface Stat {
+  id: string;
+  name: string;
+  damage: number;
+  parries: number;
+  taken: number;
+  switches: number;
 }
 
 export interface Act {
@@ -126,6 +154,8 @@ export interface Update {
   lines: Line[];
   /** 分出勝負後附上。 */
   settlement?: Settlement;
+  /** 全隊整趟的戰後統計，這趟結束後附上。 */
+  stats?: Stat[];
 }
 
 /** 戰鬥結束後角色取得與變化的內容。 */
