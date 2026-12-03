@@ -1,6 +1,6 @@
 // 整備點畫面：本趟收穫、自己的模式，隊長可按繼續或回城。操作只送出意圖。
 import { restLines } from "./character.ts";
-import { byId, make } from "./dom.ts";
+import { byId, make, reveal } from "./dom.ts";
 import type { BattleMode, Fighter, Intermission } from "./protocol.ts";
 
 type Send = (type: string, data: object) => void;
@@ -28,7 +28,9 @@ export interface RestView {
 /** 重畫整備點；不在整備點時隱藏。 */
 export function renderRest(view: RestView): void {
   const { rest } = view;
-  byId("rest").hidden = rest === null;
+  const panel = byId("rest");
+  const appeared = Boolean(panel.hidden);
+  panel.hidden = rest === null;
   if (!rest) return;
   byId("rest-title").textContent = `整備點：第 ${rest.cleared} 層已通過`;
   byId("rest-haul").replaceChildren(...restLines(rest).map((line) => make("li", "", line)));
@@ -40,4 +42,5 @@ export function renderRest(view: RestView): void {
   byId<HTMLButtonElement>("rest-continue").textContent = rest.next > 0 ? `繼續上一層（第 ${rest.next} 層）` : "已到目前最高層";
   byId<HTMLButtonElement>("rest-continue").disabled = !view.connected || view.delayMs > 0 || rest.next === 0;
   byId<HTMLButtonElement>("rest-return").disabled = !view.connected;
+  reveal(panel, appeared);
 }
