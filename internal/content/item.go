@@ -51,18 +51,20 @@ type Effect string
 
 // 消耗品效果。
 const (
-	EffectHeal       Effect = "heal"        // 回復自己的 HP
-	EffectRevive     Effect = "revive"      // 救起倒地的隊友
-	EffectCurePoison Effect = "cure_poison" // 解毒；中毒狀態實作前戰鬥中不使用
+	EffectHeal   Effect = "heal"   // 回復自己的 HP
+	EffectRevive Effect = "revive" // 救起倒地的隊友
+	EffectCure   Effect = "cure"   // 解除自己或隊友的狀態異常
 )
 
-var effects = []Effect{EffectHeal, EffectRevive, EffectCurePoison}
+var effects = []Effect{EffectHeal, EffectRevive, EffectCure}
 
 // Consumable 是消耗品的使用數值。時間單位是 tick。
 type Consumable struct {
 	Effect Effect
-	// Ratio 是回復或起身的 HP 佔最大 HP 的比例；解毒藥沒有這個數值。
-	Ratio    float64
+	// Ratio 是回復或起身的 HP 佔最大 HP 的比例；解除狀態的道具沒有這個數值。
+	Ratio float64
+	// Cures 是生效時解除的狀態異常；回復道具可省略。
+	Cures    []Status
 	Windup   int // 下指令到生效
 	Recovery int // 生效後的硬直
 	Cooldown int // 自下指令起算
@@ -187,6 +189,12 @@ func parseConsumable(parent *object, key string) *Consumable {
 	}
 	if c.Effect == EffectHeal || c.Effect == EffectRevive {
 		c.Ratio = o.chance("ratio")
+	}
+	if c.Effect == EffectHeal || c.Effect == EffectCure {
+		c.Cures = o.statusList("cures")
+	}
+	if c.Effect == EffectCure && len(c.Cures) == 0 {
+		o.failField("cures", "至少需要一種狀態異常")
 	}
 	c.Windup = o.integer("windup", 1)
 	c.Recovery = o.integer("recovery", 0)

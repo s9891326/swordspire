@@ -17,6 +17,7 @@
   parryable: true
   blockable: false
   target: single
+  inflict: {status: bleed, chance: 0.25}
 
 - id: sweeping_claw
   name: 橫掃爪
@@ -50,6 +51,7 @@
   parryable: true
   blockable: true
   target: single
+  inflict: {status: stun, chance: 0.25}
 
 - id: stone_stomp
   name: 碎岩踏地
@@ -66,6 +68,7 @@
   parryable: false
   blockable: true
   target: area
+  inflict: {status: paralysis, chance: 0.25}
 
 - id: tusk_charge
   name: 獠牙衝鋒
@@ -98,6 +101,7 @@
   parryable: true
   blockable: true
   target: area
+  inflict: {status: poison, chance: 0.35}
 
 # 裂牙獸王（第 5 層 BOSS）。大招（heavy）前搖 20～40 tick。
 - id: rending_claw
@@ -115,6 +119,7 @@
   parryable: true
   blockable: true
   target: area
+  inflict: {status: bleed, chance: 0.2}
 
 - id: king_pounce
   name: 獸王撲咬
@@ -147,6 +152,7 @@
   parryable: false
   blockable: true
   target: area
+  inflict: {status: stun, chance: 0.4}
 
 - id: frenzied_claws
   name: 狂亂連爪

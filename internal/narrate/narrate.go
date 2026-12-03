@@ -88,6 +88,8 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 			return "", "", nil
 		case e.Telegraph != "":
 			key, category = "telegraph", Warning
+		case e.Combo:
+			key = "combo_start"
 		default:
 			key = "attack_start"
 		}
@@ -134,6 +136,12 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 		key, category = "summoned", Warning
 	case combat.EventLastHit:
 		key, category = "last_hit", System
+	case combat.EventStatusApplied:
+		key, category = "status_applied", n.setback(e.ActorID)
+	case combat.EventStatusDamage:
+		key, category = "status_damage", n.setback(e.ActorID)
+	case combat.EventStatusEnded:
+		key = "status_" + string(e.Cause)
 	case combat.EventModeChanged:
 		key, category = "mode_changed", System
 	case combat.EventBattleEnded:
@@ -164,7 +172,7 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 	}
 	// 起身事件的 HP 屬於行動者，其他事件屬於目標。
 	hpOwner := e.TargetID
-	if e.Kind == combat.EventRevived {
+	if e.Kind == combat.EventRevived || e.Kind == combat.EventStatusDamage {
 		hpOwner = e.ActorID
 	}
 	marks := ""
@@ -189,9 +197,17 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 		"telegraph": e.Telegraph,
 		"line":      e.Line,
 		"part":      e.Part,
+		"status":    n.statusName(e.Status),
 
 		"marks": marks,
 	}
+}
+
+func (n *Narrator) statusName(s content.Status) string {
+	if s == "" {
+		return ""
+	}
+	return n.label("label_status_" + string(s))
 }
 
 func (n *Narrator) name(id string) string {

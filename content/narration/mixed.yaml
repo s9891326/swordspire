@@ -1,5 +1,5 @@
 # 「混合」戰報風格（預設）。每種事件至少 3 種句型，依該事件出現次數輪用。
-# 代換欄位：{actor} {target} {skill} {motion} {damage} {heal} {hp} {max_hp} {telegraph} {line} {marks} {part}
+# 代換欄位：{actor} {target} {skill} {motion} {damage} {heal} {hp} {max_hp} {telegraph} {line} {marks} {part} {status}
 # 以招架、迴避為主詞的事件，{actor} 是防守方、{target} 是出招方。
 - id: mixed
   name: 混合
@@ -8,6 +8,30 @@
       - "⚔ {actor}盯住{target}，擺開架勢準備出手 [{skill}]"
       - "⚔ {actor}重心一沉，朝{target}逼近 [{skill}]"
       - "⚔ {actor}吸了一口氣，鋒芒直指{target} [{skill}]"
+    combo_start:
+      - "⚔ {actor}不等架勢收盡，順勢朝{target}接上下一招 [{skill}・連擊]"
+      - "⚔ {actor}借著餘勁一轉，追擊{target} [{skill}・連擊]"
+      - "⚔ 一氣呵成！{actor}的第二波攻勢直逼{target} [{skill}・連擊]"
+    status_applied:
+      - "⚠ {actor}被{target}打得陷入{status} [{status}]"
+      - "⚠ {target}的攻勢留下後患，{actor}{status}了 [{status}]"
+      - "⚠ {actor}身形一滯，{target}造成的{status}開始發作 [{status}]"
+    status_damage:
+      - "⚠ {status}侵蝕著{actor} [{status} {damage}｜{actor} HP {hp}/{max_hp}]"
+      - "⚠ {actor}悶哼一聲，{status}又奪走了些許氣力 [{status} {damage}｜{actor} HP {hp}/{max_hp}]"
+      - "⚠ {actor}的{status}持續惡化 [{status} {damage}｜{actor} HP {hp}/{max_hp}]"
+    status_cured:
+      - "✚ 藥力化開，{actor}的{status}解除了 [{status}解除]"
+      - "✚ {actor}長舒一口氣，擺脫了{status} [{status}解除]"
+      - "✚ {actor}身上的{status}迅速消退 [{status}解除]"
+    status_expired:
+      - "◆ {actor}撐過了{status} [{status}結束]"
+      - "◆ {actor}的{status}漸漸退去 [{status}結束]"
+      - "◆ {actor}甩了甩手腳，{status}已經過去 [{status}結束]"
+    status_woken:
+      - "◆ 這一擊反倒讓{actor}清醒過來 [{status}解除]"
+      - "◆ 劇痛襲來，{actor}猛然回神 [{status}解除]"
+      - "◆ {actor}在衝擊中找回了意識 [{status}解除]"
     telegraph:
       - "⚠ {telegraph}——目標是{target} [{actor} {skill}]"
       - "⚠ {telegraph}，殺氣鎖住了{target} [{actor} {skill}]"
@@ -113,6 +137,10 @@
       - "◆ 隊伍全員倒地，這趟爬塔到此為止 [全滅]"
       - "◆ 再也沒有人站得起來，眼前只剩一片黑暗 [全滅]"
       - "◆ 敵人的身影越來越模糊，隊伍全軍覆沒 [全滅]"
+    label_status_poison: ["中毒"]
+    label_status_bleed: ["出血"]
+    label_status_paralysis: ["麻痺"]
+    label_status_stun: ["暈眩"]
     label_basic_attack: ["普通攻擊"]
     label_area: ["所有人"]
     label_critical: ["・暴擊"]

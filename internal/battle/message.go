@@ -84,8 +84,10 @@ type Fighter struct {
 	SP    int    `json:"sp"`
 	MaxSP int    `json:"max_sp"`
 	Phase string `json:"phase"`
-	Mode  string `json:"mode,omitempty"`   // 怪物沒有戰鬥模式
-	Act   *Act   `json:"action,omitempty"` // 只在攻擊的前搖與判定中
+	Mode  string `json:"mode,omitempty"` // 怪物沒有戰鬥模式
+	// Statuses 是目前的狀態異常名稱；沒有時省略。
+	Statuses []string `json:"statuses,omitempty"`
+	Act      *Act     `json:"action,omitempty"` // 只在攻擊的前搖與判定中
 	// Parts 是怪物可破壞的部位；沒有部位時省略。
 	Parts []Part `json:"parts,omitempty"`
 }

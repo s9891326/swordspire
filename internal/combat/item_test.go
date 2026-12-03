@@ -152,7 +152,7 @@ func TestItemRejected(t *testing.T) {
 		reason  RejectReason
 	}{
 		{use("none", ""), RejectUnknownItem},
-		{use("potion", "b"), RejectInvalidTarget},
+		{use("potion", "wolf"), RejectInvalidTarget},
 		{use("crystal", "b"), RejectInvalidTarget},    // 沒倒地
 		{use("crystal", "a"), RejectInvalidTarget},    // 自己
 		{use("crystal", "wolf"), RejectInvalidTarget}, // 敵人
@@ -241,9 +241,9 @@ func TestReviveAfterInterrupt(t *testing.T) {
 }
 
 func TestItemFromContent(t *testing.T) {
-	def := content.Item{ID: "x", Consumable: &content.Consumable{Effect: content.EffectCurePoison, Windup: 1}}
-	if _, ok := ItemFromContent(def, 1); ok {
-		t.Error("解毒藥在戰鬥中用不到")
+	def := content.Item{ID: "x", Consumable: &content.Consumable{Effect: content.EffectCure, Cures: []content.Status{content.StatusPoison}, Windup: 1}}
+	if item, ok := ItemFromContent(def, 1); !ok || item.validate() != nil {
+		t.Errorf("解除狀態的道具 = %+v", item)
 	}
 	if _, ok := ItemFromContent(content.Item{ID: "pelt"}, 1); ok {
 		t.Error("素材不是戰鬥道具")

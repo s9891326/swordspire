@@ -87,6 +87,8 @@ export interface Fighter {
   max_sp: number;
   phase: string;
   mode?: string;
+  /** 目前的狀態異常名稱；沒有時省略。 */
+  statuses?: string[];
   action?: Act;
   /** 怪物可破壞的部位；沒有部位時省略。 */
   parts?: Part[];

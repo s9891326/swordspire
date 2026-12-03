@@ -82,6 +82,7 @@ const phaseNames: Record<string, string> = {
   recovery: "收招",
   guard: "架勢",
   broken: "破綻",
+  stunned: "暈眩",
   defeated: "倒地",
 };
 
@@ -98,9 +99,10 @@ export function modeName(mode: string): string {
   return modeNames[mode] ?? mode;
 }
 
-/** 狀態列文字：階段，進行中的攻擊另附招式名稱。 */
+/** 狀態列文字：階段，進行中的攻擊另附招式名稱；有狀態異常時附在最後。 */
 export function statusText(f: Fighter): string {
-  return f.action ? `${phaseName(f.phase)}・${f.action.name}` : phaseName(f.phase);
+  const text = f.action ? `${phaseName(f.phase)}・${f.action.name}` : phaseName(f.phase);
+  return f.statuses?.length ? `${text}｜${f.statuses.join("、")}` : text;
 }
 
 /** 部位列文字：未破壞顯示剩餘耐久，破壞後標示已破壞。 */

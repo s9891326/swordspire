@@ -33,6 +33,10 @@ type Skill struct {
 	PartMultiplier float64
 	// Summon 非 nil 時，這個招式在判定時召喚小怪而不造成傷害；必須是範圍招式。
 	Summon *Summon
+	// Inflict 非 nil 時，命中（未被格擋）有機會施加狀態異常。
+	Inflict *Inflict
+	// ComboFrom 是可接續的招式：它們的硬直尾段可直接施放本招並縮短前搖。
+	ComboFrom []string
 }
 
 // Summon 是召喚招式的內容：判定時加入 Count 隻 MonsterID，施放者名下同時最多 Max 隻。
@@ -83,6 +87,7 @@ type AutoRules struct {
 	DefendBlockBonus     float64
 	DefenderTargetChance float64 // 怪物單體攻擊指向自動防禦者的機率
 	PotionHPRatio        float64 // HP 比例低於此值時自動喝回復藥水
+	BleedPotionHPRatio   float64 // 出血中 HP 比例低於此值時就使用回復藥水止血
 }
 
 // CombatRules 是整場戰鬥共用的數值。
@@ -113,6 +118,9 @@ type CombatRules struct {
 	Attributes AttributeRules
 	// Floors 依序是第 1 層起每層的敵人；超出清單的樓層尚無內容。
 	Floors []Floor
+	// Status 與 Combo 是狀態異常與連擊的數值。
+	Status StatusRules
+	Combo  ComboRules
 	// BossEvery 是每隔幾層有一隻樓層 BOSS，擊敗後解鎖下一個起始層。
 	BossEvery    int
 	PartyScaling PartyScaling
@@ -246,6 +254,7 @@ const (
 
 func parseSkill(o *object, id string) Skill {
 	s := parseSkillFields(o, id)
+	parseCombatExtras(o, &s)
 	if _, ok := o.fields["part_multiplier"]; ok {
 		s.PartMultiplier = o.positive("part_multiplier")
 	}
@@ -437,6 +446,8 @@ func parseCombatRules(o *object, c *Content) CombatRules {
 	r.Parry = parseReaction(o, "parry")
 	r.Block = parseBlock(o, "block")
 	r.Auto = parseAutoRules(o, "auto")
+	r.Status = parseStatusRules(o, "status")
+	r.Combo = parseComboRules(o, "combo")
 	r.Damage = parseDamageRules(o, "damage")
 	r.Attributes = parseAttributeRules(o, "attributes")
 	r.PartyScaling = parsePartyScaling(o, "party_scaling")
@@ -575,7 +586,16 @@ func parseAutoRules(parent *object, key string) AutoRules {
 		DefendBlockBonus:     o.ratio("defend_block_bonus"),
 		DefenderTargetChance: o.ratio("defender_target_chance"),
 		PotionHPRatio:        o.ratio("potion_hp_ratio"),
+		BleedPotionHPRatio:   optionalRatio(o, "bleed_potion_hp_ratio"),
 	}
+}
+
+// optionalRatio 讀取 0 到 1 的比例；省略時為 0。
+func optionalRatio(o *object, key string) float64 {
+	if _, ok := o.fields[key]; !ok {
+		return 0
+	}
+	return o.ratio(key)
 }
 
 func parseReaction(parent *object, key string) Reaction {

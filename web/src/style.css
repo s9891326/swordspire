@@ -159,7 +159,8 @@ main,
   color: var(--enemy);
 }
 
-.fighter[data-phase="broken"] {
+.fighter[data-phase="broken"],
+.fighter[data-phase="stunned"] {
   border-color: var(--warning);
 }
 

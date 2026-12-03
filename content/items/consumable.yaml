@@ -4,7 +4,7 @@
   price: 30
   sell_price: 10
   kind: consumable
-  consumable: {effect: heal, ratio: 0.4, windup: 5, recovery: 3, cooldown: 80}
+  consumable: {effect: heal, ratio: 0.4, cures: [bleed], windup: 5, recovery: 3, cooldown: 80}
 
 - id: revive_crystal
   name: 復活水晶
@@ -13,8 +13,16 @@
   kind: consumable
   consumable: {effect: revive, ratio: 0.3, windup: 15, recovery: 5, cooldown: 100}
 
-# 中毒狀態實作前（CBT-13）只能持有，戰鬥中不會使用。
 - id: antidote
   name: 解毒藥
+  price: 40
+  sell_price: 12
   kind: consumable
-  consumable: {effect: cure_poison, windup: 5, recovery: 3, cooldown: 80}
+  consumable: {effect: cure, cures: [poison], windup: 5, recovery: 3, cooldown: 80}
+
+- id: loosening_salve
+  name: 舒筋藥膏
+  price: 40
+  sell_price: 12
+  kind: consumable
+  consumable: {effect: cure, cures: [paralysis], windup: 5, recovery: 3, cooldown: 80}

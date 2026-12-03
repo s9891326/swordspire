@@ -122,7 +122,7 @@ func (b *Battle) acceptDefense(actor *fighter, e Event) Event {
 		reaction = actor.Defenses.Parry
 	}
 	switch block := actor.Defenses.Block; {
-	case reaction != nil:
+	case reaction != nil && !actor.has(content.StatusParalysis):
 		windup, next.window, next.recovery = reaction.Windup, reaction.Window, reaction.Recovery
 		cost, need = reaction.SPCost, reaction.SPCost
 	case e.Command == CommandBlock && block != nil:
@@ -166,6 +166,8 @@ func (b *Battle) expire(f *fighter) []Event {
 	switch f.Phase {
 	case PhaseRecovery, PhaseBroken:
 		return []Event{b.ready(f)}
+	case PhaseStunned:
+		return b.clearStun(f, CauseExpired)
 	case PhaseWindup:
 		if f.action.kind.defensive() {
 			f.Phase = PhaseGuard
@@ -212,6 +214,7 @@ func (b *Battle) parry(actor, target *fighter) []Event {
 		return nil
 	}
 	actor.Phase = PhaseBroken
+	actor.chain = chain{}
 	actor.PhaseEnd = end
 	actor.TargetID = ""
 	actor.brokenAt, actor.parriers, actor.switched = b.tick, []*fighter{target}, false

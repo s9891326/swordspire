@@ -1,6 +1,10 @@
 package combat
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/s9891326/swordspire/internal/content"
+)
 
 // CommandKind 是指令種類。
 type CommandKind string
@@ -57,6 +61,9 @@ const (
 	EventLastHit         EventKind = "last_hit"         // ActorID 一擊擊倒了 TargetID，得到最後一擊獎勵
 	EventItemUsed        EventKind = "item_used"        // ActorID 的道具對 TargetID 生效
 	EventBattleEnded     EventKind = "battle_ended"     // 戰鬥結束，勝方是 Team
+	EventStatusApplied   EventKind = "status_applied"   // ActorID 因 TargetID 陷入 Status
+	EventStatusDamage    EventKind = "status_damage"    // ActorID 受到 TargetID 施加的 Status 傷害，HP 為 TargetHP
+	EventStatusEnded     EventKind = "status_ended"     // ActorID 的 Status 結束，原因見 Cause
 )
 
 // RejectReason 是指令被拒絕的原因。
@@ -103,13 +110,19 @@ type Event struct {
 	Phase      int    // 只用於 EventPhaseChanged，進入的階段（從 1 起算）
 	Line       string // 只用於 EventPhaseChanged 與 EventEnraged 的台詞
 	Part       string // 只用於 EventPartBroken，被破壞的部位名稱
+	// Status 只用於狀態異常事件，Cause 只用於 EventStatusEnded。
+	Status content.Status
+	Cause  StatusCause
+	// Combo 表示 EventActionStarted 是接續連擊。
+	Combo bool
 	// MonsterID 只用於 EventSummoned，是被召喚的怪物的資料 ID。
 	MonsterID string
 }
 
 // Step 推進一個 tick 並回傳這個 tick 發生的事件，依序處理：
 //
-//  1. 處理到期的階段：硬直與破綻結束、防禦架勢生效、防禦窗口關閉。
+//  1. 處理到期的階段：硬直、破綻與暈眩結束、防禦架勢生效、防禦窗口關閉。
+//     接著依進場順序結算狀態異常的持續傷害與到期。
 //     接著到達狂暴時限的怪物狂暴。
 //  2. 依傳入順序處理指令，接著依進場順序讓可行動的怪物 AI 下指令，
 //     再依進場順序讓自動戰鬥角色下指令。攻擊被接受時，被指向的自動戰鬥角色立即決定防禦。
@@ -119,6 +132,7 @@ type Event struct {
 //     範圍攻擊打中此時所有存活的敵人。
 //     接著依進場順序讓到期的道具生效；同一 tick 倒地者的道具不生效。
 //     招架者的隊友命中先前 tick 起破綻的敵人時享有切換加成。
+//     本 tick 擲中的狀態異常在判定與道具之後才生效。
 //  4. HP 降到門檻的怪物進入下一階段。某隊未倒地者只剩自動防禦時，改為自動戰鬥。
 //  5. 依各人此時的階段回復 SP；格擋中改為消耗 SP，歸零即破防。
 //  6. 有人倒地且存活的隊伍不超過一個時戰鬥結束：勝方倒地的角色起身，送出結束事件。
@@ -130,6 +144,9 @@ func (b *Battle) Step(commands ...Command) []Event {
 
 	for _, f := range b.order {
 		events = append(events, b.expire(f)...)
+	}
+	for _, f := range b.order {
+		events = append(events, b.suffer(f)...)
 	}
 	events = append(events, b.enrage()...)
 	for _, c := range commands {
@@ -180,6 +197,7 @@ func (b *Battle) Step(commands ...Command) []Event {
 		}
 	}
 
+	events = append(events, b.afflict()...)
 	events = append(events, b.dismiss()...)
 	events = append(events, b.advancePhases()...)
 	events = append(events, b.switchModes()...)
@@ -249,8 +267,9 @@ func (b *Battle) accept(c Command) []Event {
 		e.TargetID = ""
 	}
 	target := b.byID[e.TargetID]
+	combo := b.comboable(actor, skill)
 	switch {
-	case actor.Phase != PhaseReady:
+	case actor.Phase != PhaseReady && (!combo || actor.Phase != PhaseRecovery):
 		e.Reason = RejectBusy
 	case !next.attack.Area && (target == nil || target.Team == actor.Team || target.Phase == PhaseDefeated),
 		next.attack.Area && len(b.opponents(actor)) == 0:
@@ -267,6 +286,9 @@ func (b *Battle) accept(c Command) []Event {
 			actor.readyAt[next.skillID] = b.tick + skill.Cooldown
 			actor.usedAt[next.skillID] = b.tick
 		}
+		next.attack.Windup = b.windup(actor, next.attack.Windup, combo)
+		e.Combo = combo
+		actor.chain = chain{}
 		next.hitsLeft = max(1, next.attack.Hits)
 		next.recovery = next.attack.Recovery
 		actor.action = next
@@ -318,26 +340,26 @@ func (b *Battle) resolve(actor *fighter, targets []*fighter) []Event {
 		if e.Kind != EventHit {
 			continue
 		}
+		events = append(events, b.wake(target)...)
+		if !e.Blocked {
+			b.rollInflict(actor, target)
+		}
 		if target.HP > 0 && len(target.parts) > 0 {
 			events = append(events, b.damageParts(actor, target, e.Damage)...)
 		}
 		switch {
 		case target.HP == 0:
-			target.State = State{SP: target.SP, Phase: PhaseDefeated}
-			target.killer = actor.ID
-			events = append(events, Event{Tick: b.tick, Kind: EventDefeated, ActorID: target.ID})
-			if target.LastHit {
-				events = append(events, Event{Tick: b.tick, Kind: EventLastHit, ActorID: actor.ID, TargetID: target.ID})
-			}
+			events = append(events, b.fell(target, actor.ID)...)
 		// 本 tick 就要判定的動作已不算前搖。
 		case target.Phase == PhaseWindup && target.PhaseEnd > b.tick && target.action.attack.Interruptible:
 			events = append(events, target.event(b.tick, EventInterrupted, actor.ID))
+			target.chain = chain{}
 			events = append(events, b.recover(target)...)
 		}
 	}
 
 	// 被招架的攻擊取消剩餘段數；同一 tick 內已被擊敗的攻擊者不再有後續階段。
-	if parried || actor.Phase == PhaseDefeated {
+	if parried || actor.Phase == PhaseDefeated || actor.Phase == PhaseStunned {
 		return events
 	}
 	actor.action.hitsLeft--
@@ -352,7 +374,23 @@ func (b *Battle) resolve(actor *fighter, targets []*fighter) []Event {
 		actor.PhaseEnd = b.tick + actor.action.attack.HitInterval
 		return events
 	}
+	if id := actor.action.skillID; id != "" {
+		actor.chain = chain{skillID: id, end: b.tick + actor.action.recovery}
+	}
 	return append(events, b.recover(actor)...)
+}
+
+// fell 讓 HP 歸零的 f 倒地；killer 是造成最後傷害的參戰者。
+func (b *Battle) fell(f *fighter, killer string) []Event {
+	f.State = State{SP: f.SP, Phase: PhaseDefeated}
+	f.killer = killer
+	f.chain = chain{}
+	clear(f.ailments)
+	events := []Event{{Tick: b.tick, Kind: EventDefeated, ActorID: f.ID}}
+	if f.LastHit {
+		events = append(events, Event{Tick: b.tick, Kind: EventLastHit, ActorID: killer, TargetID: f.ID})
+	}
+	return events
 }
 
 // opponents 依進場順序回傳 f 所有存活的敵人。

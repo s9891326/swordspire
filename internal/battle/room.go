@@ -868,6 +868,9 @@ func (r *Room) states() []Fighter {
 			HP: state.HP, MaxHP: f.MaxHP, SP: state.SP, MaxSP: f.MaxSP,
 			Phase: string(state.Phase), Mode: string(r.modes[f.ID]),
 		}
+		for _, s := range r.battle.Statuses(f.ID) {
+			out[i].Statuses = append(out[i].Statuses, r.content.Template(content.StyleMixed, "label_status_"+string(s), 0))
+		}
 		for _, p := range r.battle.Parts(f.ID) {
 			out[i].Parts = append(out[i].Parts, Part{ID: p.ID, Name: p.Name, HP: p.HP, MaxHP: p.MaxHP, Broken: p.Broken})
 		}
