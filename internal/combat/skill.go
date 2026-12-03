@@ -16,6 +16,8 @@ type Skill struct {
 	Cooldown Tick
 	// Telegraph 是開始施放時附在事件上的預兆文字，沒有預兆時為空。
 	Telegraph string
+	// ComboFrom 是可接續的劍技 ID。
+	ComboFrom []string
 }
 
 // SkillFromContent 將資料檔的招式轉成引擎使用的定義。
@@ -36,8 +38,12 @@ func SkillFromContent(s content.Skill) Skill {
 
 			PartMultiplier: s.PartMultiplier,
 		},
-		SPCost:   s.SPCost,
-		Cooldown: Tick(s.Cooldown),
+		SPCost:    s.SPCost,
+		Cooldown:  Tick(s.Cooldown),
+		ComboFrom: s.ComboFrom,
+	}
+	if s.Inflict != nil {
+		skill.Attack.Inflict, skill.Attack.InflictChance = s.Inflict.Status, s.Inflict.Chance
 	}
 	if s.Summon != nil {
 		skill.Attack.SummonID, skill.Attack.SummonCount, skill.Attack.SummonMax = s.Summon.MonsterID, s.Summon.Count, s.Summon.Max

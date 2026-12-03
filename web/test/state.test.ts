@@ -69,6 +69,7 @@ test("倒數依本地時間推算且不為負", () => {
 test("狀態文字與血條比例", () => {
   assert.equal(statusText(hero), "待機");
   assert.equal(statusText(wolf), "蓄勢・撲咬");
+  assert.equal(statusText({ ...hero, statuses: ["中毒", "出血"] }), "待機｜中毒、出血");
   assert.equal(percent(50, 200), 25);
   assert.equal(percent(-1, 200), 0);
   assert.equal(percent(1, 0), 0);

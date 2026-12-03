@@ -48,6 +48,9 @@ type Rules struct {
 	// PartPerStrength 是超過 StrengthBaseline 的每點力量讓部位傷害增加的比例。
 	PartPerStrength  float64
 	StrengthBaseline int
+	// Status 是狀態異常的數值；Combo 是連擊的數值。
+	Status content.StatusRules
+	Combo  content.ComboRules
 }
 
 // RulesFromContent 將資料檔的戰鬥數值轉成引擎使用的定義。
@@ -71,6 +74,9 @@ func RulesFromContent(r content.CombatRules) Rules {
 
 		PartPerStrength:  r.Attributes.PartPerStrength,
 		StrengthBaseline: r.Attributes.StrengthBaseline,
+
+		Status: r.Status,
+		Combo:  r.Combo,
 	}
 }
 
@@ -92,6 +98,9 @@ type Attack struct {
 	SummonID    string
 	SummonCount int
 	SummonMax   int
+	// Inflict 非空時，命中且未被格擋時以 InflictChance 的機率施加狀態異常。
+	Inflict       content.Status
+	InflictChance float64
 }
 
 // Fighter 是參戰者進場時的設定。
@@ -132,6 +141,8 @@ type Fighter struct {
 	Summons map[string]Fighter
 	// LastHit 為 true 時，這隻怪物被擊倒會送出最後一擊事件。
 	LastHit bool
+	// Immune 是不會陷入的狀態異常。
+	Immune []content.Status
 }
 
 // ParryBoost 是招架成功後的攻擊提升。
@@ -160,6 +171,7 @@ const (
 	PhaseDefeated Phase = "defeated"
 	PhaseGuard    Phase = "guard"
 	PhaseBroken   Phase = "broken"
+	PhaseStunned  Phase = "stunned" // 暈眩中，不能行動
 )
 
 // State 是參戰者目前的狀態。
@@ -169,7 +181,7 @@ type State struct {
 	Phase Phase
 	// PhaseEnd 是目前階段結束的 tick：攻擊的前搖與判定中為下一段判定的 tick，
 	// 防禦前搖為架勢生效的 tick，迴避與招架架勢為窗口關閉的 tick，
-	// 硬直與破綻時為結束的 tick；其他階段（含格擋架勢）為 0。
+	// 硬直、破綻與暈眩時為結束的 tick；其他階段（含格擋架勢）為 0。
 	PhaseEnd Tick
 	TargetID string // 單體攻擊的前搖與判定中鎖定的目標
 }
@@ -186,9 +198,12 @@ type fighter struct {
 	parried       bool // 本 tick 招架成功
 	boostedUntil  Tick // 招架後攻擊提升的最後一個 tick；0 表示從未招架成功
 	// 以下描述最近一次破綻，只在 PhaseBroken 時有意義。
-	brokenAt Tick       // 破綻開始的 tick
-	parriers []*fighter // 造成這次破綻的招架者
-	switched bool       // 這次破綻已有隊友接手
+	brokenAt   Tick       // 破綻開始的 tick
+	parriers   []*fighter // 造成這次破綻的招架者
+	switched   bool       // 這次破綻已有隊友接手
+	ailments   []ailment  // 依 content.Statuses 的順序；until 為 0 表示沒有該狀態
+	stunImmune Tick       // 這個 tick 之前不會再次暈眩
+	chain      chain      // 最近一次打完、可接續連擊的劍技
 	// 以下只用於怪物 AI。
 	usedAt  map[string]Tick // 劍技 ID → 最近一次施放的 tick
 	phase   int             // 已進入的後續階段數
@@ -223,6 +238,8 @@ type Battle struct {
 	tick  Tick
 	order []*fighter // 進場順序，決定同一 tick 內的處理順序
 	byID  map[string]*fighter
+	// afflicting 是本 tick 判定中擲中、等到 tick 末段才生效的狀態異常。
+	afflicting []affliction
 	// ended 表示已分出勝負；winner 是勝方隊伍，同歸於盡時為空。
 	ended  bool
 	winner string
@@ -261,6 +278,7 @@ func (b *Battle) enlist(f Fighter) *fighter {
 		itemReadyAt: map[string]Tick{},
 		usedAt:      map[string]Tick{},
 		threat:      map[string]int{},
+		ailments:    make([]ailment, len(content.Statuses)),
 	}
 	for _, p := range f.Parts {
 		entry.parts = append(entry.parts, partState{Part: p, hp: p.MaxHP})
@@ -317,6 +335,9 @@ func (r Rules) validate() error {
 		return errors.New("切換倍率必須至少為 1，回復的 SP 不可為負")
 	case !within(r.ReviveRatio, 0, 1):
 		return errors.New("起身 HP 比例必須介於 0 到 1")
+	}
+	if err := r.validateStatus(); err != nil {
+		return err
 	}
 	return r.Auto.validate()
 }
@@ -401,7 +422,7 @@ func (a Attack) validate() error {
 	case a.Hits > 1 && a.HitInterval < 1:
 		return errors.New("多段判定的間隔必須至少 1 tick")
 	}
-	return nil
+	return a.validateInflict()
 }
 
 // within 回報 v 是否在 [lo, hi] 內；NaN 一律回報 false。

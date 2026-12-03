@@ -41,6 +41,8 @@ type Monster struct {
 	Enrage *Enrage
 	// Parts 是可破壞的部位（BOS-06）；沒有部位的怪物為空。
 	Parts []Part
+	// Immune 是這隻怪物不會陷入的狀態異常。
+	Immune []Status
 	// LastHitDrop 非 nil 時，擊倒這隻怪物的角色額外取得一件道具（BOS-08）。
 	LastHitDrop *Drop
 }
@@ -254,6 +256,7 @@ func parseMonster(o *object, id string, c *Content) Monster {
 		m.Phases = append(m.Phases, phase)
 	}
 	checkTelegraphs(m, o)
+	m.Immune = o.statusList("immune")
 	m.Parts = parseParts(o, m, c)
 
 	if en := o.optionalObject("enrage"); en != nil {

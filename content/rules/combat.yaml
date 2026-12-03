@@ -45,6 +45,15 @@
     defend_block_bonus: 0.2
     defender_target_chance: 0.8 # 怪物單體攻擊指向自動防禦者的機率
     potion_hp_ratio: 0.35 # HP 比例低於此值時自動喝回復藥水
+    bleed_potion_hp_ratio: 0.6 # 出血中 HP 比例低於此值就用回復藥水止血
+  # 狀態異常（CBT-13）。持續傷害 = 施加者（攻擊力 + 力量 × 2）× damage_ratio，無視防禦。
+  status:
+    poison: {duration: 100, interval: 10, damage_ratio: 0.2}
+    bleed: {duration: 60, interval: 10, damage_ratio: 0.2}
+    paralysis: {duration: 60, windup_multiplier: 1.5} # 另外不能招架與迴避
+    stun: {duration: 20, immunity: 60} # 受到下一次打擊時清醒
+  # 連擊（CBT-14）：硬直結束前 window tick 起（含結束的 tick）可接續招式 combo_from 列出的招式。
+  combo: {window: 4, windup_multiplier: 0.6}
   # 傷害公式
   damage:
     critical_chance: 0.1

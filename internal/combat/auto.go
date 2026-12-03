@@ -43,6 +43,8 @@ type AutoRules struct {
 	DefenderTargetChance float64
 	// PotionHPRatio 是自動使用回復道具的 HP 比例門檻，低於它才使用。
 	PotionHPRatio float64
+	// BleedPotionHPRatio 是出血中使用回復道具止血的 HP 比例門檻。
+	BleedPotionHPRatio float64
 }
 
 // AutoRulesFromContent 將資料檔的自動戰鬥數值轉成引擎使用的定義。
@@ -105,7 +107,7 @@ func (r AutoRules) validate() error {
 	if r.SPReserve < 0 {
 		return errors.New("保留的 SP 不可為負")
 	}
-	for _, p := range []float64{r.AgilityChance, r.ReactionCap, r.DefendParryBonus, r.DefendDodgeBonus, r.DefendBlockBonus, r.DefenderTargetChance, r.PotionHPRatio} {
+	for _, p := range []float64{r.AgilityChance, r.ReactionCap, r.DefendParryBonus, r.DefendDodgeBonus, r.DefendBlockBonus, r.DefenderTargetChance, r.PotionHPRatio, r.BleedPotionHPRatio} {
 		if !within(p, 0, 1) {
 			return errors.New("自動戰鬥的機率必須介於 0 到 1")
 		}
@@ -223,6 +225,10 @@ func (b *Battle) chooseDefense(f *fighter, attack Attack) (CommandKind, Tick, bo
 	succeed := func(p float64) bool { return p > 0 && b.rng.Float64() < p }
 
 	d := f.Defenses
+	// 麻痺中不能招架與迴避。
+	if f.has(content.StatusParalysis) {
+		d.Parry, d.Dodge = nil, nil
+	}
 	if r := d.Parry; r != nil && !attack.Unparryable && f.SP >= r.SPCost &&
 		succeed(agile(f.Auto.ParryChance, rules.DefendParryBonus, 0)) {
 		return CommandParry, r.Windup, true
@@ -261,6 +267,9 @@ func (b *Battle) command(f *fighter) (Command, bool) {
 		}
 		return Command{}, false
 	}
+	if f.Phase == PhaseRecovery && len(f.pending) == 0 {
+		return b.chooseCombo(f)
+	}
 	if f.Phase != PhaseReady {
 		return Command{}, false
 	}
@@ -295,6 +304,9 @@ func (b *Battle) command(f *fighter) (Command, bool) {
 
 // affords 回報 f 的 SP 是否足以使用指定的防禦動作。
 func (f *fighter) affords(kind CommandKind) bool {
+	if kind != CommandBlock && f.has(content.StatusParalysis) {
+		return false
+	}
 	switch kind {
 	case CommandParry:
 		return f.SP >= f.Defenses.Parry.SPCost
@@ -350,6 +362,7 @@ func (b *Battle) chooseInterrupt(f *fighter, enemies []*fighter) (Command, bool)
 	c := Command{ActorID: f.ID}
 	var windup Tick
 	consider := func(kind CommandKind, skillID string, w Tick) {
+		w = b.windup(f, w, skillID != "" && b.comboableID(f, skillID))
 		// 必須早於敵人的判定 tick 命中。
 		if b.tick+w < latest && (c.Kind == "" || w < windup) {
 			c.Kind, c.SkillID, windup = kind, skillID, w

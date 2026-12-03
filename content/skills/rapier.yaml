@@ -15,6 +15,7 @@
   parryable: true
   blockable: true
   target: single
+  combo_from: [shadow_step]
 
 - id: triple_thrust
   name: 三連突刺
@@ -31,6 +32,8 @@
   parryable: true
   blockable: true
   target: single
+  inflict: {status: bleed, chance: 0.2}
+  combo_from: [meteor_thrust]
 
 - id: shadow_step
   name: 掠影步
@@ -47,6 +50,7 @@
   parryable: true
   blockable: true
   target: single
+  inflict: {status: paralysis, chance: 0.25}
 
 - id: heart_pierce
   name: 貫心
@@ -63,3 +67,4 @@
   parryable: true
   blockable: true
   target: single
+  combo_from: [triple_thrust]

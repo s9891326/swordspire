@@ -32,6 +32,8 @@
   parryable: true
   blockable: true
   target: single
+  inflict: {status: bleed, chance: 0.2}
+  combo_from: [earth_splitter]
 
 - id: armor_crusher
   name: 碎甲擊
@@ -48,6 +50,7 @@
   parryable: true
   blockable: true
   target: single
+  inflict: {status: stun, chance: 0.4}
   part_multiplier: 2.0 # 對怪物部位的傷害倍率（雙手斧專長：破壞部位）
 
 - id: steel_cleave
@@ -65,4 +68,5 @@
   parryable: true
   blockable: true
   target: single
+  combo_from: [armor_crusher]
   part_multiplier: 1.5

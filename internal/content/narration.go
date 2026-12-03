@@ -24,12 +24,13 @@ type Style struct {
 var TemplateKeys = []string{
 	"attack_start", "telegraph", "block_start",
 	"hit", "hit_blocked", "missed", "missed_area", "dodged", "parried", "broken", "switched", "interrupted",
-	"guard_released", "guard_broken", "defeated", "item_start", "item_heal", "item_revive", "revived", "mode_changed", "phase_change", "enrage", "part_broken", "summoned", "last_hit", "victory", "wipe",
+	"guard_released", "guard_broken", "defeated", "item_start", "item_heal", "item_revive", "revived", "mode_changed", "phase_change", "enrage", "part_broken", "summoned", "last_hit", "combo_start", "status_applied", "status_damage", "status_cured", "status_expired", "status_woken", "victory", "wipe",
 	"label_basic_attack", "label_area", "label_critical", "label_weakness", "label_switch",
+	"label_status_poison", "label_status_bleed", "label_status_paralysis", "label_status_stun",
 }
 
 // Placeholders 是句型中可用的代換欄位，在句型裡寫成 {actor} 的形式。
-var Placeholders = []string{"actor", "target", "skill", "motion", "damage", "heal", "hp", "max_hp", "telegraph", "line", "marks", "part"}
+var Placeholders = []string{"actor", "target", "skill", "motion", "damage", "heal", "hp", "max_hp", "telegraph", "line", "marks", "part", "status"}
 
 // mixedVariants 是混合風格每種事件至少要有的句型數。
 const mixedVariants = 3

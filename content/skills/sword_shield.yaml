@@ -15,6 +15,7 @@
   parryable: true
   blockable: true
   target: single
+  combo_from: [shield_rush]
 
 - id: shield_rush
   name: 盾衝
@@ -31,6 +32,7 @@
   parryable: true
   blockable: true
   target: single
+  inflict: {status: stun, chance: 0.35}
 
 - id: twin_arc
   name: 雙弧
@@ -47,6 +49,8 @@
   parryable: true
   blockable: true
   target: single
+  inflict: {status: bleed, chance: 0.3}
+  combo_from: [crescent_slash]
 
 - id: headwind_slash
   name: 逆風斬
@@ -63,3 +67,4 @@
   parryable: true
   blockable: true
   target: single
+  combo_from: [twin_arc]

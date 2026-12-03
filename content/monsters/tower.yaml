@@ -19,6 +19,8 @@
   drops:
     - item: beetle_shell
       chance: 0.6
+    - item: loosening_salve
+      chance: 0.1
     - item: healing_potion
       chance: 0.15
     - item: revive_crystal
@@ -62,6 +64,7 @@
     attack: 55
     defense: 8
   weaknesses: [pierce]
+  immune: [stun, paralysis] # 樓層 BOSS 不會暈眩與麻痺
   moves:
     - skill: rending_claw
       weight: 3

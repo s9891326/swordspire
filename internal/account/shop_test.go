@@ -30,7 +30,7 @@ func TestShopList(t *testing.T) {
 		}
 		ids = append(ids, e.Item.ID)
 	}
-	want := "healing_potion,iron_great_axe,iron_rapier,iron_sword,leather_armor,padded_armor,revive_crystal,wooden_shield"
+	want := "antidote,healing_potion,iron_great_axe,iron_rapier,iron_sword,leather_armor,loosening_salve,padded_armor,revive_crystal,wooden_shield"
 	if got := strings.Join(ids, ","); got != want {
 		t.Errorf("商店 = %s", got)
 	}
