@@ -132,6 +132,17 @@ func WithInstant() Option {
 	return func(r *Room) { r.instant = true }
 }
 
+// Observer 接收房間的執行指標，需可由多個房間同時呼叫。
+type Observer interface {
+	// ObserveTick 記錄一個戰鬥 tick 的處理時間（引擎、事件處理與廣播），不含結算存檔。
+	ObserveTick(d time.Duration)
+}
+
+// WithObserver 讓房間回報執行指標。
+func WithObserver(o Observer) Option {
+	return func(r *Room) { r.observer = o }
+}
+
 // Subscriber 接收房間的訊息。
 type Subscriber struct {
 	ch     chan Message
@@ -181,10 +192,13 @@ type Room struct {
 	subs      map[*Subscriber]bool
 	// away 是沒有訂閱者的角色剩餘的重連 tick 數，0 代表時限已過；尚未訂閱的角色也算。
 	away    map[string]int
-	instant bool                      // 每一關立即打完
-	wear    map[string]int            // 這一關：角色 ID → 主手武器消耗的耐久
-	hits    map[string]int            // 這一關：角色 ID → 命中的段數
-	used    map[string]map[string]int // 這一關：角色 ID → 道具 ID → 消耗數量
+	instant bool // 每一關立即打完
+	// observer 為 nil 時不回報指標；saving 是累計花在結算存檔的時間。
+	observer Observer
+	saving   time.Duration
+	wear     map[string]int            // 這一關：角色 ID → 主手武器消耗的耐久
+	hits     map[string]int            // 這一關：角色 ID → 命中的段數
+	used     map[string]map[string]int // 這一關：角色 ID → 道具 ID → 消耗數量
 	// gained 是這一關的結算，total 是整趟累計的結算，以角色 ID 索引。
 	gained map[string]*Settlement
 	total  map[string]*Settlement
@@ -327,7 +341,8 @@ func (r *Room) newStage() error {
 
 // Run 推進爬塔：每收到一個 ticks 值推進一個 tick。關卡進行中推進戰鬥，整備點只計時，
 // 這趟結束後只計算重連時限。沒有人觀看的戰鬥照常進行。
-// ctx 取消，或這趟結束後沒有訂閱者、也沒有角色還能接回時返回。Run 只能呼叫一次。
+// ctx 取消，或這趟結束後沒有訂閱者、也沒有角色還能接回時返回。ctx 取消時進行中的爬塔
+// 先中止並結算（見 abort）。Run 只能呼叫一次。
 func (r *Room) Run(ctx context.Context, ticks <-chan time.Time) {
 	defer func() {
 		for s := range r.subs {
@@ -335,12 +350,13 @@ func (r *Room) Run(ctx context.Context, ticks <-chan time.Time) {
 		}
 		close(r.done)
 	}()
-	if r.instant {
+	if r.instant && ctx.Err() == nil {
 		r.fastForward(ctx)
 	}
 	for r.phase != PhaseOver || len(r.subs) > 0 || r.awaiting() {
 		select {
 		case <-ctx.Done():
+			r.abort(ctx)
 			return
 		case command := <-r.commands:
 			command()
@@ -360,6 +376,17 @@ func (r *Room) Run(ctx context.Context, ticks <-chan time.Time) {
 			}
 		}
 	}
+}
+
+// abort 在伺服器關閉時安全中止這趟爬塔（NFR-10）：先前各關尚未帶回的收穫全部入帳，
+// 全隊視為回城；進行中的關卡作廢，沒有獎勵，也不扣道具與耐久。
+func (r *Room) abort(ctx context.Context) {
+	if r.phase == PhaseOver {
+		return
+	}
+	slog.Info("中止爬塔", "floor", r.floor, "phase", r.phase)
+	r.leave(ctx, true)
+	r.publish(nil, true)
 }
 
 // awaiting 回報是否還有角色在重連時限內。
@@ -552,7 +579,17 @@ func (r *Room) do(ctx context.Context, command func()) error {
 }
 
 func (r *Room) step(ctx context.Context) {
+	defer r.measure()()
 	r.publish(r.advance(ctx), false)
+}
+
+// measure 開始計時一個 tick，回傳的函式回報扣掉結算存檔後的處理時間。
+func (r *Room) measure() func() {
+	if r.observer == nil {
+		return func() {}
+	}
+	start, saving := time.Now(), r.saving
+	return func() { r.observer.ObserveTick(time.Since(start) - (r.saving - saving)) }
 }
 
 // fastForward 不等 tick，把這一關一次打完（或打到 instantTicks 為止），再一次送出全部戰報。
@@ -563,7 +600,9 @@ func (r *Room) fastForward(ctx context.Context) {
 			break
 		}
 		r.clock++
+		done := r.measure()
 		events = append(events, r.advance(ctx)...)
+		done()
 	}
 	r.publish(events, true)
 }
@@ -751,6 +790,7 @@ func (r *Room) noteLoss(id string) {
 // save 保存各角色的結果，回傳這次保存的結算（沒有保存函式，或沒有內容且 force 為 false 時為 nil），並累計到整趟的結算。
 // 連線中斷不取消保存。
 func (r *Room) save(ctx context.Context, results []Result, force bool) []*Settlement {
+	defer func(start time.Time) { r.saving += time.Since(start) }(time.Now())
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
 	defer cancel()
 	saved := make([]*Settlement, len(r.players))

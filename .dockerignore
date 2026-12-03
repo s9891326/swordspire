@@ -1,0 +1,12 @@
+# 建置只需要原始碼與遊戲內容。
+.git
+.gitnexus
+.claude
+.vscode
+.idea
+bin
+web/node_modules
+web/dist
+.env
+.env.*
+*.dump

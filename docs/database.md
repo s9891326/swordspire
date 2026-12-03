@@ -3,8 +3,10 @@
 PostgreSQL。本機開發用根目錄的 [compose.yaml](../compose.yaml) 啟動：
 
 ```powershell
-docker compose up -d --wait
+docker compose up -d --wait db
 ```
+
+完整服務（含遊戲伺服器）的啟動方式見[非功能需求](requirements/07-non-functional.md)。
 
 伺服器用 `SWORDSPIRE_DATABASE_URL` 連線（必填），範例見 [.env.example](../.env.example)。
 
@@ -34,7 +36,7 @@ docker compose exec db pg_dump -U swordspire -d swordspire -Fc -f /tmp/swordspir
 docker compose cp db:/tmp/swordspire.dump ./swordspire.dump
 ```
 
-還原（先停止伺服器；會覆蓋目前的資料）：
+還原（先停止伺服器，容器中的用 `docker compose stop server`；會覆蓋目前的資料）：
 
 ```powershell
 docker compose cp ./swordspire.dump db:/tmp/swordspire.dump

@@ -17,20 +17,22 @@ func TestLoad(t *testing.T) {
 	}{
 		{
 			name: "預設值",
-			want: Config{Addr: "127.0.0.1:8080", LogLevel: slog.LevelInfo, ContentDir: "content", DatabaseURL: testDB, CookieSecure: true},
+			want: Config{Addr: "127.0.0.1:8080", LogLevel: slog.LevelInfo, ContentDir: "content", DatabaseURL: testDB, CookieSecure: true, MetricsAddr: "127.0.0.1:9090"},
 		},
 		{
 			name: "自訂值",
 			env: map[string]string{
 				EnvAddr: ":9000", EnvLogLevel: "debug", EnvContentDir: "/srv/content", EnvCookieSecure: "false",
+				EnvWebDir: "/srv/web", EnvMetricsAddr: "off",
 			},
-			want: Config{Addr: ":9000", LogLevel: slog.LevelDebug, ContentDir: "/srv/content", DatabaseURL: testDB},
+			want: Config{Addr: ":9000", LogLevel: slog.LevelDebug, ContentDir: "/srv/content", DatabaseURL: testDB, WebDir: "/srv/web"},
 		},
 		{
 			name: "log 等級不分大小寫",
 			env:  map[string]string{EnvLogLevel: "WARN"},
-			want: Config{Addr: "127.0.0.1:8080", LogLevel: slog.LevelWarn, ContentDir: "content", DatabaseURL: testDB, CookieSecure: true},
+			want: Config{Addr: "127.0.0.1:8080", LogLevel: slog.LevelWarn, ContentDir: "content", DatabaseURL: testDB, CookieSecure: true, MetricsAddr: "127.0.0.1:9090"},
 		},
+		{name: "指標位址格式錯誤", env: map[string]string{EnvMetricsAddr: "9090"}, wantErr: EnvMetricsAddr},
 		{name: "缺少 port", env: map[string]string{EnvAddr: "localhost"}, wantErr: EnvAddr},
 		{name: "port 非數字", env: map[string]string{EnvAddr: ":http"}, wantErr: EnvAddr},
 		{name: "port 超出範圍", env: map[string]string{EnvAddr: ":65536"}, wantErr: EnvAddr},

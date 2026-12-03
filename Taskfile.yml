@@ -19,10 +19,15 @@ tasks:
   db:
     desc: 啟動本機資料庫（等到可連線）
     cmds:
-      - docker compose up -d --wait
+      - docker compose up -d --wait db
+
+  up:
+    desc: 用 Docker Compose 建置並啟動完整服務（http://localhost:8080）
+    cmds:
+      - docker compose up -d --build --wait
 
   db:down:
-    desc: 停止資料庫（保留資料）
+    desc: 停止資料庫與容器中的伺服器（保留資料）
     cmds:
       - docker compose down
 
@@ -31,7 +36,7 @@ tasks:
     prompt: 這會刪除本機資料庫的所有資料，確定嗎？
     cmds:
       - docker compose down -v
-      - docker compose up -d --wait
+      - docker compose up -d --wait db
 
   install:
     desc: 安裝前端套件
@@ -64,6 +69,13 @@ tasks:
     cmds:
       - go test ./...
       - npm --prefix web test
+
+  load:
+    desc: 壓力測試（100 場戰鬥、600 連線，約 1 分鐘）
+    env:
+      SWORDSPIRE_LOADTEST: "1"
+    cmds:
+      - go test ./internal/gateway/ -run "TestLoad$" -count=1 -v
 
   check:
     desc: 收尾檢查（gofmt、build、vet、test、前端型別與測試）

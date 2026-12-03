@@ -15,6 +15,16 @@
 
 開發中（M2 多人組隊）。目前可在網頁上註冊登入、建立角色，觀看角色自動對戰一隻怪，累積經驗、熟練度與素材；可以建立或加入隊伍、選擇戰鬥模式，由隊長出發讓全隊一起挑戰依人數增強的敵人。
 
+## 一行啟動
+
+只需要 Docker，建置並啟動資料庫與遊戲伺服器，然後開啟 <http://localhost:8080>：
+
+```powershell
+docker compose up -d --build --wait
+```
+
+停止用 `docker compose down`（資料保留）。部署設定、指標與壓力測試見[非功能需求](docs/requirements/07-non-functional.md)。
+
 ## 啟動與測試
 
 已安裝 [go-task](https://taskfile.dev) 時，一行指令啟動資料庫、伺服器與前端，然後開啟 <http://localhost:5173> 遊玩（Ctrl+C 結束）：
@@ -28,7 +38,7 @@ task dev
 需要 Go 1.27、Node.js 24 以上與 Docker（或自備 PostgreSQL）。先啟動資料庫：
 
 ```powershell
-docker compose up -d --wait
+docker compose up -d --wait db
 ```
 
 設定資料庫連線字串（目前的終端機有效）：

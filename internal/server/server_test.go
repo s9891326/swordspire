@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"testing/fstest"
 	"time"
 )
 
@@ -33,7 +34,7 @@ func TestHandler(t *testing.T) {
 		w.WriteHeader(http.StatusAccepted)
 	}), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusCreated)
-	}))
+	}), nil)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
@@ -125,7 +126,42 @@ func TestRunServeError(t *testing.T) {
 		t.Fatalf("close: %v", err)
 	}
 
-	if err := Run(context.Background(), ln, NewHandler(http.NotFoundHandler(), http.NotFoundHandler(), http.NotFoundHandler()), time.Second); err == nil {
+	if err := Run(context.Background(), ln, NewHandler(http.NotFoundHandler(), http.NotFoundHandler(), http.NotFoundHandler(), nil), time.Second); err == nil {
 		t.Fatal("listener 已關閉時應回傳錯誤")
+	}
+}
+
+func TestStatic(t *testing.T) {
+	web, err := NewStatic(fstest.MapFS{
+		"index.html":    {Data: []byte("<title>首頁</title>")},
+		"assets/app.js": {Data: []byte("app()")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusCreated) })
+	h := NewHandler(api, api, api, web)
+	tests := []struct {
+		method, path string
+		status       int
+		body         string
+	}{
+		{http.MethodGet, "/", http.StatusOK, "<title>首頁</title>"},
+		{http.MethodGet, "/assets/app.js", http.StatusOK, "app()"},
+		{http.MethodGet, "/assets/", http.StatusNotFound, ""},
+		{http.MethodGet, "/missing", http.StatusNotFound, ""},
+		{http.MethodPost, "/", http.StatusMethodNotAllowed, ""},
+		{http.MethodPost, "/api/login", http.StatusCreated, ""},
+		{http.MethodGet, "/healthz", http.StatusOK, `{"status":"ok"}`},
+	}
+	for _, tt := range tests {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
+		if rec.Code != tt.status || (tt.body != "" && rec.Body.String() != tt.body) {
+			t.Errorf("%s %s = %d %q", tt.method, tt.path, rec.Code, rec.Body.String())
+		}
+	}
+	if _, err := NewStatic(fstest.MapFS{}); err == nil {
+		t.Error("缺少 index.html 應回傳錯誤")
 	}
 }

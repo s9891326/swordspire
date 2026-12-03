@@ -290,6 +290,10 @@ func TestRoomClose(t *testing.T) {
 	case <-time.After(waitLimit):
 		t.Fatal("房間沒有結束")
 	}
+	// 關閉前先送出中止爬塔的結束訊息。
+	if u, ok := receive(t, s).Data.(Update); !ok || !u.Ended {
+		t.Errorf("最後的訊息 = %+v", u)
+	}
 	if _, ok := <-s.Messages(); ok {
 		t.Error("訂閱應已關閉")
 	}
