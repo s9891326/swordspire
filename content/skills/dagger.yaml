@@ -1,0 +1,9 @@
+# 短刀劍技（最快、持續傷害、迴避）。數值暫定，時間單位是 tick（100ms）。
+
+- {id: shade_cut, name: 影割, motion: 短刀貼著身側一抹而過, attack_type: slash, windup: 2, hits: 1, hit_interval: 1, multiplier: 1.0, sp_cost: 8, recovery: 3, cooldown: 25, interruptible: true, parryable: true, blockable: true, target: single, combo_from: [reverse_edge]}
+
+- {id: twin_fang, name: 雙牙連刺, motion: 刀尖一前一後連啄兩下, attack_type: pierce, windup: 3, hits: 2, hit_interval: 2, multiplier: 0.75, sp_cost: 15, recovery: 4, cooldown: 45, interruptible: true, parryable: true, blockable: true, target: single, inflict: {status: poison, chance: 0.3}, combo_from: [shade_cut]}
+
+- {id: reverse_edge, name: 逆刃挑, motion: 反握短刀自下向上猛挑, attack_type: slash, windup: 3, hits: 1, hit_interval: 1, multiplier: 1.5, sp_cost: 17, recovery: 4, cooldown: 55, interruptible: false, parryable: true, blockable: true, target: single, inflict: {status: bleed, chance: 0.35}, combo_from: [twin_fang]}
+
+- {id: flurry_dance, name: 亂影舞, motion: 繞著目標疾轉，刀光接連閃落, attack_type: slash, windup: 5, hits: 5, hit_interval: 2, multiplier: 0.6, sp_cost: 32, recovery: 8, cooldown: 110, interruptible: true, parryable: true, blockable: true, target: single, combo_from: [reverse_edge]}

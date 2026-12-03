@@ -1,0 +1,9 @@
+# 長槍劍技（長距重突、破部位）。數值暫定，時間單位是 tick（100ms）。
+
+- {id: cloud_thrust, name: 穿雲突, motion: 沉肩送臂，長槍筆直遞出, attack_type: pierce, windup: 6, hits: 1, hit_interval: 1, multiplier: 1.7, sp_cost: 15, recovery: 6, cooldown: 40, interruptible: true, parryable: true, blockable: true, target: single, combo_from: [shaft_sweep]}
+
+- {id: shaft_sweep, name: 橫桿掃, motion: 擰腰掄槍，以槍桿重重抽擊, attack_type: blunt, windup: 7, hits: 1, hit_interval: 1, multiplier: 1.4, sp_cost: 18, recovery: 7, cooldown: 60, interruptible: false, parryable: true, blockable: true, target: single, inflict: {status: stun, chance: 0.3}, part_multiplier: 1.5, combo_from: [cloud_thrust]}
+
+- {id: chain_points, name: 連環點, motion: 槍尖抖出數點寒星, attack_type: pierce, windup: 6, hits: 3, hit_interval: 3, multiplier: 0.9, sp_cost: 27, recovery: 9, cooldown: 80, interruptible: true, parryable: true, blockable: true, target: single, inflict: {status: bleed, chance: 0.2}, combo_from: [shaft_sweep]}
+
+- {id: breach_lance, name: 破陣貫, motion: 助跑踏地，人槍合一直貫而入, attack_type: pierce, windup: 12, hits: 1, hit_interval: 1, multiplier: 3.1, sp_cost: 36, recovery: 12, cooldown: 130, interruptible: true, parryable: true, blockable: true, target: single, part_multiplier: 1.5, combo_from: [chain_points]}

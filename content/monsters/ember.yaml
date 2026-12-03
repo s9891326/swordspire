@@ -1,0 +1,96 @@
+# 第 11～15 層的怪物。
+
+- id: ember_newt
+  name: 熔岩蠑螈
+  stats: {hp: 700, attack: 50, defense: 16}
+  weaknesses: [pierce]
+  moves:
+    - {skill: flame_lash, weight: 3, telegraph: 熔岩蠑螈的舌尖冒出火苗}
+    - {skill: cinder_burst, weight: 2, telegraph: 熔岩蠑螈背脊一節節發亮}
+  rewards: {exp: 100, coins: 48}
+  drops:
+    - {item: ember_gland, chance: 0.6}
+    - {item: healing_potion, chance: 0.25}
+    - {item: revive_crystal, chance: 0.04}
+
+- id: obsidian_golem
+  name: 黑曜石像
+  stats: {hp: 900, attack: 52, defense: 26}
+  weaknesses: [blunt]
+  immune: [poison, bleed]
+  moves:
+    - {skill: obsidian_fist, weight: 3, telegraph: 黑曜石像緩緩拉開右臂}
+    - {skill: quake_slam, weight: 2, telegraph: 黑曜石像雙拳扣在一起}
+  rewards: {exp: 130, coins: 62}
+  drops:
+    - {item: obsidian_shard, chance: 0.6}
+    - {item: loosening_salve, chance: 0.15}
+    - {item: healing_potion, chance: 0.25}
+    - {item: revive_crystal, chance: 0.05}
+
+- id: ash_hound
+  name: 灰燼獵犬
+  stats: {hp: 520, attack: 46, defense: 14}
+  weaknesses: [slash]
+  moves:
+    - {skill: ash_bite, weight: 3, telegraph: 灰燼獵犬伏低前身，齒縫透出紅光}
+    - {skill: ash_wheel, weight: 2, telegraph: 灰燼獵犬繞著圈子加速}
+  rewards: {exp: 80, coins: 40}
+  drops:
+    - {item: ash_pelt, chance: 0.55}
+    - {item: healing_potion, chance: 0.2}
+    - {item: revive_crystal, chance: 0.03}
+
+- id: cinder_colossus
+  name: 燼冠巨像
+  stats: {hp: 70000, attack: 100, defense: 22}
+  weaknesses: [blunt]
+  immune: [stun, paralysis, poison, bleed]
+  moves:
+    - {skill: colossus_sweep, weight: 3, telegraph: 左臂由暗轉為赤紅}
+    - {skill: colossus_hammer, weight: 2, telegraph: 岩拳高舉，影子罩住某人}
+  phases:
+    - hp_below: 0.6
+      line: 巨像胸口龜裂，爐心的火光噴湧而出
+      moves:
+        - {skill: colossus_sweep, weight: 3, telegraph: 左臂由暗轉為赤紅}
+        - {skill: crown_flare, weight: 2, telegraph: 燼冠逐一亮起, heavy: true}
+        - {skill: kindle_sparks, weight: 2, telegraph: 胸口爐心劇烈搏動, heavy: true}
+    - hp_below: 0.25
+      line: 巨像周身岩殼剝落，化作一尊燃燒的火人
+      moves:
+        - {skill: colossus_sweep, weight: 2, telegraph: 左臂由暗轉為赤紅}
+        - {skill: crown_flare, weight: 1, telegraph: 燼冠逐一亮起, heavy: true}
+        - {skill: meteor_fists, weight: 3, telegraph: 雙拳燃起熊熊烈焰, heavy: true}
+  enrage: {after: 6000, attack_multiplier: 1.8, line: 爐心徹底失控}
+  parts:
+    - id: crown
+      name: 燼冠
+      hp: 5200
+      types: [pierce, slash]
+      weaken: [{skill: crown_flare, multiplier: 0.6}]
+      drops: [{item: colossus_crown, chance: 1}]
+    - id: right_arm
+      name: 右臂
+      hp: 5800
+      types: [blunt]
+      seals: [meteor_fists]
+      drops: [{item: colossus_arm, chance: 1}]
+  last_hit_drop: {item: colossus_ember, chance: 1}
+  rewards: {exp: 1500, coins: 700}
+  drops:
+    - {item: colossus_core, chance: 1}
+    - {item: healing_potion, chance: 0.8}
+    - {item: revive_crystal, chance: 0.5}
+    - {item: ember_signet, chance: 0.2}
+
+# 巨像召喚的火種：不在任何樓層的敵人清單中。
+- id: cinder_spark
+  name: 躍動火種
+  stats: {hp: 360, attack: 34, defense: 6}
+  weaknesses: [blunt]
+  moves:
+    - {skill: ash_bite, weight: 1, telegraph: 火種忽明忽暗地逼近}
+    - {skill: ash_wheel, weight: 2, telegraph: 火種越轉越快}
+  rewards: {exp: 0, coins: 0}
+  drops: []

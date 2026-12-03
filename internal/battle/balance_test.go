@@ -8,31 +8,46 @@ import (
 	"github.com/s9891326/swordspire/internal/content"
 )
 
-// recommendedParty 是第 5 層的推薦配置：10 級、已分配屬性點、鐵製武器與硬皮胸甲，
-// 三種武器各一人再加一把細劍，全員自動戰鬥、各帶 3 瓶回復藥水。
-func recommendedParty(c *content.Content) []Hero {
-	weapons := []string{"sword_shield", "rapier", "great_axe", "rapier"}
-	heroes := make([]Hero, len(weapons))
-	for i, w := range weapons {
+// loadout 是某個樓層 BOSS 的推薦配置：等級、分配到力量與敏捷的屬性點、武器攻擊與防禦。
+type loadout struct {
+	floor, level, strength, agility, attack, defense int
+	weapons                                          []string
+}
+
+var recommended = []loadout{
+	// 鐵製武器與硬皮胸甲。
+	{5, 10, 14, 13, 8, 8, []string{"sword_shield", "rapier", "great_axe", "rapier"}},
+	// 鱗鋼裝備。
+	{10, 18, 27, 24, 14, 12, []string{"sword_shield", "spear", "great_axe", "dagger"}},
+	// 曜石裝備。
+	{15, 26, 39, 36, 22, 16, []string{"sword_shield", "spear", "great_axe", "dagger"}},
+}
+
+// party 依推薦配置組成全員自動戰鬥的隊伍，各帶 3 瓶回復藥水與 1 顆復活水晶。
+func (l loadout) party(c *content.Content) []Hero {
+	heroes := make([]Hero, len(l.weapons))
+	for i, w := range l.weapons {
 		hero := testHero(c, w)
 		hero.Name = w
-		const level = 10
-		hero.HP = c.Character.Base.HP + c.Character.PerLevel.HP*(level-1)
-		hero.SP = c.Character.Base.SP + c.Character.PerLevel.SP*(level-1)
-		hero.Strength += 14
-		hero.Agility += 13
-		hero.Attack = 8
-		hero.Defense = 8
+		hero.HP = c.Character.Base.HP + c.Character.PerLevel.HP*(l.level-1)
+		hero.SP = c.Character.Base.SP + c.Character.PerLevel.SP*(l.level-1)
+		hero.Strength += l.strength
+		hero.Agility += l.agility
+		hero.Attack = l.attack
+		hero.Defense = l.defense
 		hero.Items = map[string]int{"healing_potion": 3, "revive_crystal": 1}
 		heroes[i] = hero
 	}
 	return heroes
 }
 
-// bossLength 讓推薦隊伍在 seed 下打第 5 層 BOSS，回傳戰鬥長度（tick）與是否獲勝。
-func bossLength(t *testing.T, c *content.Content, seed uint64) (int, bool) {
+// recommendedParty 是第 5 層的推薦配置。
+func recommendedParty(c *content.Content) []Hero { return recommended[0].party(c) }
+
+// bossLength 讓推薦隊伍在 seed 下打該層 BOSS，回傳戰鬥長度（tick）與是否獲勝。
+func bossLength(t *testing.T, c *content.Content, l loadout, seed uint64) (int, bool) {
 	t.Helper()
-	room, err := New(c, recommendedParty(c), rand.New(rand.NewPCG(seed, 1)), WithFloor(5))
+	room, err := New(c, l.party(c), rand.New(rand.NewPCG(seed, 1)), WithFloor(l.floor))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,14 +65,16 @@ func bossLength(t *testing.T, c *content.Content, seed uint64) (int, bool) {
 	return 0, false
 }
 
-// 第 5 層 BOSS 在 4 人、推薦配置下，戰鬥長度目標 5～10 分鐘（3000～6000 tick）。
+// 樓層 BOSS 在 4 人、推薦配置下，戰鬥長度目標 5～10 分鐘（3000～6000 tick）。
 func TestBossFightLength(t *testing.T) {
 	c := towerContent(t)
-	for seed := uint64(1); seed <= 5; seed++ {
-		n, won := bossLength(t, c, seed)
-		t.Logf("seed %d: %d tick（%.1f 分鐘），過關 %v", seed, n, float64(n)/600, won)
-		if !won || n < 3000 || n > 6000 {
-			t.Errorf("seed %d: %d tick，過關 %v，want 過關且介於 3000 與 6000 tick", seed, n, won)
+	for _, l := range recommended {
+		for seed := uint64(1); seed <= 5; seed++ {
+			n, won := bossLength(t, c, l, seed)
+			t.Logf("第 %d 層 seed %d: %d tick（%.1f 分鐘），過關 %v", l.floor, seed, n, float64(n)/600, won)
+			if !won || n < 3000 || n > 6000 {
+				t.Errorf("第 %d 層 seed %d: %d tick，過關 %v，want 過關且介於 3000 與 6000 tick", l.floor, seed, n, won)
+			}
 		}
 	}
 }

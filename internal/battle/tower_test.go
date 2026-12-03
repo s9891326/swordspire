@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// 第 1～5 層各自遇到設定的敵人；只有擊敗第 5 層 BOSS 才解鎖下一個起始層，
+// 第 1～15 層各自遇到設定的敵人；只有擊敗樓層 BOSS 才解鎖下一個起始層，
 // 且整備點在最高層不能繼續。
 func TestTowerFloors(t *testing.T) {
 	c := towerContent(t)
@@ -23,8 +23,12 @@ func TestTowerFloors(t *testing.T) {
 	s := join(t, r, "mixed")
 	snapshot(t, s)
 
-	want := [][]string{{"灰脊狼"}, {"岩甲蟲"}, {"荊棘野豬"}, {"灰脊狼", "岩甲蟲"}, {"裂牙獸王"}}
-	for floor := 1; floor <= 5; floor++ {
+	want := [][]string{
+		{"灰脊狼"}, {"岩甲蟲"}, {"荊棘野豬"}, {"灰脊狼", "岩甲蟲"}, {"裂牙獸王"},
+		{"沼鱗蜥"}, {"霧翼蝠"}, {"鏽鎧衛兵"}, {"沼鱗蜥", "霧翼蝠"}, {"蝕沼蜈后"},
+		{"熔岩蠑螈"}, {"黑曜石像"}, {"灰燼獵犬", "灰燼獵犬"}, {"黑曜石像", "熔岩蠑螈"}, {"燼冠巨像"},
+	}
+	for floor := 1; floor <= len(want); floor++ {
 		var names []string
 		for _, f := range r.states() {
 			if f.Team == monsterTeam {
@@ -38,7 +42,7 @@ func TestTowerFloors(t *testing.T) {
 		if im.Cleared != floor {
 			t.Fatalf("整備點 = %+v，want 第 %d 層", im, floor)
 		}
-		if floor == 5 {
+		if floor == len(want) {
 			if im.Next != 0 {
 				t.Errorf("最高層的 Next = %d，want 0", im.Next)
 			}
@@ -59,23 +63,23 @@ func TestTowerFloors(t *testing.T) {
 
 	for i, res := range rec.all() {
 		want := 0
-		if i == 4 { // 第 5 層的過關結算
-			want = 6
+		if floor := i + 1; floor%5 == 0 { // 樓層 BOSS 的過關結算
+			want = floor + 1
 		}
 		if res.UnlockFloor != want {
 			t.Errorf("第 %d 次保存的 UnlockFloor = %d，want %d", i+1, res.UnlockFloor, want)
 		}
 	}
-	if n := len(rec.all()); n != 5 {
-		t.Errorf("保存次數 = %d，want 5", n)
+	if n := len(rec.all()); n != len(want) {
+		t.Errorf("保存次數 = %d，want %d", n, len(want))
 	}
 }
 
 // 從沒有內容的樓層出發會被拒絕。
 func TestNewFloorWithoutContent(t *testing.T) {
 	c := towerContent(t)
-	_, err := New(c, []Hero{testHero(c, "rapier")}, rand.New(rand.NewPCG(1, 1)), WithFloor(6))
+	_, err := New(c, []Hero{testHero(c, "rapier")}, rand.New(rand.NewPCG(1, 1)), WithFloor(16))
 	if !errors.Is(err, ErrNoFloor) {
-		t.Errorf("第 6 層 = %v，want ErrNoFloor", err)
+		t.Errorf("第 16 層 = %v，want ErrNoFloor", err)
 	}
 }

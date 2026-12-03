@@ -495,8 +495,8 @@ func TestLoadProjectContent(t *testing.T) {
 	if len(c.Monsters) == 0 {
 		t.Error("content/ 沒有任何怪物")
 	}
-	if len(c.Weapons) != 3 {
-		t.Errorf("武器數 = %d，want 3", len(c.Weapons))
+	if len(c.Weapons) != 5 {
+		t.Errorf("武器數 = %d，want 5", len(c.Weapons))
 	}
 	for id, w := range c.Weapons {
 		if len(w.SkillIDs) != 4 {
@@ -511,7 +511,7 @@ func TestProjectItemPrices(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	// 起始裝備與起始消耗品商店都買得到，賣價不高於買價（Load 已驗證）。
-	for _, id := range []string{"healing_potion", "revive_crystal", "iron_sword", "iron_rapier", "iron_great_axe", "leather_armor"} {
+	for _, id := range []string{"healing_potion", "revive_crystal", "iron_sword", "iron_rapier", "iron_great_axe", "iron_dagger", "iron_spear", "leather_armor"} {
 		if it := c.Items[id]; it.Price <= 0 || it.SellPrice <= 0 {
 			t.Errorf("%s 買價 %d 賣價 %d", id, it.Price, it.SellPrice)
 		}
