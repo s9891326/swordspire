@@ -53,6 +53,9 @@ export interface Character {
   /** 0 代表已滿級。 */
   exp_next: number;
   unspent_points: number;
+  vitality: number;
+  spirit: number;
+  luck: number;
   hp: number;
   sp: number;
   attack: number;

@@ -1,7 +1,7 @@
 import "./style.css";
 import { currentUser, disconnect, logout, submitCredentials } from "./auth.ts";
 import { bindChat, clearChat, receiveChat, showChat } from "./chat.ts";
-import { allocate, createCharacter, dismantle, equip, equipmentName, fetchCharacter, setLoadout, settlementLines, statLines } from "./character.ts";
+import { type Attribute, allocate, createCharacter, dismantle, equip, equipmentName, fetchCharacter, setLoadout, settlementLines, statLines } from "./character.ts";
 import { byId, make, reveal } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
 import { appendLines, clearLines, replaceLines } from "./log.ts";
@@ -513,7 +513,7 @@ byId<HTMLFormElement>("create-form").addEventListener("submit", (event) => {
 
 for (const button of attributeButtons) {
   button.addEventListener("click", () => {
-    const attribute = button.dataset.attribute as "strength" | "agility";
+    const attribute = button.dataset.attribute as Attribute;
     void save(() => allocate({ [attribute]: 1 }), "屬性點已分配。");
   });
 }

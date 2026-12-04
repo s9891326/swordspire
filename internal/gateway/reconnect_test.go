@@ -109,8 +109,22 @@ func TestReconnectExpired(t *testing.T) {
 	leader, member := dial(t, url), dialAs(t, url, token)
 	formParty(t, leader, member)
 	leader.send(`{"type":"party.depart","seq":3,"data":{}}`)
-	// 出發後才斷線；在城鎮斷線會直接離開隊伍。
-	member.partyUntil(func(s party.State) bool { return s.Party != nil && s.Party.InBattle })
+	// 接上戰鬥後才斷線；在城鎮斷線會直接離開隊伍。隊伍狀態在連線接上房間之前就會廣播，
+	// 所以要等到快照，兩者先後不固定。
+	var inBattle, watching bool
+	member.until(func(m message) bool {
+		switch m.Type {
+		case battle.TypeSnapshot:
+			watching = true
+		case typePartyState:
+			var s party.State
+			if err := json.Unmarshal(m.Data, &s); err != nil {
+				t.Fatal(err)
+			}
+			inBattle = inBattle || s.Party != nil && s.Party.InBattle
+		}
+		return inBattle && watching
+	})
 	leader.partyUntil(func(s party.State) bool { return s.Party != nil && s.Party.InBattle })
 	_ = member.conn.CloseNow()
 

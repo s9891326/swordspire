@@ -21,7 +21,7 @@
 | `rules/` | 固定一筆 `id: combat`：`party_scaling`（`hp_per_member` ≥ 0、`haste_per_member` 0 以上且小於 0.2，見 03-party.md）、`sp_regen_idle` ≥ 1、`sp_regen_busy` ≥ 0 且小於 `sp_regen_idle`（每秒回復點數）、`ai_stale_ticks` ≥ 1、`parry_threat` ≥ 0、`switch`（`damage_multiplier` ≥ 1、`sp_restore` ≥ 0）、`revive_hp_ratio` 大於 0 且不超過 1、`boss_every` ≥ 1（每隔幾層一隻樓層 BOSS）、`floors`（第 1 層起每層一項 `monsters`：至少一隻怪物 ID，依進場順序；項目數必須是 `boss_every` 的倍數，最後一層才是樓層 BOSS），以及破綻、防禦與自動戰鬥數值（見 02-combat.md） |
 | `narration/` | `id`、`name`、`templates`（戰報句型清單，格式見 02-combat.md）；必須有 `mixed` 與 `brief` |
 
-- 所有欄位必填，只有 `phases`、`enrage`、`parts`、`last_hit_drop`、招式的 `heavy`、`summon`、`part_multiplier`，以及戰鬥數值 `attributes.part_per_strength` 可省略（見 BOSS 一節）；沒有弱點或掉落時寫 `[]`。未知欄位視為錯誤。
+- 所有欄位必填，只有 `phases`、`enrage`、`parts`、`last_hit_drop`、招式的 `heavy`、`summon`、`part_multiplier`，以及戰鬥數值 `attributes.part_per_strength`（見 BOSS 一節）與體力、精神、幸運的各項數值（省略代表沒有效果，見 CHR-07）可省略；沒有弱點或掉落時寫 `[]`。未知欄位視為錯誤。
 
 - `id` 為小寫英數與底線、英文開頭，同一分類內不可重複。
 - 道具等其他欄位（價格等）由實作對應功能的項目擴充。
@@ -141,7 +141,7 @@ part_multiplier: 2.0                           # 選填；對部位的傷害倍�
 | 最後一擊 | 蜈后毒囊 | 不滅餘燼 |
 | 經驗／晶幣 | 700／400 | 1500／700 |
 
-平衡測試（`internal/battle/balance_test.go`）：隊伍為單手劍＋盾、長槍、雙手斧、短刀各一，全員自動戰鬥、各帶 3 瓶回復藥水與 1 顆復活水晶。
+平衡測試（`internal/battle/balance_test.go`，推薦配置不計體力、精神、幸運與第 4 點屬性點，兩層百關的平衡在 WLD-14 重定）：隊伍為單手劍＋盾、長槍、雙手斧、短刀各一，全員自動戰鬥、各帶 3 瓶回復藥水與 1 顆復活水晶。
 
 | 樓層 | 等級 | 力量／敏捷屬性點 | 武器攻擊／防禦 | 目前戰鬥長度 |
 |---|---|---|---|---|

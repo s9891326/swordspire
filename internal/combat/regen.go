@@ -12,9 +12,10 @@ func (b *Battle) regen(f *fighter) {
 	if f.Phase == PhaseReady {
 		rate = b.rules.SPRegenIdle
 	}
-	f.spProgress += rate + f.SPRegenBonus
-	f.SP += f.spProgress / spRegenPeriod
-	f.spProgress %= spRegenPeriod
+	// 以百分之一為單位累積，百分比加成才不會被捨去。
+	f.spProgress += (rate + f.SPRegenBonus) * (100 + f.SPRegenPct)
+	f.SP += f.spProgress / (spRegenPeriod * 100)
+	f.spProgress %= spRegenPeriod * 100
 	if f.SP >= f.MaxSP {
 		f.SP, f.spProgress = f.MaxSP, 0
 	}

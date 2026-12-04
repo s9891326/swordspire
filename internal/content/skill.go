@@ -177,7 +177,7 @@ type DamageRules struct {
 	VarianceMax        float64 // 傷害浮動上限
 }
 
-// AttributeRules 是力量與敏捷的效果，超過基準值的部分才有加成。
+// AttributeRules 是能力值的效果。力量與敏捷超過基準值的部分才有加成，體力、精神、幸運每點都有。
 type AttributeRules struct {
 	AgilityBaseline    int
 	SpeedPerAgility    float64 // 每點敏捷縮短攻擊前搖與硬直的比例
@@ -189,6 +189,16 @@ type AttributeRules struct {
 	BreakCap           int
 	// PartPerStrength 是每點超過基準的力量讓部位傷害增加的比例。
 	PartPerStrength float64
+	VitalityHP      int // 每點體力增加的最大 HP
+	// VitalityPerDefense 是增加 1 點防禦需要的體力；0 代表體力不加防禦。
+	VitalityPerDefense int
+	SpiritSP           int     // 每點精神增加的最大 SP
+	SpiritRegen        float64 // 每點精神增加的 SP 回復量比例
+	SpiritRegenCap     float64
+	CriticalPerLuck    float64 // 每點幸運增加的暴擊率
+	LuckCriticalCap    float64
+	DropPerLuck        float64 // 每點幸運增加的掉落倍率
+	DropMultiplierCap  float64
 }
 
 // CharacterRules 是角色的成長數值。
@@ -527,6 +537,19 @@ func parseAttributeRules(parent *object, key string) AttributeRules {
 	}
 	if _, ok := o.fields["part_per_strength"]; ok {
 		a.PartPerStrength = o.number("part_per_strength")
+	}
+	a.VitalityHP = o.optionalInteger("vitality_hp", 1)
+	a.VitalityPerDefense = o.optionalInteger("vitality_per_defense", 1)
+	a.SpiritSP = o.optionalInteger("spirit_sp", 1)
+	a.SpiritRegen = optionalRatio(o, "spirit_regen")
+	a.SpiritRegenCap = optionalRatio(o, "spirit_regen_cap")
+	a.CriticalPerLuck = optionalRatio(o, "critical_per_luck")
+	a.LuckCriticalCap = optionalRatio(o, "luck_critical_cap")
+	a.DropPerLuck = optionalRatio(o, "drop_per_luck")
+	if _, ok := o.fields["drop_multiplier_cap"]; ok {
+		if a.DropMultiplierCap = o.positive("drop_multiplier_cap"); a.DropMultiplierCap > 0 && a.DropMultiplierCap < 1 {
+			o.failField("drop_multiplier_cap", "必須至少為 1")
+		}
 	}
 
 	if a.SpeedCap >= 1 {

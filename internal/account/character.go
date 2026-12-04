@@ -41,6 +41,9 @@ type Character struct {
 	UnspentPoints  int
 	StrengthPoints int // 已分配到力量的屬性點
 	AgilityPoints  int
+	VitalityPoints int
+	SpiritPoints   int
+	LuckPoints     int
 
 	Coins int
 	// UnlockedFloor 是已解鎖的最高起始層，1 起算；0 視為 1（尚未保存過的資料）。
@@ -80,6 +83,9 @@ type Stats struct {
 	Defense  int
 	Strength int
 	Agility  int
+	Vitality int // 效果已算進 HP 與 Defense
+	Spirit   int // 最大 SP 的效果已算進 SP
+	Luck     int
 	// Effects 是穿在身上的飾品特效合併後的結果。
 	Effects content.Effects
 }
@@ -161,19 +167,32 @@ func (s *Characters) Get(ctx context.Context, accountID int64) (Sheet, error) {
 	return s.sheet(c)
 }
 
-// Allocate 把尚未分配的屬性點加到力量與敏捷。
-func (s *Characters) Allocate(ctx context.Context, accountID int64, strength, agility int) (Sheet, error) {
-	if strength < 0 || agility < 0 || (strength == 0 && agility == 0) {
+// Points 是要分配到各能力的屬性點。
+type Points struct {
+	Strength, Agility, Vitality, Spirit, Luck int
+}
+
+// Allocate 把尚未分配的屬性點加到各項能力。
+func (s *Characters) Allocate(ctx context.Context, accountID int64, p Points) (Sheet, error) {
+	amounts := []int{p.Strength, p.Agility, p.Vitality, p.Spirit, p.Luck}
+	if slices.Min(amounts) < 0 || slices.Max(amounts) == 0 {
 		return Sheet{}, &InputError{Message: "分配的點數需為正整數"}
 	}
 	c, err := s.store.UpdateCharacter(ctx, accountID, func(c *Character) error {
-		// 分開比較，避免兩個很大的數相加溢位。
-		if strength > c.UnspentPoints || agility > c.UnspentPoints-strength {
-			return &InputError{Message: "屬性點不足"}
+		// 逐項扣除，避免很大的數相加溢位。
+		left := c.UnspentPoints
+		for _, n := range amounts {
+			if n > left {
+				return &InputError{Message: "屬性點不足"}
+			}
+			left -= n
 		}
-		c.UnspentPoints -= strength + agility
-		c.StrengthPoints += strength
-		c.AgilityPoints += agility
+		c.UnspentPoints = left
+		c.StrengthPoints += p.Strength
+		c.AgilityPoints += p.Agility
+		c.VitalityPoints += p.Vitality
+		c.SpiritPoints += p.Spirit
+		c.LuckPoints += p.Luck
 		return nil
 	})
 	if err != nil {
@@ -274,11 +293,15 @@ func (s *Characters) sheet(c Character) (Sheet, error) {
 	}
 	rules := s.content.Character
 	gained := c.Level - 1
+	attr := s.content.Rules.Attributes
 	sheet := Sheet{
 		Character: c,
 		Stats: Stats{
-			HP:       rules.Base.HP + rules.PerLevel.HP*gained,
-			SP:       rules.Base.SP + rules.PerLevel.SP*gained,
+			HP:       rules.Base.HP + rules.PerLevel.HP*gained + attr.VitalityHP*c.VitalityPoints,
+			SP:       rules.Base.SP + rules.PerLevel.SP*gained + attr.SpiritSP*c.SpiritPoints,
+			Vitality: c.VitalityPoints,
+			Spirit:   c.SpiritPoints,
+			Luck:     c.LuckPoints,
 			Strength: rules.Base.Strength + c.StrengthPoints,
 			Agility:  rules.Base.Agility + c.AgilityPoints,
 		},
@@ -296,6 +319,9 @@ func (s *Characters) sheet(c Character) (Sheet, error) {
 		if def := s.content.Items[e.ItemID].Equipment; def != nil && def.Slot == content.SlotAccessory {
 			sheet.Stats.Effects = sheet.Stats.Effects.Add(def.Effects)
 		}
+	}
+	if attr.VitalityPerDefense > 0 {
+		sheet.Stats.Defense += c.VitalityPoints / attr.VitalityPerDefense
 	}
 	sheet.Stats.Effects.DodgeChance = min(1, sheet.Stats.Effects.DodgeChance)
 	sheet.SkillIDs = s.equippedSkills(c, w)

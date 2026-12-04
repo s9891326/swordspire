@@ -73,7 +73,7 @@ func progress(g content.Goal, c Character) int {
 	case content.GoalFloor:
 		return c.Record.HighestFloor
 	case content.GoalAllocate:
-		return c.StrengthPoints + c.AgilityPoints
+		return c.StrengthPoints + c.AgilityPoints + c.VitalityPoints + c.SpiritPoints + c.LuckPoints
 	case content.GoalDeliver:
 		return c.Items[g.Target]
 	}

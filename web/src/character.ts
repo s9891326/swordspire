@@ -12,7 +12,9 @@ export function createCharacter(name: string, weapon: string): Promise<Character
   return post("/api/character", { name, weapon });
 }
 
-export function allocate(points: { strength?: number; agility?: number }): Promise<Character> {
+export type Attribute = "strength" | "agility" | "vitality" | "spirit" | "luck";
+
+export function allocate(points: Partial<Record<Attribute, number>>): Promise<Character> {
   return post("/api/character/attributes", points);
 }
 
@@ -85,7 +87,7 @@ export function profileSections(c: Character): { title: string; lines: string[] 
   return [
     {
       title: "屬性",
-      lines: [levelText(c), `HP ${c.hp}・SP ${c.sp}`, `武器攻擊力 ${c.attack}・防禦 ${c.defense}`, `力量 ${c.strength}・敏捷 ${c.agility}`],
+      lines: [levelText(c), `HP ${c.hp}・SP ${c.sp}`, `武器攻擊力 ${c.attack}・防禦 ${c.defense}`, `力量 ${c.strength}・敏捷 ${c.agility}`, `體力 ${c.vitality}・精神 ${c.spirit}・幸運 ${c.luck}`],
     },
     { title: "裝備", lines: worn.map((row) => row.text) },
     {

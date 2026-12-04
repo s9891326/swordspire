@@ -63,7 +63,7 @@ migrations/          資料庫 migration
 - `GET /api/character`：目前帳號的角色（能力值、等級、經驗、屬性點、晶幣、素材、熟練度與劍技解鎖狀態、劍技欄位數 `skill_slots`、各武器熟練度 `proficiencies`、戰鬥紀錄 `record`）；沒有角色回 404 `no_character`。
 - `POST /api/character/skills`：JSON `skills`（劍技 ID 陣列），設定目前武器的劍技欄，回更新後的角色；爬塔期間回 409 `in_run`。
 - `POST /api/character`：JSON `name`、`weapon`，建立角色，成功回 201 與角色。
-- `POST /api/character/attributes`：JSON `strength`、`agility`（可省略其一），分配屬性點，回更新後的角色。
+- `POST /api/character/attributes`：JSON `strength`、`agility`、`vitality`、`spirit`、`luck`（可省略，至少一項大於 0），分配屬性點，回更新後的角色。
 - `POST /api/character/equipment`：JSON `equipment_id`、`slot`（`main_hand`、`off_hand`、`body`、`accessory_1`、`accessory_2`，空字串代表卸下），回更新後的角色。角色回應的 `equipment` 列出每件裝備。
 - 爬塔期間（出發到回城或全滅，含整備點）`POST /api/character/attributes`、`/api/character/equipment`、`/api/shop/buy`、`/api/shop/sell`、`/api/craft`、`/api/enhance`、`/api/dismantle` 回 409 `in_run`，由 WebSocket 閘道提供判斷（`HandlerOptions.Busy`）。
 - `GET /api/quests`：任務清單（`id`、`name`、`category`、`description`、`state`〔`locked`、`active`、`ready`、`done`〕、`goal`〔`type`、`target` 顯示名稱、`count`、`progress`〕、`reward`〔`exp`、`coins`、`items`〕）。`POST /api/quests/claim`：JSON `quest_id`，領獎並回更新後的角色；已領過的不重複發放。爬塔期間回 409 `in_run`。

@@ -59,7 +59,7 @@ func TestQuests(t *testing.T) {
 		t.Errorf("重送後晶幣 = %d", again.Coins)
 	}
 
-	allocated, err := s.Allocate(ctx, 1, 1, 0)
+	allocated, err := s.Allocate(ctx, 1, Points{Luck: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
