@@ -71,7 +71,7 @@ func TestQuests(t *testing.T) {
 		t.Fatal(err)
 	}
 	claim("guide_second_floor") // 附兩根灰狼獠牙
-	crafted, err := s.Craft(ctx, 1, "req-quest-1", "craft_healing_potion", 1)
+	crafted, err := craftN(ctx, s, "req-quest-1", "craft_healing_potion", 1)
 	if err != nil {
 		t.Fatal(err)
 	}

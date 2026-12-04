@@ -7,6 +7,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"time"
 	"unicode/utf8"
 
 	"github.com/s9891326/swordspire/internal/content"
@@ -99,8 +100,6 @@ type Gain struct {
 	Items       map[string]int
 	Proficiency int
 	Used        map[string]int // 戰鬥中消耗掉的道具
-	Wear        int            // 主手武器消耗的耐久
-	Wiped       bool           // 這次是全滅：身上裝備額外損失耐久（CRF-05）
 	Record      Record         // 要累加的戰鬥紀錄
 	Kills       map[string]int // 擊倒的怪物 ID → 數量，累計到任務進度
 	// UnlockFloor 大於 0 時，是擊敗樓層 BOSS 而解鎖的起始層；只會往上調整，不會降低。
@@ -114,18 +113,15 @@ type Progress struct {
 	PointsGained int
 	Proficiency  int      // 結算後該武器的熟練度
 	Unlocked     []string // 這次解鎖的劍技
-	// 主手武器結算後的耐久；沒有主手武器時為 0。
-	Durability    int
-	MaxDurability int
-	// WearTotal 是主手武器這次共損失的耐久（含全滅的額外損失）。
-	WearTotal int
 }
 
 // Characters 是角色操作，可由多個 goroutine 同時使用。
 type Characters struct {
 	store   CharacterStore
 	content *content.Content
-	roll    Roller // nil 代表使用 math/rand/v2
+	roll    Roller           // nil 代表使用 math/rand/v2
+	now     func() time.Time // nil 代表 time.Now
+	salt    []byte           // 命名鑄劍的保密鹽值
 }
 
 // NewCharacters 建立 Characters。
@@ -245,28 +241,6 @@ func (s *Characters) apply(c *Character, g Gain) Progress {
 		}
 	}
 
-	// 全滅時身上每件裝備額外損失耐久。
-	wipe := func(e *Equipment) int {
-		if !g.Wiped || e.Slot == SlotNone {
-			return 0
-		}
-		return s.content.Character.Upkeep.WipeLoss(e.MaxDurability)
-	}
-	for i := range c.Equipment {
-		if e := &c.Equipment[i]; e.Slot != SlotMainHand {
-			e.Durability = max(0, e.Durability-wipe(e))
-		}
-	}
-
-	// 耐久不低於 0；歸零的武器攻擊力打折，下次出發起生效。
-	if i := slices.IndexFunc(c.Equipment, func(e Equipment) bool { return e.Slot == SlotMainHand }); i >= 0 {
-		e := &c.Equipment[i]
-		before := e.Durability
-		e.Durability = max(0, e.Durability-g.Wear-wipe(e))
-		p.WearTotal = before - e.Durability
-		p.Durability, p.MaxDurability = e.Durability, e.MaxDurability
-	}
-
 	if c.Proficiency == nil {
 		c.Proficiency = map[string]int{}
 	}
@@ -315,12 +289,7 @@ func (s *Characters) sheet(c Character) (Sheet, error) {
 		if e.Slot == SlotNone {
 			continue
 		}
-		attack := e.Attack
-		if e.Slot == SlotMainHand && e.Durability <= 0 {
-			// 武器損壞：攻擊力打折，直到修理。
-			attack = int(float64(attack) * s.content.Rules.WeaponWear.BrokenRatio)
-		}
-		sheet.Stats.Attack += attack
+		sheet.Stats.Attack += e.Attack
 		sheet.Stats.Defense += e.Defense
 		sheet.Stats.Strength += e.Strength
 		sheet.Stats.Agility += e.Agility

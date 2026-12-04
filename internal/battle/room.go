@@ -97,7 +97,6 @@ type Result struct {
 	Victory bool
 	Reward  combat.Reward // 要入帳的經驗、晶幣與掉落
 	Hits    int           // 角色命中的段數，用於武器熟練度
-	Wear    int           // 這一關主手武器消耗的耐久
 	Wiped   bool          // 這一關全滅
 	// UnlockFloor 大於 0 時，是這一關擊敗樓層 BOSS 而解鎖的起始層。
 	UnlockFloor int
@@ -108,7 +107,7 @@ type Result struct {
 }
 
 func (r Result) empty() bool {
-	return r.Reward.Exp == 0 && r.Reward.Coins == 0 && len(r.Reward.Items) == 0 && r.Hits == 0 && r.Wear == 0 && len(r.Used) == 0 && r.UnlockFloor == 0 && r.Cleared == 0 && len(r.Kills) == 0 && r.Tally == (combat.Tally{})
+	return r.Reward.Exp == 0 && r.Reward.Coins == 0 && len(r.Reward.Items) == 0 && r.Hits == 0 && len(r.Used) == 0 && r.UnlockFloor == 0 && r.Cleared == 0 && len(r.Kills) == 0 && r.Tally == (combat.Tally{})
 }
 
 // Settle 保存一位角色的結果並回報變化。每次保存（過關、回城、全滅）每位角色最多呼叫一次；
@@ -196,7 +195,6 @@ type Room struct {
 	// observer 為 nil 時不回報指標；saving 是累計花在結算存檔的時間。
 	observer Observer
 	saving   time.Duration
-	wear     map[string]int            // 這一關：角色 ID → 主手武器消耗的耐久
 	hits     map[string]int            // 這一關：角色 ID → 命中的段數
 	used     map[string]map[string]int // 這一關：角色 ID → 道具 ID → 消耗數量
 	// gained 是這一關的結算，total 是整趟累計的結算，以角色 ID 索引。
@@ -231,7 +229,6 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand, opts ...Option) (*Ro
 		acts:     map[string]Act{},
 		subs:     map[*Subscriber]bool{},
 		hits:     map[string]int{},
-		wear:     map[string]int{},
 		used:     map[string]map[string]int{},
 		gained:   map[string]*Settlement{},
 		total:    map[string]*Settlement{},
@@ -627,9 +624,6 @@ func (r *Room) advance(ctx context.Context) []combat.Event {
 				continue
 			}
 			r.acts[e.ActorID] = Act{SkillID: e.SkillID, Name: r.actionName(e.SkillID, e.ItemID), Telegraph: e.Telegraph, TargetID: e.TargetID}
-			if e.ItemID == "" && r.actors[e.ActorID].Team == playerTeam {
-				r.wear[e.ActorID] += r.attackWear(e.SkillID)
-			}
 		case combat.EventHit:
 			r.hits[e.ActorID]++
 		case combat.EventSummoned:
@@ -679,15 +673,6 @@ func (r *Room) bossDrops(victory bool) (parts []content.Drop, lastHits map[strin
 	return parts, lastHits
 }
 
-// attackWear 是出一次手消耗的武器耐久：普通攻擊最少，劍技較多。
-func (r *Room) attackWear(skillID string) int {
-	rules := r.content.Rules.WeaponWear
-	if skillID == "" {
-		return rules.Basic
-	}
-	return rules.SkillWear(r.content.Skills[skillID])
-}
-
 // endStage 在一關分出勝負時結算。過關：經驗、熟練度與消耗的道具立即入帳，晶幣與掉落
 // 進入本趟收穫，進入整備點（全員離線時直接回城）。全滅：失去全部素材與一半晶幣，這趟結束。
 // 進入整備點時可能遇到關卡間事件，回傳它的戰鬥事件供廣播。
@@ -696,7 +681,7 @@ func (r *Room) endStage(ctx context.Context, victory bool) []combat.Event {
 	partDrops, lastHits := r.bossDrops(victory)
 	tallies := combat.Tallies(r.events[r.stageFrom:])
 	for i, id := range r.players {
-		results[i] = Result{Victory: victory, Wiped: !victory, Hits: r.hits[id], Wear: r.wear[id], Used: r.used[id], Tally: tallies[id]}
+		results[i] = Result{Victory: victory, Wiped: !victory, Hits: r.hits[id], Used: r.used[id], Tally: tallies[id]}
 		if victory {
 			results[i].Cleared = r.floor
 			results[i].Kills = map[string]int{}
@@ -737,7 +722,6 @@ func (r *Room) endStage(ctx context.Context, victory bool) []combat.Event {
 		r.gained[id] = saved[i]
 	}
 	r.hits = map[string]int{}
-	r.wear = map[string]int{}
 	r.used = map[string]map[string]int{}
 
 	switch {

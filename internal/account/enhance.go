@@ -88,6 +88,4 @@ func applyStep(e *Equipment, d content.EnhanceDirection, sign int) {
 	e.Defense = max(0, e.Defense+sign*d.Defense)
 	e.Strength = max(0, e.Strength+sign*d.Strength)
 	e.Agility = max(0, e.Agility+sign*d.Agility)
-	e.MaxDurability = max(1, e.MaxDurability+sign*d.Durability)
-	e.Durability = min(e.MaxDurability, max(0, e.Durability+sign*d.Durability))
 }

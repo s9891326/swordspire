@@ -31,7 +31,6 @@ export function directionText(d: EnhanceDirection): string {
     d.defense && `防禦 +${d.defense}`,
     d.strength && `力量 +${d.strength}`,
     d.agility && `敏捷 +${d.agility}`,
-    d.durability && `耐久 +${d.durability}`,
     d.success_penalty && `成功率 −${Math.round(d.success_penalty * 100)}%`,
   ].filter(Boolean);
   return parts.join("、");

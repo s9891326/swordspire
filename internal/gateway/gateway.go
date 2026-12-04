@@ -640,7 +640,7 @@ func (s *session) setPreference(style string) {
 func (g *Gateway) settle(accountID int64, weaponID string) battle.Settle {
 	return func(ctx context.Context, r battle.Result) (battle.Settlement, error) {
 		gain := account.Gain{
-			WeaponID: weaponID, Proficiency: r.Hits, Wear: r.Wear, Wiped: r.Wiped,
+			WeaponID: weaponID, Proficiency: r.Hits,
 			Exp: r.Reward.Exp, Coins: r.Reward.Coins, Items: r.Reward.Items, Used: r.Used, UnlockFloor: r.UnlockFloor,
 			Kills: r.Kills,
 			Record: account.Record{
@@ -662,7 +662,6 @@ func (g *Gateway) settle(accountID int64, weaponID string) battle.Settle {
 			Exp: gain.Exp, Coins: gain.Coins, Proficiency: gain.Proficiency,
 			Level: p.Level, LevelsGained: p.LevelsGained, PointsGained: p.PointsGained,
 			Items: g.itemList(gain.Items), Used: g.itemList(gain.Used), Unlocked: []string{},
-			Wear: p.WearTotal, Durability: p.Durability, MaxDurability: p.MaxDurability,
 		}
 		for _, id := range p.Unlocked {
 			out.Unlocked = append(out.Unlocked, g.content.Skills[id].Name)

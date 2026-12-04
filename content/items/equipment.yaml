@@ -4,48 +4,48 @@
   price: 120
   sell_price: 40
   kind: equipment
-  equipment: {slot: main_hand, weapon: sword_shield, attack: 8, defense: 0, strength: 0, agility: 0, durability: 300}
+  equipment: {slot: main_hand, weapon: sword_shield, attack: 8, defense: 0, strength: 0, agility: 0}
 
 - id: wooden_shield
   name: 鑲鐵木盾
   price: 80
   sell_price: 25
   kind: equipment
-  equipment: {slot: off_hand, weapon: sword_shield, attack: 0, defense: 2, strength: 0, agility: 0, durability: 100}
+  equipment: {slot: off_hand, weapon: sword_shield, attack: 0, defense: 2, strength: 0, agility: 0}
 
 - id: iron_rapier
   name: 鐵製細劍
   price: 120
   sell_price: 40
   kind: equipment
-  equipment: {slot: main_hand, weapon: rapier, attack: 8, defense: 0, strength: 0, agility: 0, durability: 240}
+  equipment: {slot: main_hand, weapon: rapier, attack: 8, defense: 0, strength: 0, agility: 0}
 
 - id: iron_great_axe
   name: 鐵製雙手斧
   price: 120
   sell_price: 40
   kind: equipment
-  equipment: {slot: main_hand, weapon: great_axe, attack: 8, defense: 0, strength: 0, agility: 0, durability: 360}
+  equipment: {slot: main_hand, weapon: great_axe, attack: 8, defense: 0, strength: 0, agility: 0}
 
 - id: padded_armor
   name: 鋪棉護衣
   price: 80
   sell_price: 25
   kind: equipment
-  equipment: {slot: body, attack: 0, defense: 2, strength: 0, agility: 0, durability: 100}
+  equipment: {slot: body, attack: 0, defense: 2, strength: 0, agility: 0}
 
 - id: leather_armor
   name: 硬皮胸甲
   price: 150
   sell_price: 50
   kind: equipment
-  equipment: {slot: body, attack: 0, defense: 4, strength: 0, agility: 0, durability: 100}
+  equipment: {slot: body, attack: 0, defense: 4, strength: 0, agility: 0}
 
 - id: fang_charm
   name: 狼牙護符
   sell_price: 60
   kind: equipment
-  equipment: {slot: accessory, attack: 0, defense: 0, strength: 2, agility: 0, durability: 60}
+  equipment: {slot: accessory, attack: 0, defense: 0, strength: 2, agility: 0}
 
 # 飾品特效 effects：dodge_chance（自動迴避率加成）、sp_regen（每秒額外 SP）、
 # parry_attack（招架後 duration tick 內攻擊提升 ratio）。稀有度 rarity 省略時為 common。
@@ -54,18 +54,18 @@
   sell_price: 80
   rarity: fine
   kind: equipment
-  equipment: {slot: accessory, attack: 0, defense: 0, strength: 0, agility: 1, durability: 60, effects: {dodge_chance: 0.08}}
+  equipment: {slot: accessory, attack: 0, defense: 0, strength: 0, agility: 1, effects: {dodge_chance: 0.08}}
 
 - id: calm_pendant
   name: 靜息墜飾
   sell_price: 120
   rarity: rare
   kind: equipment
-  equipment: {slot: accessory, attack: 0, defense: 0, strength: 0, agility: 0, durability: 60, effects: {sp_regen: 3}}
+  equipment: {slot: accessory, attack: 0, defense: 0, strength: 0, agility: 0, effects: {sp_regen: 3}}
 
 - id: riposte_badge
   name: 反擊徽章
   sell_price: 200
   rarity: rare
   kind: equipment
-  equipment: {slot: accessory, attack: 0, defense: 0, strength: 1, agility: 0, durability: 60, effects: {parry_attack: {ratio: 0.25, duration: 30}}}
+  equipment: {slot: accessory, attack: 0, defense: 0, strength: 1, agility: 0, effects: {parry_attack: {ratio: 0.25, duration: 30}}}

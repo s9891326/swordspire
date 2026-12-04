@@ -38,7 +38,7 @@ const (
 - id: blade
   name: 短刃
   kind: equipment
-  equipment: {slot: main_hand, weapon: fang_blade, attack: 10, defense: 0, strength: 0, agility: 0, durability: 50}
+  equipment: {slot: main_hand, weapon: fang_blade, attack: 10, defense: 0, strength: 0, agility: 0}
 `
 	testWeapons = `- id: fang_blade
   name: 牙刃
@@ -149,7 +149,6 @@ func TestLoad(t *testing.T) {
 		}},
 		Rules: CombatRules{
 			ReviveRatio: 0.3,
-			WeaponWear:  WeaponWear{Basic: 1, Skill: 2, BrokenRatio: 0.5},
 			Damage:      DamageRules{CriticalChance: 0.1, CriticalMultiplier: 1.5, WeaknessMultiplier: 1.25, VarianceMin: 0.95, VarianceMax: 1.05},
 			Attributes: AttributeRules{
 				AgilityBaseline: 10, SpeedPerAgility: 0.005, SpeedCap: 0.3, CriticalPerAgility: 0.003, CriticalCap: 0.3,
@@ -175,13 +174,14 @@ func TestLoad(t *testing.T) {
 			PerLevel:     LevelGain{HP: 10, SP: 1, AttributePoints: 3},
 			Level:        LevelCurve{Max: 20, ExpBase: 60, ExpStep: 40},
 			SkillSlots:   4,
+			Forging:      ForgingRules{Naming: defaultNaming},
 		},
 		Items: map[string]Item{
 			"fang": {ID: "fang", Name: "狼牙", Kind: KindMaterial, Rarity: RarityCommon},
 			"tonic": {ID: "tonic", Name: "藥水", Kind: KindConsumable, Rarity: RarityCommon,
 				Consumable: &Consumable{Effect: EffectHeal, Ratio: 0.5, Windup: 5, Recovery: 3, Cooldown: 80}},
 			"blade": {ID: "blade", Name: "短刃", Kind: KindEquipment, Rarity: RarityCommon,
-				Equipment: &Equipment{Slot: SlotMainHand, WeaponID: "fang_blade", Attack: 10, Durability: 50}},
+				Equipment: &Equipment{Slot: SlotMainHand, WeaponID: "fang_blade", Attack: 10}},
 		},
 		Monsters: map[string]Monster{"wolf": {
 			ID:         "wolf",
@@ -375,27 +375,27 @@ func TestLoadErrors(t *testing.T) {
 		},
 		{
 			"非飾品設定特效",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: body, durability: 5, effects: {sp_regen: 2}}}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: body, effects: {sp_regen: 2}}}\n"},
 			[]string{"[0].equipment.effects: 只有飾品可以設定特效"},
 		},
 		{
 			"特效不可為空",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: accessory, durability: 5, effects: {}}}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: accessory, effects: {}}}\n"},
 			[]string{"至少要設定一種特效"},
 		},
 		{
 			"迴避率超過 1",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: accessory, durability: 5, effects: {dodge_chance: 1.5}}}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: accessory, effects: {dodge_chance: 1.5}}}\n"},
 			[]string{"[0].equipment.effects.dodge_chance"},
 		},
 		{
 			"招架提升缺持續時間",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: accessory, durability: 5, effects: {parry_attack: {ratio: 0.2}}}}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: accessory, effects: {parry_attack: {ratio: 0.2}}}}\n"},
 			[]string{"duration: 缺少必填欄位"},
 		},
 		{
 			"未知的特效",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: accessory, durability: 5, effects: {luck: 3}}}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: accessory, effects: {luck: 3}}}\n"},
 			[]string{"luck: 未知的欄位"},
 		},
 		{
@@ -415,7 +415,7 @@ func TestLoadErrors(t *testing.T) {
 		},
 		{
 			"裝備武器不存在",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: main_hand, weapon: none, attack: 1, defense: 0, strength: 0, agility: 0, durability: 1}}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: main_hand, weapon: none, attack: 1, defense: 0, strength: 0, agility: 0}}\n"},
 			[]string{`找不到武器 "none"`},
 		},
 		{
@@ -698,9 +698,15 @@ func TestEffectsAddAndDescribe(t *testing.T) {
 	}
 }
 
+const vestItem = "- {id: vest, name: 皮衣, kind: equipment, equipment: {slot: body, attack: 0, defense: 3, strength: 0, agility: 0}}\n"
+
 func TestLoadRecipes(t *testing.T) {
 	const recipes = `- id: forge_blade
   item: blade
+  coins: 20
+  materials: [{item: fang, quantity: 3}]
+- id: forge_vest
+  item: vest
   coins: 20
   materials: [{item: fang, quantity: 3}]
   quality: {min: 90, max: 110}
@@ -710,12 +716,14 @@ func TestLoadRecipes(t *testing.T) {
   coins: 5
   materials: [{item: fang, quantity: 1}]
 `
-	c, err := Load(testFS(map[string]string{"recipes/basic.yaml": recipes}))
+	c, err := Load(testFS(map[string]string{"recipes/basic.yaml": recipes, "items/vest.yaml": vestItem}))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
 	want := map[string]Recipe{
 		"forge_blade": {ID: "forge_blade", ItemID: "blade", Quantity: 1, Coins: 20,
+			Materials: []ItemStack{{"fang", 3}}, Named: true},
+		"forge_vest": {ID: "forge_vest", ItemID: "vest", Quantity: 1, Coins: 20,
 			Materials: []ItemStack{{"fang", 3}}, Quality: &QualityRange{Min: 90, Max: 110}},
 		"brew_tonic": {ID: "brew_tonic", ItemID: "tonic", Quantity: 2, Coins: 5, Materials: []ItemStack{{"fang", 1}}},
 	}
@@ -733,16 +741,17 @@ func TestLoadRecipeErrors(t *testing.T) {
 		{"素材不是素材類", "- id: r\n  item: tonic\n  coins: 5\n  materials: [{item: tonic, quantity: 1}]\n", "找不到素材"},
 		{"素材重複", "- id: r\n  item: tonic\n  coins: 5\n  materials: [{item: fang, quantity: 1}, {item: fang, quantity: 2}]\n", "重複的素材"},
 		{"素材數量為零", "- id: r\n  item: tonic\n  coins: 5\n  materials: [{item: fang, quantity: 0}]\n", "quantity"},
-		{"裝備缺品質", "- id: r\n  item: blade\n" + ok, "製作裝備需要設定品質範圍"},
-		{"裝備設數量", "- id: r\n  item: blade\n  quantity: 2\n" + ok + "  quality: {min: 90, max: 110}\n", "裝備一次只製作一件"},
+		{"裝備缺品質", "- id: r\n  item: vest\n" + ok, "製作裝備需要設定品質範圍"},
+		{"武器設品質", "- id: r\n  item: blade\n" + ok + "  quality: {min: 90, max: 110}\n", "武器由名字決定能力值"},
+		{"裝備設數量", "- id: r\n  item: vest\n  quantity: 2\n" + ok + "  quality: {min: 90, max: 110}\n", "裝備一次只製作一件"},
 		{"藥水設品質", "- id: r\n  item: tonic\n" + ok + "  quality: {min: 90, max: 110}\n", "只有裝備有品質"},
-		{"下限高於上限", "- id: r\n  item: blade\n" + ok + "  quality: {min: 120, max: 110}\n", "不可高於上限"},
-		{"品質為零", "- id: r\n  item: blade\n" + ok + "  quality: {min: 0, max: 110}\n", "min"},
+		{"下限高於上限", "- id: r\n  item: vest\n" + ok + "  quality: {min: 120, max: 110}\n", "不可高於上限"},
+		{"品質為零", "- id: r\n  item: vest\n" + ok + "  quality: {min: 0, max: 110}\n", "min"},
 		{"晶幣為負", "- id: r\n  item: tonic\n  coins: -1\n  materials: [{item: fang, quantity: 1}]\n", "coins"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := Load(testFS(map[string]string{"recipes/basic.yaml": tt.recipe}))
+			_, err := Load(testFS(map[string]string{"recipes/basic.yaml": tt.recipe, "items/vest.yaml": vestItem}))
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("err = %v，want 含 %q", err, tt.want)
 			}
@@ -784,7 +793,8 @@ func TestProjectRecipes(t *testing.T) {
 	}
 	for _, r := range c.Recipes {
 		item := c.Items[r.ItemID]
-		if (item.Kind == KindEquipment) != (r.Quality != nil) {
+		named := item.Equipment != nil && item.Equipment.Slot == SlotMainHand
+		if r.Named != named || (item.Kind == KindEquipment && !named) != (r.Quality != nil) {
 			t.Errorf("%s: 品質範圍與產物分類不一致", r.ID)
 		}
 	}

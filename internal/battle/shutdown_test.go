@@ -69,7 +69,7 @@ func TestAbortOnShutdown(t *testing.T) {
 			if tt.cleared {
 				coins = c.Monsters["gray_wolf"].Rewards.Coins
 			}
-			if final.Wiped || final.Reward.Coins != coins || final.Reward.Exp != 0 || final.Wear != 0 || len(final.Used) != 0 || final.Cleared != 0 {
+			if final.Wiped || final.Reward.Coins != coins || final.Reward.Exp != 0 || len(final.Used) != 0 || final.Cleared != 0 {
 				t.Errorf("中止時的保存 = %+v，want 晶幣 %d", final, coins)
 			}
 		})

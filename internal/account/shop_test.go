@@ -55,7 +55,7 @@ func TestBuy(t *testing.T) {
 		t.Fatalf("買劍 = %+v, %v", sheet, err)
 	}
 	last := sheet.Equipment[len(sheet.Equipment)-1]
-	if last.Slot != SlotNone || last.Attack != 8 || last.Durability != 300 || last.ID == sheet.Equipment[len(sheet.Equipment)-2].ID {
+	if last.Slot != SlotNone || last.Attack != 8 || last.ID == sheet.Equipment[len(sheet.Equipment)-2].ID {
 		t.Errorf("新裝備 = %+v", last)
 	}
 	// 失敗不扣款，也不記錄請求編號。
@@ -259,7 +259,6 @@ func TestRunBlocksCharacterChanges(t *testing.T) {
 		"/api/shop/buy": buy, "/api/shop/sell": buy, "/api/character/attributes": `{"strength":1}`,
 		"/api/character/equipment": `{"equipment_id":1,"slot":"main_hand"}`,
 		"/api/craft":               `{"request_id":"req-00000009","recipe_id":"craft_healing_potion"}`,
-		"/api/repair":              `{"request_id":"req-00000010"}`,
 		"/api/dismantle":           `{"request_id":"req-00000011","equipment_id":1}`,
 	} {
 		if code, got := post(path, body); code != http.StatusConflict || !strings.Contains(got, "in_run") {

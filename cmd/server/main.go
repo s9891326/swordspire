@@ -87,7 +87,11 @@ func run(ctx context.Context) error {
 	}
 
 	accounts := account.NewService(store, account.Options{})
-	characters := account.NewCharacters(store, gameContent)
+	salt, err := account.LoadForgeSalt(ctx, store)
+	if err != nil {
+		return err
+	}
+	characters := account.NewCharacters(store, gameContent).WithForgeSalt(salt)
 	handler, ws := newHandler(gameContent, accounts, characters, handlerOptions{
 		cookieSecure: cfg.CookieSecure, web: web, metrics: stats,
 	})

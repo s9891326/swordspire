@@ -27,55 +27,8 @@ func (s *Characters) Salvage(itemID string) ([]content.ItemStack, bool) {
 	if !ok {
 		return nil, false
 	}
-	out := s.content.Character.Upkeep.Salvage(r)
+	out := content.Salvage(r, s.content.Character.SalvageRatio)
 	return out, len(out) > 0
-}
-
-// RepairCost 是把裝備 e 修到耐久全滿的晶幣；沒有損耗或不能修理時為 0。
-func (s *Characters) RepairCost(e Equipment) int {
-	return s.content.Character.Upkeep.RepairCost(e.MaxDurability-e.Durability, e.Enhance)
-}
-
-// Repair 用晶幣把裝備 equipmentID 的耐久修到全滿；equipmentID 為 0 時修理全部有損耗的裝備。
-// 同一個 requestID 只會執行一次，重送回傳目前的角色。
-func (s *Characters) Repair(ctx context.Context, accountID int64, requestID string, equipmentID int64) (Sheet, error) {
-	if err := checkTrade(requestID, 1); err != nil {
-		return Sheet{}, err
-	}
-	if s.content.Character.Upkeep.RepairCoinsPerPoint <= 0 {
-		return Sheet{}, &InputError{Message: "目前不能修理"}
-	}
-	c, err := s.store.UpdateCharacterOnce(ctx, accountID, requestID, func(c *Character) error {
-		var targets []*Equipment
-		for i := range c.Equipment {
-			e := &c.Equipment[i]
-			if (equipmentID == 0 || e.ID == equipmentID) && e.Durability < e.MaxDurability {
-				targets = append(targets, e)
-			}
-		}
-		if len(targets) == 0 {
-			if equipmentID != 0 && !slices.ContainsFunc(c.Equipment, func(e Equipment) bool { return e.ID == equipmentID }) {
-				return &InputError{Message: "沒有這件裝備"}
-			}
-			return &InputError{Message: "沒有需要修理的裝備"}
-		}
-		cost := 0
-		for _, e := range targets {
-			cost += s.RepairCost(*e)
-		}
-		if c.Coins < cost {
-			return &InputError{Message: "晶幣不足"}
-		}
-		c.Coins -= cost
-		for _, e := range targets {
-			e.Durability = e.MaxDurability
-		}
-		return nil
-	})
-	if err != nil {
-		return Sheet{}, fmt.Errorf("修理裝備: %w", err)
-	}
-	return s.sheet(c)
 }
 
 // Dismantle 把背包裡的裝備 equipmentID 分解，依產出它的配方拆回部分素材；穿在身上的要先卸下。

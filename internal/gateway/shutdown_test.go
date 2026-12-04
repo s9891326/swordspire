@@ -34,7 +34,7 @@ func TestCloseAbortsRun(t *testing.T) {
 	}
 	client.wantClose(websocket.StatusGoingAway)
 	<-closed
-	if gains := characters.settled(); len(gains) != 1 || gains[0].Wiped {
+	if gains := characters.settled(); len(gains) != 1 || gains[0].Record.Wipes != 0 {
 		t.Errorf("結算 = %+v", gains)
 	}
 }

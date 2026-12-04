@@ -32,7 +32,7 @@ func (s Slot) kind() content.EquipSlot {
 	return content.EquipSlot(s)
 }
 
-// Equipment 是角色持有的一件裝備，各自保存屬性、強化與耐久。
+// Equipment 是角色持有的一件裝備，各自保存屬性與強化。
 type Equipment struct {
 	ID       int64 // 保存時給定；0 代表尚未保存
 	ItemID   string
@@ -41,12 +41,18 @@ type Equipment struct {
 	Defense  int
 	Strength int
 	Agility  int
-	Quality  int // 品質百分比；製作時隨機，其他來源為 100
+	Quality  int // 品質百分比；製作防具與飾品時隨機，其他來源為 100
 	Enhance  int // 強化等級
 	// EnhanceSteps 依序記錄每一級選的強化方向，長度等於 Enhance；失敗時從尾端還原。
-	EnhanceSteps  []string
-	Durability    int
-	MaxDurability int
+	EnhanceSteps []string
+	// Name 是命名鑄劍的自訂名稱；其他裝備為空字串。
+	Name string
+	// 以下是命名鑄劍時由名字與日期決定的百分比；沒有自訂名稱時為 0。
+	AttackPct   int
+	StrengthPct int
+	AgilityPct  int
+	// ForgeRequest 是鑄造這把武器的請求編號，重送時用來回傳第一次的結果。
+	ForgeRequest string
 }
 
 // newEquipment 依道具定義建立一件放在背包的標準品質（100%）裝備。
@@ -54,15 +60,13 @@ func newEquipment(itemID string, def content.Equipment) Equipment {
 	return newEquipmentAt(itemID, def, 100)
 }
 
-// newEquipmentAt 依道具定義與品質百分比建立一件放在背包的裝備；耐久上限至少為 1。
+// newEquipmentAt 依道具定義與品質百分比建立一件放在背包的裝備。
 func newEquipmentAt(itemID string, def content.Equipment, quality int) Equipment {
-	durability := max(1, content.ScaleStat(def.Durability, quality))
 	return Equipment{
 		ItemID: itemID, Quality: quality,
 		Attack:  content.ScaleStat(def.Attack, quality),
 		Defense: content.ScaleStat(def.Defense, quality), Strength: content.ScaleStat(def.Strength, quality),
-		Agility:    content.ScaleStat(def.Agility, quality),
-		Durability: durability, MaxDurability: durability,
+		Agility: content.ScaleStat(def.Agility, quality),
 	}
 }
 

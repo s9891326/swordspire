@@ -6,6 +6,7 @@ import type { Character, Slot } from "./protocol.ts";
 export interface SheetActions {
   equip(id: number, slot: Slot | ""): void;
   loadout(skills: string[]): void;
+  dismantle(id: number): void;
 }
 
 export function renderSheet(c: Character, actions: SheetActions): void {
@@ -41,6 +42,7 @@ export function renderSheet(c: Character, actions: SheetActions): void {
       for (const action of row.actions) {
         item.append(actionButton(action.label, () => actions.equip(row.id, action.slot)));
       }
+      if (row.dismantle) item.append(actionButton("分解", () => actions.dismantle(row.id)));
       return item;
     }),
   );

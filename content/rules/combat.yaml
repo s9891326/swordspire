@@ -10,11 +10,6 @@
   revive_hp_ratio: 0.3 # 過關後倒地角色起身的 HP 比例
   stage_event_chance: 0.5 # 過關進整備點時觸發關卡間事件的機率（事件在 content/events/）
   break_duration: 30 # 攻擊被招架後的破綻時間
-  # 主手武器耐久：每次出手都消耗，劍技消耗更多（招式可用 wear 覆寫）；歸零後攻擊力打折，直到修理。
-  weapon_wear:
-    basic: 1 # 普通攻擊每次
-    skill: 2 # 劍技每次
-    broken_attack_ratio: 0.5 # 耐久歸零後的攻擊力比例
   # 切換：招架者的隊友命中破綻中的敵人。
   switch:
     damage_multiplier: 1.5
@@ -120,16 +115,15 @@
     exp_base: 60
     exp_step: 40
   # 鍛造熟練度：每製作一件裝備增加 gain；每 points_per_step 點讓品質下限提高 1 個百分點（最高到配方上限）。
+  # naming 是命名鑄劍（武器）：名字最多 max_length 字；攻擊、力量、敏捷各自在 percent 範圍內由名字與日期決定。
   forging:
     gain: 1
     points_per_step: 4
-  # 裝備維護（CRF-05、06）：修理每點耐久的晶幣（裝備每強化一級再加 surcharge 的比例）、
-  # 全滅時身上每件裝備額外損失的耐久比例（佔上限）、分解時拆回配方素材的比例（各素材捨去）。
-  upkeep:
-    repair_coins_per_point: 1
-    repair_enhance_surcharge: 0.1
-    wipe_loss_ratio: 0.2
-    salvage_ratio: 0.5
+    naming:
+      max_length: 12
+      percent: {min: 60, max: 150}
+  # 分解（CRF-06）：拆回產出裝備的配方素材的比例（各素材捨去）。
+  salvage_ratio: 0.5
   # 武器強化（CRF-03、04）：levels 第 N 項是 +(N−1) → +N 的基礎成功率與每次嘗試的晶幣（成敗都扣）。
   # 失敗降 1 級並還原該級加成，不會損毀。boost 是額外加入的素材，每個提高 per_item 的成功率。
   enhance:
@@ -151,4 +145,4 @@
       - {id: swift, name: 迅捷, agility: 1}
       - {id: precise, name: 精準, strength: 1}
       - {id: heavy, name: 沉重, attack: 3, success_penalty: 0.1}
-      - {id: sturdy, name: 堅韌, durability: 10}
+      - {id: sturdy, name: 堅韌, defense: 1}

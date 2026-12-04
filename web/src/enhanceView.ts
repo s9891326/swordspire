@@ -1,4 +1,5 @@
 // 城鎮的強化頁面。
+import { equipmentName } from "./character.ts";
 import { byId, make } from "./dom.ts";
 import { directionText, percent, successRate, weapons } from "./enhance.ts";
 import type { Character, EnhanceRules } from "./protocol.ts";
@@ -19,7 +20,7 @@ export function renderEnhance(rules: EnhanceRules | null, c: Character, busy: bo
   list.replaceChildren(
     ...gear.map((weapon) => {
       const item = make("li", "equipment", "");
-      const label = make("span", "", `${weapon.item.name} +${weapon.enhance}`);
+      const label = make("span", "", `${equipmentName(weapon)} +${weapon.enhance}`);
       const next = rules.levels[weapon.enhance];
       const summary = make("small", "recipe-cost", "");
       label.append(summary);

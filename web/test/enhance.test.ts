@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { directionText, outcomeText, percent, successRate, weapons } from "../src/enhance.ts";
 import type { Character, EnhanceDirection, EnhanceRules, Equipment } from "../src/protocol.ts";
 
-const sharp: EnhanceDirection = { id: "sharp", name: "銳利", attack: 2, defense: 0, strength: 0, agility: 0, durability: 0, success_penalty: 0 };
+const sharp: EnhanceDirection = { id: "sharp", name: "銳利", attack: 2, defense: 0, strength: 0, agility: 0, success_penalty: 0 };
 const heavy: EnhanceDirection = { ...sharp, id: "heavy", name: "沉重", attack: 3, success_penalty: 0.1 };
 
 const rules: EnhanceRules = {
@@ -19,7 +19,7 @@ const rules: EnhanceRules = {
 test("方向加成與成功率減少的說明", () => {
   assert.equal(directionText(sharp), "攻擊 +2");
   assert.equal(directionText(heavy), "攻擊 +3、成功率 −10%");
-  assert.equal(directionText({ ...sharp, attack: 0, durability: 10 }), "耐久 +10");
+  assert.equal(directionText({ ...sharp, attack: 0, defense: 1 }), "防禦 +1");
 });
 
 test("預估成功率：輔助素材加成、方向減少、上下限與最高等級", () => {
@@ -38,7 +38,7 @@ test("結果訊息", () => {
 test("只列出主手武器，已裝備的排前面", () => {
   const gear = (id: number, kind: Equipment["kind"], slot: Equipment["slot"]): Equipment => ({
     id, item: { id: `i${id}`, name: `裝備${id}` }, kind, slot, attack: 0, defense: 0, strength: 0, agility: 0,
-    enhance: 0, durability: 1, max_durability: 1, sell_price: 0,
+    enhance: 0, sell_price: 0,
   });
   const c = { equipment: [gear(1, "main_hand", ""), gear(2, "body", "body"), gear(3, "main_hand", "main_hand")] } as unknown as Character;
   assert.deepEqual(weapons(c).map((e) => e.id), [3, 1]);
