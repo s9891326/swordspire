@@ -58,7 +58,7 @@ function fill(
         const button = document.createElement("button");
         button.type = "button";
         button.textContent = action.label;
-        button.disabled = busy;
+        button.disabled = busy || action.disabled === true;
         button.addEventListener("click", () => onClick(row, action.quantity));
         item.append(button);
       }

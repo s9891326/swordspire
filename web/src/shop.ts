@@ -58,18 +58,22 @@ export interface ShopRow {
   /** 賣出裝備時的裝備編號。 */
   equipmentId?: number;
   text: string;
-  actions: { label: string; quantity: number }[];
+  actions: { label: string; quantity: number; disabled?: boolean }[];
 }
 
 const kindNames = { material: "素材", consumable: "消耗品", equipment: "裝備" } as const;
 
-/** 商店販售的列表，買得起的才可按買。 */
+/** 商店販售的列表；買不起的停用按鈕並標示還差多少。 */
 export function buyRows(items: ShopItem[], c: Character): ShopRow[] {
-  return items.map((item) => ({
-    key: item.id,
-    text: `${item.name}（${kindNames[item.kind]}）・${item.price} 晶幣`,
-    actions: c.coins >= item.price ? [{ label: "買 1", quantity: 1 }] : [],
-  }));
+  return items.map((item) => {
+    const short = item.price - c.coins;
+    const text = `${item.name}（${kindNames[item.kind]}）・${item.price} 晶幣`;
+    return {
+      key: item.id,
+      text: short > 0 ? `${text}・還差 ${short} 晶幣` : text,
+      actions: [{ label: "買 1", quantity: 1, disabled: short > 0 }],
+    };
+  });
 }
 
 /** 可賣的列表：素材與消耗品依數量，裝備只列在背包裡的（穿著的要先卸下）。 */

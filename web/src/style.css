@@ -65,10 +65,37 @@ button {
   cursor: default;
 }
 
+/* 整頁捲動時訊息黏在畫面頂端。 */
 #notice {
-  border: 1px solid var(--warning);
+  position: sticky;
+  top: 0.5rem;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 0.75rem;
+  background: var(--panel);
+  border: 2px solid var(--enemy);
   border-radius: 6px;
   padding: 0.5rem 0.75rem;
+}
+
+#notice[data-kind="success"] {
+  border-color: var(--hp);
+}
+
+#notice::before {
+  content: "⚠";
+  color: var(--enemy);
+}
+
+#notice[data-kind="success"]::before {
+  content: "✓";
+  color: var(--hp);
+}
+
+#notice-text {
+  margin-right: auto;
 }
 
 main,
@@ -254,9 +281,9 @@ main,
   background: var(--sp);
 }
 
-/* 固定保留一則預兆的高度，出現與消失時版面不跳動。 */
-#telegraphs {
-  min-height: 4.5rem;
+/* 沒有預兆時不佔版面；元素留著，螢幕閱讀器才讀得到之後出現的預兆。 */
+#telegraphs:empty {
+  margin-top: -0.75rem;
 }
 
 .telegraph {

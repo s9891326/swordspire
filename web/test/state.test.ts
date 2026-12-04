@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadStyle, saveStyle } from "../src/preference.ts";
 import type { Fighter, Line, Snapshot } from "../src/protocol.ts";
-import { applyMessage, continueDelayMs, partText, percent, secondsLeft, statusText, telegraphs } from "../src/state.ts";
+import { applyMessage, cardFighters, continueDelayMs, partText, percent, secondsLeft, statusText, telegraphs } from "../src/state.ts";
 
 const hero: Fighter = {
   id: "p1", name: "冒險者", team: "players",
@@ -122,4 +122,19 @@ test("繼續鈕在停留時間過後才能按", () => {
 test("部位列文字：未破壞顯示耐久，破壞後標示已破壞", () => {
   assert.equal(partText({ id: "claw", name: "左前爪", hp: 800, max_hp: 1800, broken: false }), "左前爪：800/1800");
   assert.equal(partText({ id: "claw", name: "左前爪", hp: 0, max_hp: 1800, broken: true }), "左前爪：已破壞");
+});
+
+test("卡片顯示：戰鬥中照實顯示，打完後只保留倒地，整趟結束的我方回滿", () => {
+  const spent: Fighter = { ...hero, hp: 40, sp: 55, phase: "recovery", statuses: ["中毒"] };
+  const fallen: Fighter = { ...hero, id: "p2", hp: 0, phase: "defeated" };
+  const dead: Fighter = { ...wolf, hp: 0, phase: "defeated", action: undefined };
+  const base = { ...snapshot, rest: null, fighters: [spent, fallen, dead] };
+
+  assert.equal(cardFighters(base), base.fighters);
+
+  const rest = cardFighters({ ...base, phase: "rest", fighters: [spent, { ...fallen, hp: 60 }, dead] });
+  assert.deepEqual(rest.map((f) => [f.hp, f.sp, statusText(f)]), [[40, 55, ""], [60, 100, ""], [0, 0, "倒地"]]);
+
+  const over = cardFighters({ ...base, phase: "over", ended: true });
+  assert.deepEqual(over.map((f) => [f.hp, f.sp, statusText(f)]), [[200, 100, ""], [200, 100, "倒地"], [0, 0, "倒地"]]);
 });
