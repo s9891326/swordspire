@@ -85,12 +85,12 @@ func TestRewardAndHaul(t *testing.T) {
 		Rewards: content.Rewards{Exp: 20, Coins: 7},
 		Drops:   []content.Drop{{ItemID: "pelt", Chance: 0.6}, {ItemID: "fang", Chance: 0.25}},
 	}
-	got := RollReward([]content.Monster{wolf, wolf}, fixed(0.25))
+	got := RollReward([]content.Monster{wolf, wolf}, 1, fixed(0.25))
 	want := Reward{Exp: 40, Coins: 14, Items: map[string]int{"pelt": 2}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("RollReward = %+v，預期 %+v", got, want)
 	}
-	seeded := func() Reward { return RollReward([]content.Monster{wolf, wolf, wolf}, rand.New(rand.NewPCG(1, 2))) }
+	seeded := func() Reward { return RollReward([]content.Monster{wolf, wolf, wolf}, 1, rand.New(rand.NewPCG(1, 2))) }
 	if !reflect.DeepEqual(seeded(), seeded()) {
 		t.Error("相同亂數的收穫不同")
 	}

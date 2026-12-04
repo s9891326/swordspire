@@ -17,6 +17,9 @@ type newCharacter struct {
 type allocation struct {
 	Strength int `json:"strength"`
 	Agility  int `json:"agility"`
+	Vitality int `json:"vitality"`
+	Spirit   int `json:"spirit"`
+	Luck     int `json:"luck"`
 }
 
 type equipRequest struct {
@@ -64,6 +67,9 @@ type characterBody struct {
 	Defense       int             `json:"defense"`
 	Strength      int             `json:"strength"`
 	Agility       int             `json:"agility"`
+	Vitality      int             `json:"vitality"`
+	Spirit        int             `json:"spirit"`
+	Luck          int             `json:"luck"`
 	Coins         int             `json:"coins"`
 	Items         []itemBody      `json:"items"`
 	Equipment     []equipmentBody `json:"equipment"`
@@ -143,10 +149,10 @@ func (a *api) allocate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in allocation
-	if !readJSON(w, r, &in, "內容必須是含整數 strength 或 agility 的 JSON 物件") {
+	if !readJSON(w, r, &in, "內容必須是含整數 strength、agility、vitality、spirit 或 luck 的 JSON 物件") {
 		return
 	}
-	sheet, err := a.opts.Characters.Allocate(r.Context(), identity.Account.ID, in.Strength, in.Agility)
+	sheet, err := a.opts.Characters.Allocate(r.Context(), identity.Account.ID, Points(in))
 	if err != nil {
 		writeFailure(w, err)
 		return
@@ -203,6 +209,7 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		Level:  sheet.Level, Exp: sheet.Exp, ExpNext: sheet.ExpNext, UnspentPoints: sheet.UnspentPoints,
 		HP: sheet.Stats.HP, SP: sheet.Stats.SP, Attack: sheet.Stats.Attack, Defense: sheet.Stats.Defense,
 		Strength: sheet.Stats.Strength, Agility: sheet.Stats.Agility,
+		Vitality: sheet.Stats.Vitality, Spirit: sheet.Stats.Spirit, Luck: sheet.Stats.Luck,
 		Coins:       sheet.Coins,
 		Items:       []itemBody{},
 		Proficiency: sheet.Proficiency[sheet.WeaponID], Forging: sheet.Forging,

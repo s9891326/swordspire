@@ -124,6 +124,8 @@ type Fighter struct {
 	BreakBonus Tick
 	// SPRegenBonus 是每 10 tick 額外回復的 SP，可行動與其他階段都適用。
 	SPRegenBonus int
+	// SPRegenPct 是 SP 回復量增加的百分比，套用在基礎回復量與 SPRegenBonus 的合計上。
+	SPRegenPct int
 	// ParryBoost 非 nil 時，招架成功後的一段時間內這位參戰者的攻擊傷害提高。
 	ParryBoost *ParryBoost
 	// Moves 非空時由引擎的怪物 AI 在可行動時下指令，這種參戰者可以沒有普通攻擊。
@@ -352,7 +354,7 @@ func (f Fighter) validate() error {
 		return errors.New("HP 上限必須至少為 1")
 	case !within(f.CriticalBonus, 0, 1):
 		return errors.New("暴擊率加成必須介於 0 到 1")
-	case f.BreakBonus < 0 || f.SPRegenBonus < 0:
+	case f.BreakBonus < 0 || f.SPRegenBonus < 0 || f.SPRegenPct < 0:
 		return errors.New("破綻加成與 SP 回復加成不可為負")
 	case f.ParryBoost != nil && (!(f.ParryBoost.Ratio > 0) || f.ParryBoost.Duration < 1):
 		return errors.New("招架後攻擊提升的比例必須大於 0、持續時間至少 1")

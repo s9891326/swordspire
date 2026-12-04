@@ -27,7 +27,7 @@ func (r *Room) stageEvent() []combat.Event {
 		case content.EventChest:
 			span := def.CoinsMax - def.CoinsMin + 1
 			reward := combat.Reward{Coins: (def.CoinsMin + int(r.rng.Float64()*float64(span))) * r.floor}
-			reward.AddItems(combat.RollDrops(def.Drops, r.rng))
+			reward.AddItems(combat.RollDrops(def.Drops, r.dropRate[id], r.rng))
 			r.haul[id].Add(reward)
 			got.Coins, got.Items = reward.Coins, r.itemList(reward.Items)
 		case content.EventSpring:

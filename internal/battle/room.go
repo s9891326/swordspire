@@ -90,6 +90,8 @@ type Hero struct {
 	Attack   int // 武器攻擊力
 	Strength int
 	Agility  int
+	Spirit   int // 提高 SP 回復量
+	Luck     int // 提高暴擊率與自己的掉落機率
 	Defense  int
 	Effects  content.Effects // 飾品特效，已合併
 	SkillIDs []string        // 可使用的劍技，需屬於這把武器
@@ -209,6 +211,8 @@ type Room struct {
 	// drunk 是整備點喝掉、尚未在結算扣除的藥水：角色 ID → 道具 ID → 數量。
 	drunk  map[string]map[string]int
 	refill map[string]int // 角色 ID → 自動補給門檻（HP 百分比），0 是關閉
+	// dropRate 是角色 ID → 掉落倍率。
+	dropRate map[string]float64
 	// gained 是這一關的結算，total 是整趟累計的結算，以角色 ID 索引。
 	gained map[string]*Settlement
 	total  map[string]*Settlement
@@ -244,6 +248,7 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand, opts ...Option) (*Ro
 		used:     map[string]map[string]int{},
 		drunk:    map[string]map[string]int{},
 		refill:   map[string]int{},
+		dropRate: map[string]float64{},
 		gained:   map[string]*Settlement{},
 		total:    map[string]*Settlement{},
 	}
@@ -271,6 +276,8 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand, opts ...Option) (*Ro
 			return nil, fmt.Errorf("建立戰鬥房間: %w", err)
 		}
 		applyEffects(&player, hero.Effects)
+		combat.ApplyExtraAttributes(&player, c.Rules.Attributes, hero.Spirit, hero.Luck)
+		r.dropRate[id] = combat.DropMultiplier(c.Rules.Attributes, hero.Luck)
 		if !r.validRefill(hero.Refill) {
 			return nil, fmt.Errorf("建立戰鬥房間：%w %d", ErrBadRefill, hero.Refill)
 		}
@@ -717,10 +724,10 @@ func (r *Room) endStage(ctx context.Context, victory bool) []combat.Event {
 			continue
 		}
 		// 擲骰留在房間 goroutine 依角色順序進行，結果可由種子重現。
-		reward := combat.RollReward(r.opponents, r.rng)
-		reward.AddItems(combat.RollDrops(partDrops, r.rng))
+		reward := combat.RollReward(r.opponents, r.dropRate[id], r.rng)
+		reward.AddItems(combat.RollDrops(partDrops, r.dropRate[id], r.rng))
 		for _, d := range lastHits[id] {
-			if d.Chance >= 1 || r.rng.Float64() < d.Chance {
+			if p := d.Chance * r.dropRate[id]; p >= 1 || r.rng.Float64() < p {
 				reward.Items[d.ItemID]++
 			}
 		}

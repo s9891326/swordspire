@@ -74,6 +74,7 @@ func TestCharacters(t *testing.T) {
 	wg.Wait()
 	if _, err := s.UpdateCharacter(ctx, alice, func(c *account.Character) error {
 		c.Level, c.UnspentPoints, c.StrengthPoints, c.AgilityPoints = 3, 1, 2, 3
+		c.VitalityPoints, c.SpiritPoints, c.LuckPoints = 4, 5, 6
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -104,7 +105,7 @@ func TestCharacters(t *testing.T) {
 	}
 	want := account.Character{
 		Name: "Snow", WeaponID: "rapier", Level: 3, Exp: 10 * writers,
-		UnspentPoints: 1, StrengthPoints: 2, AgilityPoints: 3, Coins: 12 * writers, UnlockedFloor: 6,
+		UnspentPoints: 1, StrengthPoints: 2, AgilityPoints: 3, VitalityPoints: 4, SpiritPoints: 5, LuckPoints: 6, Coins: 12 * writers, UnlockedFloor: 6,
 		Proficiency: map[string]int{"rapier": 3 * writers},
 		Items:       map[string]int{"wolf_pelt": writers},
 	}

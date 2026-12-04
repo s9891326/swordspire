@@ -168,8 +168,8 @@ func TestSettle(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if p.Level != tt.level || p.LevelsGained != tt.gains || p.PointsGained != 3*tt.gains ||
-				sheet.Exp != tt.rest || sheet.UnspentPoints != 3*tt.gains ||
+			if p.Level != tt.level || p.LevelsGained != tt.gains || p.PointsGained != 4*tt.gains ||
+				sheet.Exp != tt.rest || sheet.UnspentPoints != 4*tt.gains ||
 				sheet.Stats.HP != 200+12*(tt.level-1) || sheet.Stats.SP != 100+2*(tt.level-1) {
 				t.Errorf("progress = %+v，sheet = %+v", p, sheet)
 			}
@@ -218,24 +218,26 @@ func TestSettleAccumulates(t *testing.T) {
 }
 
 func TestAllocate(t *testing.T) {
+	const huge = int(^uint(0) >> 1)
 	tests := []struct {
-		name              string
-		strength, agility int
-		ok                bool
+		name   string
+		points Points
+		ok     bool
 	}{
-		{"全部力量", 3, 0, true},
-		{"分開分配", 1, 2, true},
-		{"超過一點", 2, 2, false},
-		{"零點", 0, 0, false},
-		{"負值", -1, 2, false},
-		{"相加溢位", int(^uint(0) >> 1), int(^uint(0) >> 1), false},
+		{"全部力量", Points{Strength: 3}, true},
+		{"分開分配", Points{Strength: 1, Agility: 2}, true},
+		{"追加能力", Points{Vitality: 1, Spirit: 1, Luck: 1}, true},
+		{"超過一點", Points{Strength: 2, Luck: 2}, false},
+		{"零點", Points{}, false},
+		{"負值", Points{Vitality: -1, Agility: 2}, false},
+		{"相加溢位", Points{Strength: huge, Luck: huge}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := context.Background()
 			s, store, _ := newCharacters(t)
 			store[1] = Character{Name: "小雪", WeaponID: "rapier", Level: 2, UnspentPoints: 3}
-			sheet, err := s.Allocate(ctx, 1, tt.strength, tt.agility)
+			sheet, err := s.Allocate(ctx, 1, tt.points)
 			var input *InputError
 			if !tt.ok {
 				if !errors.As(err, &input) || store[1].UnspentPoints != 3 || store[1].StrengthPoints != 0 {
@@ -246,11 +248,33 @@ func TestAllocate(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if sheet.UnspentPoints != 3-tt.strength-tt.agility ||
-				sheet.Stats.Strength != 4+tt.strength || sheet.Stats.Agility != 10+tt.agility {
+			w := tt.points
+			if sheet.UnspentPoints != 3-w.Strength-w.Agility-w.Vitality-w.Spirit-w.Luck ||
+				sheet.Stats.Strength != 4+w.Strength || sheet.Stats.Agility != 10+w.Agility ||
+				sheet.Stats.Vitality != w.Vitality || sheet.Stats.Spirit != w.Spirit || sheet.Stats.Luck != w.Luck {
 				t.Errorf("sheet = %+v", sheet)
 			}
 		})
+	}
+}
+
+// 體力提高最大 HP 並每滿 4 點防禦 +1，精神提高最大 SP（CHR-07）。
+func TestExtraAttributeStats(t *testing.T) {
+	s, store, _ := newCharacters(t)
+	for _, tt := range []struct{ vitality, spirit, hp, sp, defense int }{
+		{0, 0, 200, 100, 0},
+		{3, 1, 230, 104, 0},
+		{4, 2, 240, 108, 1},
+		{11, 10, 310, 140, 2},
+	} {
+		store[1] = Character{Name: "小雪", WeaponID: "rapier", Level: 1, VitalityPoints: tt.vitality, SpiritPoints: tt.spirit}
+		sheet, err := s.Get(context.Background(), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sheet.Stats.HP != tt.hp || sheet.Stats.SP != tt.sp || sheet.Stats.Defense != tt.defense {
+			t.Errorf("體力 %d 精神 %d：%+v", tt.vitality, tt.spirit, sheet.Stats)
+		}
 	}
 }
 

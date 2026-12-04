@@ -58,7 +58,7 @@
     weakness_multiplier: 1.25
     variance_min: 0.95
     variance_max: 1.05
-  # 屬性效果。超過基準值的敏捷與力量才有加成。
+  # 屬性效果。超過基準值的敏捷與力量才有加成；體力、精神、幸運從 0 起，每點都有加成（CHR-07）。
   attributes:
     agility_baseline: 10
     speed_per_agility: 0.005 # 每點敏捷縮短攻擊前搖與硬直的比例
@@ -69,6 +69,15 @@
     break_per_strength: 0.5 # 每點力量延長招架破綻的 tick
     break_cap: 20
     part_per_strength: 0.03 # 每點超過基準的力量讓對怪物部位的傷害增加的比例
+    vitality_hp: 10 # 每點體力增加的最大 HP
+    vitality_per_defense: 4 # 每滿幾點體力防禦 +1
+    spirit_sp: 4 # 每點精神增加的最大 SP
+    spirit_regen: 0.02 # 每點精神增加的 SP 回復量比例
+    spirit_regen_cap: 0.6
+    critical_per_luck: 0.002 # 每點幸運增加的暴擊率
+    luck_critical_cap: 0.2
+    drop_per_luck: 0.01 # 每點幸運增加的掉落倍率
+    drop_multiplier_cap: 1.5
   # 敵人依隊伍人數縮放，以超過 1 人的每位成員計。
   party_scaling:
     hp_per_member: 1.0 # HP 增加的比例
@@ -109,7 +118,7 @@
   per_level:
     hp: 12
     sp: 2
-    attribute_points: 3
+    attribute_points: 4
   # 等級 L 升到 L+1 需要 exp_base + exp_step × (L − 1) 經驗。
   level:
     max: 50

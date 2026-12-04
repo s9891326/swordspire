@@ -15,6 +15,9 @@ export function renderSheet(c: Character, actions: SheetActions): void {
   byId("sheet-stats").textContent = `HP ${c.hp}・SP ${c.sp}・武器攻擊力 ${c.attack}・防禦 ${c.defense}`;
   byId("sheet-strength").textContent = `力量 ${c.strength}`;
   byId("sheet-agility").textContent = `敏捷 ${c.agility}`;
+  byId("sheet-vitality").textContent = `體力 ${c.vitality}`;
+  byId("sheet-spirit").textContent = `精神 ${c.spirit}`;
+  byId("sheet-luck").textContent = `幸運 ${c.luck}`;
   byId("sheet-points").textContent = `未分配屬性點 ${c.unspent_points}`;
   byId("sheet-loadout").textContent = loadoutTitle(c);
   byId("sheet-skills").replaceChildren(

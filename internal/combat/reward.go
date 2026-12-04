@@ -10,22 +10,23 @@ type Reward struct {
 }
 
 // RollReward 結算擊敗 monsters 的收穫。依怪物順序、掉落表順序，每個掉落項目取一個亂數。
-// 只在過關時呼叫；全滅沒有收穫。
-func RollReward(monsters []content.Monster, rng Random) Reward {
+// dropMultiplier 是這名玩家的掉落倍率（見 DropMultiplier）。只在過關時呼叫；全滅沒有收穫。
+func RollReward(monsters []content.Monster, dropMultiplier float64, rng Random) Reward {
 	r := Reward{Items: map[string]int{}}
 	for _, m := range monsters {
 		r.Exp += m.Rewards.Exp
 		r.Coins += m.Rewards.Coins
-		r.AddItems(RollDrops(m.Drops, rng))
+		r.AddItems(RollDrops(m.Drops, dropMultiplier, rng))
 	}
 	return r
 }
 
 // RollDrops 依掉落表順序，每個項目取一個亂數，回傳掉落的道具與數量。
-func RollDrops(drops []content.Drop, rng Random) map[string]int {
+// 每項的機率乘上 dropMultiplier。
+func RollDrops(drops []content.Drop, dropMultiplier float64, rng Random) map[string]int {
 	items := map[string]int{}
 	for _, d := range drops {
-		if rng.Float64() < d.Chance {
+		if rng.Float64() < d.Chance*dropMultiplier {
 			items[d.ItemID]++
 		}
 	}

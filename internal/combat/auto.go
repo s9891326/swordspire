@@ -103,6 +103,19 @@ func applyAttributes(f *Fighter, r content.AttributeRules, agility int) {
 	}
 }
 
+// ApplyExtraAttributes 套用精神與幸運在戰鬥中的效果（CHR-07）：精神提高 SP 回復量，幸運提高暴擊率。
+// 體力與精神提供的最大 HP、SP 與防禦由呼叫端算進能力值。需在 CharacterFromContent 之後呼叫一次。
+func ApplyExtraAttributes(f *Fighter, r content.AttributeRules, spirit, luck int) {
+	regen := min(r.SpiritRegenCap, float64(max(0, spirit))*r.SpiritRegen)
+	f.SPRegenPct = int(math.Round(regen * 100))
+	f.CriticalBonus = min(1, f.CriticalBonus+min(r.LuckCriticalCap, float64(max(0, luck))*r.CriticalPerLuck))
+}
+
+// DropMultiplier 回傳幸運讓角色自己的掉落機率乘上的倍率，至少 1。
+func DropMultiplier(r content.AttributeRules, luck int) float64 {
+	return max(1, min(r.DropMultiplierCap, 1+float64(max(0, luck))*r.DropPerLuck))
+}
+
 func (r AutoRules) validate() error {
 	if r.SPReserve < 0 {
 		return errors.New("保留的 SP 不可為負")

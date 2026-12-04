@@ -26,7 +26,7 @@ test("升級與解鎖劍技另起一行", () => {
 });
 
 const swordsman = {
-  level: 1, exp: 0, exp_next: 60, hp: 200, sp: 100, attack: 8, defense: 4, strength: 4, agility: 10,
+  level: 1, exp: 0, exp_next: 60, hp: 200, sp: 100, attack: 8, defense: 4, strength: 4, agility: 10, vitality: 0, spirit: 0, luck: 0,
   proficiency: 20, skill_slots: 1, equipment: [],
   skills: [
     { id: "a", name: "甲", unlock_at: 0, unlocked: true, equipped: true },

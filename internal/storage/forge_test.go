@@ -70,3 +70,48 @@ func TestMigrateSturdyToDefense(t *testing.T) {
 		}
 	}
 }
+
+// 追加能力值的 migration 依已升的級數補發屬性點差額。
+func TestMigrateAttributePoints(t *testing.T) {
+	ctx := context.Background()
+	url := storagetest.URL(t)
+	s := open(t, url)
+	before := fstest.MapFS{}
+	names, err := fs.Glob(migrations.Files, "00*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range names {
+		if name >= "0011" {
+			continue
+		}
+		data, err := fs.ReadFile(migrations.Files, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before[name] = &fstest.MapFile{Data: data}
+	}
+	if err := s.Migrate(ctx, before); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	if _, err := conn.Exec(ctx, `
+		WITH a AS (INSERT INTO accounts (username, password_hash) VALUES ('alice', 'x'), ('bob', 'x') RETURNING id, username)
+		INSERT INTO characters (account_id, name, weapon_id, level, unspent_points)
+		SELECT id, username, 'rapier', CASE username WHEN 'alice' THEN 1 ELSE 10 END, 2 FROM a`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Migrate(ctx, migrations.Files); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]int{"alice": 2, "bob": 11} {
+		var points int
+		if err := conn.QueryRow(ctx, `SELECT unspent_points FROM characters WHERE name = $1`, name).Scan(&points); err != nil || points != want {
+			t.Errorf("%s 屬性點 = %d, %v，want %d", name, points, err, want)
+		}
+	}
+}
