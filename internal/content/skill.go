@@ -133,6 +133,8 @@ type SwitchRules struct {
 type PartyScaling struct {
 	HPPerMember    float64 // HP 增加的比例
 	HastePerMember float64 // 招式硬直與冷卻縮短的比例
+	// FullParty 是怪物單人倍率（Monster.Solo）完全消失的人數，至少 2。
+	FullParty int
 }
 
 // maxHastePerMember 是 HastePerMember 的上限（不含），避免滿隊時硬直與冷卻歸零。
@@ -421,7 +423,7 @@ func parsePartyScaling(parent *object, key string) PartyScaling {
 		return PartyScaling{}
 	}
 	defer o.done()
-	s := PartyScaling{HPPerMember: o.number("hp_per_member"), HastePerMember: o.number("haste_per_member")}
+	s := PartyScaling{HPPerMember: o.number("hp_per_member"), HastePerMember: o.number("haste_per_member"), FullParty: o.integer("full_party", 2)}
 	if s.HastePerMember >= maxHastePerMember {
 		o.failField("haste_per_member", "必須小於 %v", maxHastePerMember)
 	}

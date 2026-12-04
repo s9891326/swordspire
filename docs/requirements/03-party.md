@@ -36,7 +36,7 @@
 
 - 一支隊伍一個戰鬥房間。所有成員依相同順序收到相同的事件與參戰者狀態；戰報風格各自選擇，只改變文字。角色依加入隊伍的順序進場（影響同一 tick 內的處理順序）。
 - 仇恨與自動防禦者優先的規則見[怪物與 BOSS](04-monster-boss.md)與[戰鬥系統](02-combat.md)的戰鬥模式。
-- 敵人依出發人數 n 縮放（暫定，數值在 `content/rules/combat.yaml` 的 `party_scaling`）：HP × (1 + (n − 1) × `hp_per_member`)；招式硬直與冷卻 × (1 − (n − 1) × `haste_per_member`)，四捨五入。攻擊力、防禦、前搖與敵人數量不變。目前 `hp_per_member` 1.0、`haste_per_member` 0.08（6 人時 HP 6 倍、硬直與冷卻剩 60%）。
+- 敵人依出發人數 n 縮放（暫定，數值在 `content/rules/combat.yaml` 的 `party_scaling`）：HP × (1 + (n − 1) × `hp_per_member`)；招式硬直與冷卻 × (1 − (n − 1) × `haste_per_member`)，四捨五入。攻擊力、防禦、前搖與敵人數量不變。目前 `hp_per_member` 1.0、`haste_per_member` 0.08（6 人時 HP 6 倍、硬直與冷卻剩 60%）。樓層 BOSS 另有人數不足 `full_party`（4）時的單人倍率（WLD-14，見[怪物與 BOSS](04-monster-boss.md)）。
 - 結算每位角色各一次：勝利時每人取得完整經驗與晶幣，掉落各自擲骰；熟練度按自己命中的段數。全滅沒有收穫。倒地但隊伍勝利的角色同樣取得收穫。
 - 沒有任何成員在線時，戰鬥照常打完並結算（見下方斷線重連）。
 

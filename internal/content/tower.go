@@ -9,7 +9,7 @@ type Tower struct {
 	StagesPerLayer int
 	BossEvery      int
 	// StatsPerStage 與 RewardPerStage 是同一層每往上一關增加的比例：
-	// 前者作用在怪物的 HP 與攻擊，後者作用在經驗與晶幣。
+	// 前者作用在怪物的 HP 與攻擊（各層可覆寫），後者作用在經驗與晶幣。
 	StatsPerStage  float64
 	RewardPerStage float64
 	Layers         []Layer
@@ -18,8 +18,12 @@ type Tower struct {
 // Layer 是塔的一層。各關的敵人由輪替表決定：非 BOSS 關依序輪流取 Monsters，
 // BOSS 關依序輪流取 Bosses。每一項是一關的敵人 ID，依進場順序。
 type Layer struct {
-	// Multiplier 是整層的基礎倍率，同時作用在怪物 HP、攻擊、經驗與晶幣。
+	// Multiplier 是整層的基礎倍率，作用在經驗與晶幣。
 	Multiplier float64
+	// StatMultiplier 是整層怪物 HP 與攻擊的基礎倍率；StatsPerStage 是本層每往上一關增加的比例。
+	// 資料檔省略時分別沿用 Multiplier 與塔的 stats_per_stage。
+	StatMultiplier float64
+	StatsPerStage  float64
 	// OpenNextAt 是擊敗本層哪一關的 BOSS 開放下一層；最高層是 0。
 	OpenNextAt int
 	Monsters   [][]string
@@ -55,7 +59,7 @@ func (t Tower) Stage(n int) (s Stage, ok bool) {
 	layer, stage := t.Split(n)
 	l := t.Layers[layer-1]
 	climbed := float64(stage - 1)
-	s = Stage{StatScale: l.Multiplier * (1 + t.StatsPerStage*climbed), RewardScale: l.Multiplier * (1 + t.RewardPerStage*climbed)}
+	s = Stage{StatScale: l.StatMultiplier * (1 + l.StatsPerStage*climbed), RewardScale: l.Multiplier * (1 + t.RewardPerStage*climbed)}
 	bosses := stage / t.BossEvery // 到這一關為止（含）的 BOSS 關數
 	if stage%t.BossEvery == 0 {
 		s.Boss, s.MonsterIDs = true, l.Bosses[(bosses-1)%len(l.Bosses)]
@@ -108,6 +112,12 @@ func (t Tower) StartStages(unlocked []int) []int {
 	return slices.Compact(out)
 }
 
+// has 回報欄位是否出現在資料中。
+func (o *object) has(key string) bool {
+	_, ok := o.fields[key]
+	return ok
+}
+
 // parseTower 讀取塔的結構。
 func parseTower(parent *object, key string, c *Content) Tower {
 	o := parent.object(key)
@@ -136,6 +146,13 @@ func parseTower(parent *object, key string, c *Content) Tower {
 			continue
 		}
 		l := Layer{Multiplier: lo.positive("multiplier"), Monsters: parseRotation(lo, "monsters", c), Bosses: parseRotation(lo, "bosses", c)}
+		l.StatMultiplier, l.StatsPerStage = l.Multiplier, t.StatsPerStage
+		if lo.has("stat_multiplier") {
+			l.StatMultiplier = lo.positive("stat_multiplier")
+		}
+		if lo.has("stats_per_stage") {
+			l.StatsPerStage = lo.number("stats_per_stage")
+		}
 		if i < len(list)-1 {
 			l.OpenNextAt = lo.integer("open_next_at", 1)
 			if t.BossEvery > 0 && (l.OpenNextAt%t.BossEvery != 0 || l.OpenNextAt > t.StagesPerLayer) {

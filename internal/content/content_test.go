@@ -64,7 +64,7 @@ const (
   auto: {sp_reserve: 15, agility_chance: 0.005, reaction_cap: 0.75, defend_parry_bonus: 0.15, defend_dodge_bonus: 0.15, defend_block_bonus: 0.2, defender_target_chance: 0.8, potion_hp_ratio: 0.35}
   damage: {critical_chance: 0.1, critical_multiplier: 1.5, weakness_multiplier: 1.25, variance_min: 0.95, variance_max: 1.05}
   attributes: {agility_baseline: 10, speed_per_agility: 0.005, speed_cap: 0.3, critical_per_agility: 0.003, critical_cap: 0.3, strength_baseline: 4, break_per_strength: 0.5, break_cap: 20}
-  party_scaling: {hp_per_member: 0.5, haste_per_member: 0.1}
+  party_scaling: {hp_per_member: 0.5, haste_per_member: 0.1, full_party: 3}
   tower: {stages_per_layer: 1, boss_every: 1, stats_per_stage: 0, reward_per_stage: 0, layers: [{multiplier: 1, monsters: [{monsters: [wolf]}], bosses: [{monsters: [wolf]}]}]}
 - id: character
   base: {hp: 100, sp: 50, strength: 5, agility: 6}
@@ -154,9 +154,9 @@ func TestLoad(t *testing.T) {
 				StrengthBaseline: 4, BreakPerStrength: 0.5, BreakCap: 20,
 			},
 			Tower: Tower{StagesPerLayer: 1, BossEvery: 1, Layers: []Layer{
-				{Multiplier: 1, Monsters: [][]string{{"wolf"}}, Bosses: [][]string{{"wolf"}}},
+				{Multiplier: 1, StatMultiplier: 1, Monsters: [][]string{{"wolf"}}, Bosses: [][]string{{"wolf"}}},
 			}},
-			PartyScaling: PartyScaling{HPPerMember: 0.5, HastePerMember: 0.1},
+			PartyScaling: PartyScaling{HPPerMember: 0.5, HastePerMember: 0.1, FullParty: 3},
 			SPRegenIdle:  8, SPRegenBusy: 3, BreakDuration: 30, AIStaleTicks: 100, ParryThreat: 50, ReconnectTicks: 600, RestMinTicks: 10,
 			Switch: SwitchRules{DamageMultiplier: 1.5, SPRestore: 20},
 			Dodge:  Reaction{Windup: 1, Window: 6, Recovery: 4, SPCost: 15},
@@ -300,6 +300,8 @@ func TestLoadErrors(t *testing.T) {
 		{"缺人數縮放", rules("  party_scaling: {", "  scaling: {"), []string{"[0].party_scaling: 缺少必填欄位"}},
 		{"縮放為負", rules("hp_per_member: 0.5", "hp_per_member: -1"), []string{"[0].party_scaling.hp_per_member"}},
 		{"縮短過多", rules("haste_per_member: 0.1", "haste_per_member: 0.2"), []string{"[0].party_scaling.haste_per_member: 必須小於 0.2"}},
+		{"單人倍率消失人數過少", rules("full_party: 3", "full_party: 1"), []string{"[0].party_scaling.full_party"}},
+		{"層的怪物倍率為零", rules("layers: [{multiplier: 1,", "layers: [{multiplier: 1, stat_multiplier: 0,"), []string{"layers[0].stat_multiplier"}},
 		{"缺角色數值", rules("- id: character", "- id: other"), []string{`rules: 缺少 ID 為 "character"`}},
 		{"角色 HP 為零", rules("hp: 100", "hp: 0"), []string{"[1].base.hp"}},
 		{"升級經驗為零", rules("exp_base: 60", "exp_base: 0"), []string{"[1].level.exp_base"}},
@@ -638,8 +640,8 @@ func TestTower(t *testing.T) {
 		return out
 	}
 	tower := Tower{StagesPerLayer: 20, BossEvery: 10, StatsPerStage: 0.5, RewardPerStage: 0.25, Layers: []Layer{
-		{Multiplier: 1, OpenNextAt: 10, Monsters: groups("a", "b"), Bosses: groups("x", "y")},
-		{Multiplier: 3, Monsters: groups("c"), Bosses: groups("z")},
+		{Multiplier: 1, StatMultiplier: 1, StatsPerStage: 0.5, OpenNextAt: 10, Monsters: groups("a", "b"), Bosses: groups("x", "y")},
+		{Multiplier: 3, StatMultiplier: 2, StatsPerStage: 1, Monsters: groups("c"), Bosses: groups("z")},
 	}}
 	stages := []struct {
 		n             int
@@ -655,9 +657,9 @@ func TestTower(t *testing.T) {
 		{10, "x", true, 5.5, 3.25, 11, []int{11, 21}},
 		{11, "b", false, 6, 3.5, 12, nil},   // 輪替不計 BOSS 關
 		{20, "y", true, 10.5, 5.75, 0, nil}, // 本層最後一關
-		{21, "c", false, 3, 3, 22, nil},
-		{30, "z", true, 16.5, 9.75, 31, []int{31}},
-		{40, "z", true, 31.5, 17.25, 0, nil},
+		{21, "c", false, 2, 3, 22, nil},
+		{30, "z", true, 20, 9.75, 31, []int{31}},
+		{40, "z", true, 40, 17.25, 0, nil},
 	}
 	for _, tc := range stages {
 		got, ok := tower.Stage(tc.n)

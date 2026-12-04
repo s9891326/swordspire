@@ -59,6 +59,7 @@
 
 - id: fang_king
   name: 裂牙獸王
+  solo: {hp: 0.35, attack: 0.4} # 單人倍率（WLD-14）
   stats:
     hp: 26000
     attack: 55

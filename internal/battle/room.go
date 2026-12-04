@@ -345,7 +345,9 @@ func (r *Room) newStage() error {
 		if err := combat.SummonsFromContent(&monster, def, c); err != nil {
 			return fmt.Errorf("建立戰鬥房間: %w", err)
 		}
-		monster = combat.ScaleForParty(combat.ScaleStats(monster, stage.StatScale), c.Rules.PartyScaling, len(r.players))
+		soloHP, soloAttack := combat.SoloFactors(def.Solo, c.Rules.PartyScaling, len(r.players))
+		monster = combat.ScaleStats(monster, stage.StatScale*soloHP, stage.StatScale*soloAttack)
+		monster = combat.ScaleForParty(monster, c.Rules.PartyScaling, len(r.players))
 		def.Rewards.Exp = int(math.Round(float64(def.Rewards.Exp) * stage.RewardScale))
 		def.Rewards.Coins = int(math.Round(float64(def.Rewards.Coins) * stage.RewardScale))
 		r.opponents = append(r.opponents, def)
