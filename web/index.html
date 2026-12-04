@@ -10,7 +10,7 @@
     <header>
       <h1>劍塔紀元</h1>
       <span id="floor" hidden></span>
-      <label>戰報風格 <select id="style" disabled></select></label>
+      <label id="style-label" hidden>戰報風格 <select id="style" disabled></select></label>
       <span id="user" hidden>
         <span id="username"></span>
         <button id="logout" type="button">登出</button>
@@ -19,6 +19,7 @@
     <p id="notice" role="alert" hidden>
       <span id="notice-text"></span>
       <button id="retry" type="button" hidden>重新連線</button>
+      <button id="notice-close" type="button" aria-label="關閉訊息">×</button>
     </p>
     <main>
       <section id="auth" hidden>

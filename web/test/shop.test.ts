@@ -23,12 +23,14 @@ function hero(coins: number): Character {
   } as unknown as Character;
 }
 
-test("買不起的商品沒有買入按鈕", () => {
+test("買不起的商品停用買入按鈕並標示差額", () => {
   const rows = buyRows(stock, hero(50));
   assert.equal(rows[0]?.text, "回復藥水（消耗品）・30 晶幣");
-  assert.deepEqual(rows[0]?.actions, [{ label: "買 1", quantity: 1 }]);
-  assert.deepEqual(rows[1]?.actions, []);
-  assert.equal(buyRows(stock, hero(120))[1]?.actions.length, 1);
+  assert.deepEqual(rows[0]?.actions, [{ label: "買 1", quantity: 1, disabled: false }]);
+  assert.equal(rows[1]?.text, "鐵製單手劍（裝備）・120 晶幣・還差 70 晶幣");
+  assert.equal(rows[1]?.actions[0]?.disabled, true);
+  // 剛好買得起。
+  assert.equal(buyRows(stock, hero(120))[1]?.actions[0]?.disabled, false);
 });
 
 test("可賣的列表：不收購的與穿著的裝備不列出", () => {

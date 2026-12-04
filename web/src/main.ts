@@ -5,6 +5,7 @@ import { allocate, createCharacter, equip, fetchCharacter, setLoadout, settlemen
 import { byId, make, reveal } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
 import { appendLines, clearLines, replaceLines } from "./log.ts";
+import { createNotifier } from "./notice.ts";
 import { isLeader, reasonText } from "./party.ts";
 import { bindParty, renderParty, renderPartyList } from "./partyView.ts";
 import { loadStyle, saveStyle } from "./preference.ts";
@@ -21,7 +22,7 @@ import { dismantle, repair } from "./upkeep.ts";
 import { renderUpkeep } from "./upkeepView.ts";
 import { buy, fetchShop, RequestIds, sellEquipment, sellItem } from "./shop.ts";
 import { bindTabs, renderShop, showTab } from "./shopView.ts";
-import { type Anchor, applyMessage, type Battle, continueDelayMs, DEFAULT_STYLE, telegraphs } from "./state.ts";
+import { type Anchor, applyMessage, type Battle, cardFighters, continueDelayMs, DEFAULT_STYLE, telegraphs } from "./state.ts";
 import { renderTelegraphs, updateCountdowns } from "./telegraph.ts";
 
 const storage = () => window.localStorage;
@@ -58,14 +59,20 @@ function connected(): boolean {
 }
 
 function send(type: string, data: object): void {
+  // 下一個操作開始時收掉前一則訊息。
+  notify("");
   socket?.send(JSON.stringify({ type, seq: ++seq, data }));
 }
 
-function notify(text: string, canRetry = false): void {
+const notify = createNotifier(({ text, kind, canRetry }) => {
+  const panel = byId("notice");
   byId("notice-text").textContent = text;
-  byId("notice").hidden = text === "";
+  panel.dataset.kind = kind;
+  panel.hidden = text === "";
   retryButton.hidden = !canRetry;
-}
+  // 需要重新連線時不能關掉，否則按鈕跟著消失。
+  byId("notice-close").hidden = canRetry;
+});
 
 function fill(select: HTMLSelectElement, choices: Choice[]): void {
   select.replaceChildren(...choices.map((c) => new Option(c.name, c.id)));
@@ -93,6 +100,11 @@ function show(screen: "auth" | "lobby" | "battle"): void {
   byId("floor").hidden = screen !== "battle";
 }
 
+/** 有角色後才需要選戰報風格；登入與建立角色畫面不顯示。 */
+function showStyleChoice(): void {
+  byId("style-label").hidden = character === null;
+}
+
 function showResult(text: string, settlement?: Settlement, stats: string[] = []): void {
   const panel = byId("result");
   const appeared = Boolean(panel.hidden);
@@ -110,10 +122,11 @@ function showCharacter(next: Character | null): void {
   character = next;
   byId("create-form").hidden = next !== null;
   byId("sheet").hidden = next === null;
+  showStyleChoice();
   if (next) {
     renderSheet(next, {
-      equip: (id, slot) => void save(() => equip(id, slot)),
-      loadout: (skills) => void save(() => setLoadout(skills)),
+      equip: (id, slot) => void save(() => equip(id, slot), "裝備已更換。"),
+      loadout: (skills) => void save(() => setLoadout(skills), "劍技欄已更新。"),
     });
   }
   renderTown();
@@ -126,21 +139,21 @@ function showCharacter(next: Character | null): void {
 /** 重畫商店與製作頁；商品與配方還沒讀到時畫空的。 */
 function renderTown(): void {
   if (!character) return;
-  renderQuests(quests, saving, (questId) => void save(() => claimQuest(questId)));
-  renderCraft(recipes, character, saving, (recipeId) => void trade(`craft:${recipeId}`, (id) => craft(recipeId, 1, id)).then(loadRecipes));
+  renderQuests(quests, saving, (questId) => void save(() => claimQuest(questId), "已領取獎勵。"));
+  renderCraft(recipes, character, saving, (recipeId) => void trade(`craft:${recipeId}`, (id) => craft(recipeId, 1, id), "製作完成。").then(loadRecipes));
   renderEnhance(enhanceRules, character, saving, (equipmentId, direction, boosters) => void upgrade(equipmentId, direction, boosters));
   renderUpkeep(character, saving, {
-    repair: (equipmentId) => void trade(`repair:${equipmentId}`, (id) => repair(equipmentId, id)),
-    dismantle: (equipmentId) => void trade(`dismantle:${equipmentId}`, (id) => dismantle(equipmentId, id)),
+    repair: (equipmentId) => void trade(`repair:${equipmentId}`, (id) => repair(equipmentId, id), "修理完成。"),
+    dismantle: (equipmentId) => void trade(`dismantle:${equipmentId}`, (id) => dismantle(equipmentId, id), "分解完成。"),
   });
   renderShop(stock, character, saving, {
-    buy: (itemId, quantity) => void trade(`buy:${itemId}:${quantity}`, (id) => buy(itemId, quantity, id)),
+    buy: (itemId, quantity) => void trade(`buy:${itemId}:${quantity}`, (id) => buy(itemId, quantity, id), "購買完成。"),
     sell: (key, quantity, equipmentId) => {
       const request =
         equipmentId === undefined
           ? (id: string) => sellItem(key, quantity, id)
           : (id: string) => sellEquipment(equipmentId, id);
-      void trade(`sell:${key}:${quantity}`, request);
+      void trade(`sell:${key}:${quantity}`, request, "已賣出。");
     },
   });
 }
@@ -191,13 +204,13 @@ async function upgrade(equipmentId: number, direction: string, boosters: number)
     outcome = next.result;
     return next;
   });
-  if (outcome) notify(outcomeText(name, outcome));
+  if (outcome) notify(outcomeText(name, outcome), outcome.success ? "success" : "error");
   await loadEnhance();
 }
 
 /** 買賣與製作：連線中斷時重試沿用同一個請求編號，伺服器才不會重複扣款。 */
-async function trade(key: string, request: (requestId: string) => Promise<Character>): Promise<void> {
-  const reached = await save(() => request(requestIds.next(key)));
+async function trade(key: string, request: (requestId: string) => Promise<Character>, done = ""): Promise<void> {
+  const reached = await save(() => request(requestIds.next(key)), done);
   if (reached) requestIds.settled();
 }
 
@@ -205,12 +218,12 @@ async function refreshCharacter(): Promise<void> {
   try {
     showCharacter(await fetchCharacter());
   } catch {
-    notify("無法讀取角色資料。", true);
+    notify("無法讀取角色資料。", "error", true);
   }
 }
 
-/** 執行一個會改變角色的請求；回傳是否收到伺服器的明確回應（成功或拒絕）。 */
-async function save(request: () => Promise<Character>): Promise<boolean> {
+/** 執行一個會改變角色的請求，成功時顯示 done；回傳是否收到伺服器的明確回應（成功或拒絕）。 */
+async function save(request: () => Promise<Character>, done = ""): Promise<boolean> {
   if (saving) return false;
   saving = true;
   notify("");
@@ -218,6 +231,7 @@ async function save(request: () => Promise<Character>): Promise<boolean> {
   let reached = true;
   try {
     showCharacter(await request());
+    notify(done, "success");
   } catch (error) {
     const known = error instanceof Error && !(error instanceof TypeError) && error.message !== unreachable;
     reached = known;
@@ -231,7 +245,7 @@ async function save(request: () => Promise<Character>): Promise<boolean> {
 
 function renderBattle(current: Battle): void {
   byId("floor").textContent = `第 ${current.floor} 層`;
-  renderFighters(current.fighters, current.you);
+  renderFighters(cardFighters(current), current.you);
   renderTelegraphs(telegraphs(current));
   tickCountdowns();
   renderRestPoint(current);
@@ -372,7 +386,7 @@ function connect(): void {
     starting = false;
     renderTelegraphs([]);
     if (lost) showResult("戰鬥連線中斷");
-    notify(result.notice, true);
+    notify(result.notice, "error", true);
     updateControls();
   });
 }
@@ -407,7 +421,7 @@ async function boot(): Promise<void> {
       connect();
     }
   } catch {
-    notify("無法連到伺服器。", true);
+    notify("無法連到伺服器。", "error", true);
   }
   retryButton.disabled = false;
   updateControls();
@@ -459,13 +473,13 @@ styleSelect.addEventListener("change", () => {
 byId<HTMLFormElement>("create-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const name = byId<HTMLInputElement>("create-name").value;
-  void save(() => createCharacter(name, weaponSelect.value));
+  void save(() => createCharacter(name, weaponSelect.value), "角色建立完成。");
 });
 
 for (const button of attributeButtons) {
   button.addEventListener("click", () => {
     const attribute = button.dataset.attribute as "strength" | "agility";
-    void save(() => allocate({ [attribute]: 1 }));
+    void save(() => allocate({ [attribute]: 1 }), "屬性點已分配。");
   });
 }
 
@@ -474,6 +488,7 @@ byId("again").addEventListener("click", () => {
   void refreshCharacter();
 });
 retryButton.addEventListener("click", () => void boot());
+byId("notice-close").addEventListener("click", () => notify(""));
 bindTabs((tab) => {
   if (tab === "shop") void loadStock();
   if (tab === "craft") void loadRecipes();

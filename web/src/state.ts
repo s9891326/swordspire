@@ -27,6 +27,20 @@ export function applyMessage(battle: Battle | null, message: ServerMessage): Bat
   }
 }
 
+/**
+ * 參戰者卡片要顯示的內容。一關打完後不顯示行動狀態，只保留倒地；
+ * 整趟結束時角色已回城，我方顯示回滿的 HP / SP。
+ */
+export function cardFighters(battle: Battle): Fighter[] {
+  if (!battle.ended && battle.phase !== "rest") return battle.fighters;
+  return battle.fighters.map(({ action: _, statuses: __, ...f }) => {
+    // 整備點上 HP 大於 0 的角色已經起身。
+    const down = f.phase === "defeated" && (battle.ended || f.hp <= 0);
+    const home = battle.ended && f.team === PLAYER_TEAM;
+    return { ...f, phase: down ? f.phase : "", hp: home ? f.max_hp : f.hp, sp: home ? f.max_sp : f.sp };
+  });
+}
+
 /** 整備點還要等多少毫秒隊長才能按繼續，最小為 0；本地時間只供畫面參考，實際以伺服器為準。 */
 export function continueDelayMs(rest: Intermission, anchor: Anchor, now: number, tickMs: number): number {
   return Math.max(0, (rest.continue_at - anchor.tick) * tickMs - (now - anchor.at));
