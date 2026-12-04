@@ -1,0 +1,106 @@
+package battle
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"slices"
+	"testing"
+
+	"github.com/s9891326/swordspire/internal/content"
+)
+
+// soloLoadout 是單人平衡的測試點（WLD-14）：全塔序號、等級與裝備。weapon 是主手攻擊力（含強化），
+// armor 與 shield 是胸甲與盾的防禦，盾只有單手劍＋盾裝備。
+type soloLoadout struct {
+	stage, level, weapon, armor, shield int
+}
+
+// 第 1 層第 1～9 關：起始裝備。單手劍＋盾的胸甲是鋪棉護衣，其他武器是硬皮胸甲（見 hero）。
+var soloEarly = []soloLoadout{
+	{1, 1, 8, 4, 2}, {2, 1, 8, 4, 2}, {3, 2, 8, 4, 2}, {4, 2, 8, 4, 2}, {5, 3, 8, 4, 2},
+	{6, 3, 8, 4, 2}, {7, 4, 8, 4, 2}, {8, 4, 8, 4, 2}, {9, 5, 8, 4, 2},
+}
+
+// 兩層的樓層 BOSS：鐵製（第 10 關）、鱗鋼（第 20～50 關）、曜石（之後）裝備，武器依序強化。
+var soloBosses = []soloLoadout{
+	{10, 8, 12, 4, 2},
+	{20, 13, 20, 8, 4}, {30, 18, 22, 8, 4}, {40, 22, 24, 8, 4}, {50, 26, 26, 8, 4},
+	{60, 29, 30, 12, 6}, {70, 32, 32, 12, 6}, {80, 35, 34, 12, 6}, {90, 38, 36, 12, 6}, {100, 41, 36, 12, 6},
+	{110, 32, 32, 12, 6}, {120, 35, 34, 12, 6}, {130, 37, 36, 12, 6}, {140, 39, 36, 12, 6}, {150, 41, 38, 12, 6},
+	{160, 43, 38, 12, 6}, {170, 45, 40, 12, 6}, {180, 47, 40, 12, 6}, {190, 49, 42, 12, 6}, {200, 50, 42, 12, 6},
+}
+
+// hero 依配置組出全自動戰鬥的單人角色：每升一級的 4 屬性點分給力量 2、敏捷 1、體力 1，
+// 帶起始道具。
+func (l soloLoadout) hero(c *content.Content, weapon string) Hero {
+	h := testHero(c, weapon)
+	n := l.level - 1
+	attrs := c.Rules.Attributes
+	h.HP = c.Character.Base.HP + c.Character.PerLevel.HP*n + n*attrs.VitalityHP
+	h.SP = c.Character.Base.SP + c.Character.PerLevel.SP*n
+	h.Strength += 2 * n
+	h.Agility += n
+	h.Attack = l.weapon
+	h.Defense = l.armor + n/attrs.VitalityPerDefense
+	if weapon == "sword_shield" {
+		h.Defense += l.shield
+		if l.stage < 10 {
+			h.Defense -= 2 // 鋪棉護衣比硬皮胸甲少 2
+		}
+	}
+	h.Items = map[string]int{}
+	for _, s := range c.Character.StarterItems {
+		h.Items[s.ItemID] = s.Quantity
+	}
+	return h
+}
+
+// soloWins 以固定亂數種子重複模擬單人打一關，回傳勝場數。直接推進引擎，不經過房間 goroutine。
+func soloWins(t *testing.T, c *content.Content, l soloLoadout, weapon string, runs int) int {
+	t.Helper()
+	wins := 0
+	for seed := range uint64(runs) {
+		room, err := New(c, []Hero{l.hero(c, weapon)}, rand.New(rand.NewPCG(seed+1, 1)), WithFloor(l.stage))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range instantTicks {
+			room.battle.Step()
+			if winner, ended := room.battle.Outcome(); ended {
+				if winner == playerTeam {
+					wins++
+				}
+				break
+			}
+		}
+	}
+	return wins
+}
+
+// 單人平衡：第 1 層第 1～9 關單關勝率至少 90%，兩層每 10 關的 BOSS 至少 70%，五種起始武器都要達到。
+func TestSoloBalance(t *testing.T) {
+	c := towerContent(t)
+	var weapons []string
+	for id := range c.Weapons {
+		weapons = append(weapons, id)
+	}
+	slices.Sort(weapons)
+	const runs = 30
+	for _, tc := range []struct {
+		points  []soloLoadout
+		percent int
+	}{{soloEarly, 90}, {soloBosses, 70}} {
+		for _, l := range tc.points {
+			t.Run(fmt.Sprintf("第%d關", l.stage), func(t *testing.T) {
+				t.Parallel()
+				for _, w := range weapons {
+					if wins := soloWins(t, c, l, w, runs); wins*100 < tc.percent*runs {
+						t.Errorf("%s（%d 級）勝 %d/%d，want 至少 %d%%", w, l.level, wins, runs, tc.percent)
+					} else {
+						t.Logf("%s 勝 %d/%d", w, wins, runs)
+					}
+				}
+			})
+		}
+	}
+}

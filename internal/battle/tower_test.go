@@ -25,8 +25,8 @@ func TestTowerStages(t *testing.T) {
 	snapshot(t, s)
 
 	first := map[int][]string{
-		1: {"灰脊狼"}, 4: {"灰脊狼", "岩甲蟲"}, 8: {"沼鱗蜥", "霧翼蝠"}, 9: {"灰脊狼"},
-		10: {"裂牙獸王"}, 11: {"岩甲蟲"}, 20: {"蝕沼蜈后"}, 30: {"裂牙獸王"},
+		1: {"灰脊狼"}, 4: {"灰脊狼", "岩甲蟲"}, 8: {"荊棘野豬"}, 9: {"灰脊狼"},
+		10: {"裂牙獸王"}, 11: {"沼鱗蜥", "霧翼蝠"}, 20: {"蝕沼蜈后"}, 30: {"裂牙獸王"},
 	}
 	for stage := 1; stage <= 100; stage++ {
 		if want, ok := first[stage]; ok {
@@ -82,8 +82,8 @@ func TestStageScaling(t *testing.T) {
 	}{
 		{1, "gray_wolf", 1, 1},
 		{9, "gray_wolf", 1.32, 1.24},
-		{101, "ember_newt", 3, 3},
-		{103, "ash_hound", 3.24, 3.18},
+		{101, "ember_newt", 2, 3},
+		{103, "ash_hound", 2.04, 3.18},
 	} {
 		def := c.Monsters[tc.monster]
 		rec := &recorder{}

@@ -43,6 +43,7 @@
 
 - id: cinder_colossus
   name: 燼冠巨像
+  solo: {hp: 0.34, attack: 0.39} # 單人倍率（WLD-14）
   stats: {hp: 70000, attack: 100, defense: 22}
   weaknesses: [blunt]
   immune: [stun, paralysis, poison, bleed]

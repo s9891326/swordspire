@@ -34,7 +34,12 @@ func flatContent(t *testing.T) *content.Content {
 	c := towerContent(t)
 	c.Rules.Tower.StatsPerStage, c.Rules.Tower.RewardPerStage = 0, 0
 	for i := range c.Rules.Tower.Layers {
-		c.Rules.Tower.Layers[i].Multiplier = 1
+		l := &c.Rules.Tower.Layers[i]
+		l.Multiplier, l.StatMultiplier, l.StatsPerStage = 1, 1, 0
+	}
+	for id, m := range c.Monsters {
+		m.Solo = nil
+		c.Monsters[id] = m
 	}
 	return c
 }

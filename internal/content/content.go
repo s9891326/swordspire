@@ -45,6 +45,15 @@ type Monster struct {
 	Immune []Status
 	// LastHitDrop 非 nil 時，擊倒這隻怪物的角色額外取得一件道具（BOS-08）。
 	LastHitDrop *Drop
+	// Solo 非 nil 時，隊伍人數未滿 PartyScaling.FullParty 的怪物另外削弱（WLD-14）。
+	Solo *Solo
+}
+
+// Solo 是單人出戰時怪物 HP（含部位耐久）與攻擊的倍率，大於 0、不大於 1；
+// 隨人數線性回到 1。召喚的小怪沿用召喚者的倍率。
+type Solo struct {
+	HP     float64
+	Attack float64
 }
 
 // Part 是怪物的可破壞部位：Types 屬性的命中累積部位傷害，達到 HP 即破壞。
@@ -294,7 +303,20 @@ func parseMonster(o *object, id string, c *Content) Monster {
 		m.LastHitDrop = &Drop{ItemID: item, Chance: d.chance("chance")}
 		d.done()
 	}
+	if s := o.optionalObject("solo"); s != nil {
+		m.Solo = &Solo{HP: parseSoloRatio(s, "hp"), Attack: parseSoloRatio(s, "attack")}
+		s.done()
+	}
 	return m
+}
+
+// parseSoloRatio 讀取單人倍率。
+func parseSoloRatio(o *object, key string) float64 {
+	v := o.positive(key)
+	if v > 1 {
+		o.failField(key, "不可大於 1")
+	}
+	return v
 }
 
 // parseDrops 讀取掉落表。

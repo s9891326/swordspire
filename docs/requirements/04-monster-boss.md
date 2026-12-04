@@ -18,7 +18,7 @@
 | `items/` | `id`、`name` |
 | `monsters/` | `id`、`name`、`stats`（`hp` ≥ 1、`attack` ≥ 0、`defense` ≥ 0）、`weaknesses`（攻擊屬性清單）、`moves`（至少一項且招式不重複：`skill` 招式 ID、`weight` ≥ 1 的選招權重、`telegraph` 預兆文字）、`rewards`（`exp` ≥ 0 經驗、`coins` ≥ 0 晶幣）、`drops`（`item` 道具 ID、`chance` 大於 0 且不超過 1） |
 | `weapons/` | `id`、`name`、`skills`（至少一項招式 ID，不可重複）、`unlock_at`（各劍技解鎖的熟練度，數量同 `skills`，第一項為 0 且不遞減）、`basic_attack`（含 `motion` 動作描述）、`defense_chance`（見 02-combat.md） |
-| `rules/` | 固定一筆 `id: combat`：`party_scaling`（`hp_per_member` ≥ 0、`haste_per_member` 0 以上且小於 0.2，見 03-party.md）、`sp_regen_idle` ≥ 1、`sp_regen_busy` ≥ 0 且小於 `sp_regen_idle`（每秒回復點數）、`ai_stale_ticks` ≥ 1、`parry_threat` ≥ 0、`switch`（`damage_multiplier` ≥ 1、`sp_restore` ≥ 0）、`revive_hp_ratio` 大於 0 且不超過 1、`tower`（`boss_every` ≥ 1：每隔幾關一隻樓層 BOSS；`stages_per_layer` 必須是它的倍數；`stats_per_stage`、`reward_per_stage` ≥ 0；`layers` 至少一層，每層有 `multiplier` > 0、怪物輪替表 `monsters` 與 BOSS 輪替表 `bosses`〔至少一項，每項的 `monsters` 是至少一隻怪物 ID，依進場順序〕，最高層以外另需 `open_next_at`：擊敗哪一關的 BOSS 開放下一層，必須是本層的 BOSS 關），以及破綻、防禦與自動戰鬥數值（見 02-combat.md） |
+| `rules/` | 固定一筆 `id: combat`：`party_scaling`（`hp_per_member` ≥ 0、`haste_per_member` 0 以上且小於 0.2、`full_party` ≥ 2，見 03-party.md）、`sp_regen_idle` ≥ 1、`sp_regen_busy` ≥ 0 且小於 `sp_regen_idle`（每秒回復點數）、`ai_stale_ticks` ≥ 1、`parry_threat` ≥ 0、`switch`（`damage_multiplier` ≥ 1、`sp_restore` ≥ 0）、`revive_hp_ratio` 大於 0 且不超過 1、`tower`（`boss_every` ≥ 1：每隔幾關一隻樓層 BOSS；`stages_per_layer` 必須是它的倍數；`stats_per_stage`、`reward_per_stage` ≥ 0；`layers` 至少一層，每層有 `multiplier` > 0、怪物輪替表 `monsters` 與 BOSS 輪替表 `bosses`〔至少一項，每項的 `monsters` 是至少一隻怪物 ID，依進場順序〕，可選 `stat_multiplier` > 0 與 `stats_per_stage` ≥ 0 覆寫怪物的部分；最高層以外另需 `open_next_at`：擊敗哪一關的 BOSS 開放下一層，必須是本層的 BOSS 關），以及破綻、防禦與自動戰鬥數值（見 02-combat.md） |
 | `narration/` | `id`、`name`、`templates`（戰報句型清單，格式見 02-combat.md）；必須有 `mixed` 與 `brief` |
 
 - 所有欄位必填，只有 `phases`、`enrage`、`parts`、`last_hit_drop`、招式的 `heavy`、`summon`、`part_multiplier`，以及戰鬥數值 `attributes.part_per_strength`（見 BOSS 一節）與體力、精神、幸運的各項數值（省略代表沒有效果，見 CHR-07）可省略；沒有弱點或掉落時寫 `[]`。未知欄位視為錯誤。
@@ -94,7 +94,7 @@ enrage:                     # 選填
 
 ### 部位、召喚與最後一擊（BOS-06～08）
 
-怪物資料檔可選填 `parts` 與 `last_hit_drop`，招式可選填 `summon` 與 `part_multiplier`；沒有這些欄位的怪物與招式完全相同。
+怪物資料檔可選填 `parts`、`last_hit_drop` 與 `solo`（單人倍率，見下方「單人平衡」），招式可選填 `summon` 與 `part_multiplier`；沒有這些欄位的怪物與招式完全相同。
 
 ```yaml
 parts:                      # 選填
@@ -141,12 +141,37 @@ part_multiplier: 2.0                           # 選填；對部位的傷害倍�
 | 最後一擊 | 蜈后毒囊 | 不滅餘燼 |
 | 經驗／晶幣 | 700／400 | 1500／700 |
 
-平衡測試（`internal/battle/balance_test.go`，推薦配置不計體力、精神、幸運與第 4 點屬性點，兩層百關的平衡在 WLD-14 重定）：以資料檔的原始數值（不含層與關的倍率）驗證；隊伍為單手劍＋盾、長槍、雙手斧、短刀各一，全員自動戰鬥、各帶 3 瓶回復藥水與 1 顆復活水晶。
+平衡測試（`internal/battle/balance_test.go`，推薦配置不計體力、精神、幸運與第 4 點屬性點）：以資料檔的原始數值（不含層與關的倍率）驗證；隊伍為單手劍＋盾、長槍、雙手斧、短刀各一，全員自動戰鬥、各帶 3 瓶回復藥水與 1 顆復活水晶。
 
 | BOSS | 等級 | 力量／敏捷屬性點 | 武器攻擊／防禦 | 目前戰鬥長度 |
 |---|---|---|---|---|
 | 蝕沼蜈后 | 18 | 27／24 | 14／12（鱗鋼） | 約 8 分鐘 |
 | 燼冠巨像 | 26 | 39／36 | 22／16（曜石） | 約 9 分鐘 |
+
+## 單人平衡（WLD-14）
+
+三隻樓層 BOSS 的資料檔數值是 4 人隊伍的基準，另以 `solo: {hp, attack}`（大於 0、不大於 1）削弱人數不足的隊伍：1 人時 HP（含部位耐久）與攻擊乘上這兩個值，隨人數線性回到 1，`party_scaling.full_party`（4）人以上不削弱；召喚的小怪沿用召喚者的倍率。之後才套用人數縮放（PTY-09），所以 4 人以上的平衡不受影響。
+
+| BOSS | 單人 HP | 單人攻擊 |
+|---|---|---|
+| 裂牙獸王 | ×0.35 | ×0.40 |
+| 蝕沼蜈后 | ×0.30 | ×0.28 |
+| 燼冠巨像 | ×0.34 | ×0.39 |
+
+平衡測試（`internal/battle/solo_balance_test.go`）：使用 `content/` 的實際數值（含層與關的倍率），每個測試點以固定亂數種子模擬 30 場，五種起始武器各自達標。單人全自動戰鬥、劍技全部解鎖、帶起始道具（回復藥水 3、復活水晶 1）；每升一級的 4 屬性點分給力量 2、敏捷 1、體力 1，精神與幸運不計；沒有飾品，主手命名能力值以 100% 計。
+
+- **第 1 層第 1～9 關**（單關勝率至少 90%）：起始裝備；等級依序為 1、1、2、2、3、3、4、4、5。
+- **樓層 BOSS**（勝率至少 70%）：下表的「主手」是含銳利強化的攻擊力；盾只有單手劍＋盾裝備。
+
+| 層／關 | 等級 | 裝備 | 主手攻擊 | 胸甲／盾防禦 |
+|---|---|---|---|---|
+| 1／10 | 8 | 鐵製武器 +2、硬皮胸甲、鑲鐵木盾 | 12 | 4／2 |
+| 1／20、30、40、50 | 13、18、22、26 | 鱗鋼 +3～+6 | 20、22、24、26 | 8／4 |
+| 1／60、70、80、90、100 | 29、32、35、38、41 | 曜石 +4、+5、+6、+7、+7 | 30、32、34、36、36 | 12／6 |
+| 2／10、20、30、40、50 | 32、35、37、39、41 | 曜石 +5、+6、+7、+7、+8 | 32、34、36、36、38 | 12／6 |
+| 2／60、70、80、90、100 | 43、45、47、49、50 | 曜石 +8、+9、+9、+10、+10 | 38、40、40、42、42 | 12／6 |
+
+曜石裝備的素材在第 2 層（打倒第 1 層第 50 關 BOSS 後開放），蜈后背甲在第 1 層第 20 關起取得。表中等級有時需要重打已解鎖的關卡累積經驗。
 
 ## 4. 驗收重點
 

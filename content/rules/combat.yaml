@@ -82,6 +82,7 @@
   party_scaling:
     hp_per_member: 1.0 # HP 增加的比例
     haste_per_member: 0.08 # 招式硬直與冷卻縮短的比例，需小於 0.2
+    full_party: 4 # 怪物的單人倍率（monsters 的 solo）隨人數線性回到 1，滿這個人數時完全消失
   # 塔的結構（WLD-11）。每層 stages_per_layer 關，每 boss_every 關是樓層 BOSS；
   # 非 BOSS 關依序輪流取 monsters，BOSS 關依序輪流取 bosses。
   tower:
@@ -90,7 +91,7 @@
     stats_per_stage: 0.04 # 同一層每往上一關，怪物 HP 與攻擊增加的比例
     reward_per_stage: 0.03 # 同一層每往上一關，經驗與晶幣增加的比例
     layers:
-      - multiplier: 1 # 整層的基礎倍率（HP、攻擊、經驗、晶幣）
+      - multiplier: 1 # 整層的基礎倍率；層可另外用 stat_multiplier、stats_per_stage 覆寫怪物的部分
         open_next_at: 50 # 擊敗本層這一關的 BOSS 開放下一層
         monsters:
           - monsters: [gray_wolf]
@@ -100,11 +101,15 @@
           - monsters: [marsh_lizard]
           - monsters: [mist_bat]
           - monsters: [rust_guard]
+          - monsters: [thorn_boar]
+          - monsters: [gray_wolf]
           - monsters: [marsh_lizard, mist_bat]
         bosses:
           - monsters: [fang_king]
           - monsters: [mire_queen]
-      - multiplier: 3
+      - multiplier: 3 # 經驗與晶幣
+        stat_multiplier: 2 # 怪物 HP 與攻擊
+        stats_per_stage: 0.01 # 本層每往上一關怪物 HP 與攻擊增加的比例
         monsters:
           - monsters: [ember_newt]
           - monsters: [obsidian_golem]
