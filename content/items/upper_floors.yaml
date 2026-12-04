@@ -1,6 +1,6 @@
 # 短刀、長槍的起始武器，以及第 6～15 層的素材與裝備。
-- {id: iron_dagger, name: 鐵製短刀, price: 120, sell_price: 40, kind: equipment, equipment: {slot: main_hand, weapon: dagger, attack: 8, defense: 0, strength: 0, agility: 0, durability: 220}}
-- {id: iron_spear, name: 鐵製長槍, price: 120, sell_price: 40, kind: equipment, equipment: {slot: main_hand, weapon: spear, attack: 8, defense: 0, strength: 0, agility: 0, durability: 300}}
+- {id: iron_dagger, name: 鐵製短刀, price: 120, sell_price: 40, kind: equipment, equipment: {slot: main_hand, weapon: dagger, attack: 8, defense: 0, strength: 0, agility: 0}}
+- {id: iron_spear, name: 鐵製長槍, price: 120, sell_price: 40, kind: equipment, equipment: {slot: main_hand, weapon: spear, attack: 8, defense: 0, strength: 0, agility: 0}}
 
 # 素材：第 6～10 層
 - {id: marsh_scale, name: 沼蜥鱗片, sell_price: 22, kind: material}
@@ -21,23 +21,23 @@
 - {id: colossus_ember, name: 不滅餘燼, sell_price: 380, kind: material}
 
 # 鱗鋼裝備（第 6～9 層素材製作）
-- {id: scale_sword, name: 鱗鋼單手劍, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: sword_shield, attack: 14, defense: 0, strength: 0, agility: 0, durability: 420}}
-- {id: scale_rapier, name: 鱗鋼細劍, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: rapier, attack: 14, defense: 0, strength: 0, agility: 0, durability: 340}}
-- {id: scale_great_axe, name: 鱗鋼雙手斧, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: great_axe, attack: 14, defense: 0, strength: 0, agility: 0, durability: 500}}
-- {id: scale_dagger, name: 鱗鋼短刀, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: dagger, attack: 14, defense: 0, strength: 0, agility: 1, durability: 320}}
-- {id: scale_spear, name: 鱗鋼長槍, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: spear, attack: 14, defense: 0, strength: 1, agility: 0, durability: 420}}
-- {id: scale_shield, name: 鱗鋼圓盾, sell_price: 90, rarity: fine, kind: equipment, equipment: {slot: off_hand, weapon: sword_shield, attack: 0, defense: 4, strength: 0, agility: 0, durability: 160}}
-- {id: scale_armor, name: 鱗鋼胸甲, sell_price: 140, rarity: fine, kind: equipment, equipment: {slot: body, attack: 0, defense: 8, strength: 0, agility: 0, durability: 160}}
+- {id: scale_sword, name: 鱗鋼單手劍, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: sword_shield, attack: 14, defense: 0, strength: 0, agility: 0}}
+- {id: scale_rapier, name: 鱗鋼細劍, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: rapier, attack: 14, defense: 0, strength: 0, agility: 0}}
+- {id: scale_great_axe, name: 鱗鋼雙手斧, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: great_axe, attack: 14, defense: 0, strength: 0, agility: 0}}
+- {id: scale_dagger, name: 鱗鋼短刀, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: dagger, attack: 14, defense: 0, strength: 0, agility: 1}}
+- {id: scale_spear, name: 鱗鋼長槍, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: spear, attack: 14, defense: 0, strength: 1, agility: 0}}
+- {id: scale_shield, name: 鱗鋼圓盾, sell_price: 90, rarity: fine, kind: equipment, equipment: {slot: off_hand, weapon: sword_shield, attack: 0, defense: 4, strength: 0, agility: 0}}
+- {id: scale_armor, name: 鱗鋼胸甲, sell_price: 140, rarity: fine, kind: equipment, equipment: {slot: body, attack: 0, defense: 8, strength: 0, agility: 0}}
 
 # 曜石裝備（第 11～14 層素材製作）
-- {id: obsidian_sword, name: 曜石單手劍, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: sword_shield, attack: 22, defense: 0, strength: 0, agility: 0, durability: 560}}
-- {id: obsidian_rapier, name: 曜石細劍, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: rapier, attack: 22, defense: 0, strength: 0, agility: 0, durability: 460}}
-- {id: obsidian_great_axe, name: 曜石雙手斧, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: great_axe, attack: 22, defense: 0, strength: 0, agility: 0, durability: 660}}
-- {id: obsidian_dagger, name: 曜石短刀, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: dagger, attack: 22, defense: 0, strength: 0, agility: 2, durability: 440}}
-- {id: obsidian_spear, name: 曜石長槍, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: spear, attack: 22, defense: 0, strength: 2, agility: 0, durability: 560}}
-- {id: obsidian_shield, name: 曜石塔盾, sell_price: 200, rarity: rare, kind: equipment, equipment: {slot: off_hand, weapon: sword_shield, attack: 0, defense: 6, strength: 0, agility: 0, durability: 220}}
-- {id: obsidian_armor, name: 曜石胸甲, sell_price: 300, rarity: rare, kind: equipment, equipment: {slot: body, attack: 0, defense: 12, strength: 0, agility: 0, durability: 220}}
+- {id: obsidian_sword, name: 曜石單手劍, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: sword_shield, attack: 22, defense: 0, strength: 0, agility: 0}}
+- {id: obsidian_rapier, name: 曜石細劍, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: rapier, attack: 22, defense: 0, strength: 0, agility: 0}}
+- {id: obsidian_great_axe, name: 曜石雙手斧, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: great_axe, attack: 22, defense: 0, strength: 0, agility: 0}}
+- {id: obsidian_dagger, name: 曜石短刀, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: dagger, attack: 22, defense: 0, strength: 0, agility: 2}}
+- {id: obsidian_spear, name: 曜石長槍, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: spear, attack: 22, defense: 0, strength: 2, agility: 0}}
+- {id: obsidian_shield, name: 曜石塔盾, sell_price: 200, rarity: rare, kind: equipment, equipment: {slot: off_hand, weapon: sword_shield, attack: 0, defense: 6, strength: 0, agility: 0}}
+- {id: obsidian_armor, name: 曜石胸甲, sell_price: 300, rarity: rare, kind: equipment, equipment: {slot: body, attack: 0, defense: 12, strength: 0, agility: 0}}
 
 # 樓層 BOSS 飾品（只靠掉落）
-- {id: venom_brooch, name: 毒后胸針, sell_price: 320, rarity: rare, kind: equipment, equipment: {slot: accessory, attack: 0, defense: 0, strength: 0, agility: 3, durability: 80, effects: {dodge_chance: 0.06, sp_regen: 2}}}
-- {id: ember_signet, name: 燼冠印戒, sell_price: 480, rarity: rare, kind: equipment, equipment: {slot: accessory, attack: 0, defense: 0, strength: 4, agility: 0, durability: 80, effects: {parry_attack: {ratio: 0.3, duration: 30}}}}
+- {id: venom_brooch, name: 毒后胸針, sell_price: 320, rarity: rare, kind: equipment, equipment: {slot: accessory, attack: 0, defense: 0, strength: 0, agility: 3, effects: {dodge_chance: 0.06, sp_regen: 2}}}
+- {id: ember_signet, name: 燼冠印戒, sell_price: 480, rarity: rare, kind: equipment, equipment: {slot: accessory, attack: 0, defense: 0, strength: 4, agility: 0, effects: {parry_attack: {ratio: 0.3, duration: 30}}}}

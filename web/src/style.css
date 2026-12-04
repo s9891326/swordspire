@@ -513,6 +513,11 @@ main,
   color: var(--muted);
 }
 
+#craft-list input {
+  width: 9rem;
+  min-width: 0;
+}
+
 .recipe-cost {
   display: block;
   font-size: 0.85em;

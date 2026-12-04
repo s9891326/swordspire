@@ -30,16 +30,14 @@ export interface Equipment {
   enhance: number;
   /** 依序每一級選的強化方向 ID；舊資料沒有這個欄位。 */
   enhance_steps?: string[];
-  durability: number;
-  max_durability: number;
+  /** 命名鑄劍的名字與各屬性百分比；其他裝備沒有這個欄位。 */
+  forged?: { name: string; attack_pct: number; strength_pct: number; agility_pct: number };
   /** 商店收購價，0 代表不收購。 */
   sell_price: number;
   /** 稀有度；舊資料沒有這個欄位時視為普通。 */
   rarity?: "common" | "fine" | "rare" | "epic" | "legendary";
   /** 飾品特效說明。 */
   effects?: string[];
-  /** 修到全滿的晶幣，0 代表不需要修理。 */
-  repair_cost: number;
   /** 分解可拆回的素材，空代表不能分解。 */
   salvage?: { item: Option; quantity: number }[];
 }
@@ -177,10 +175,6 @@ export interface Settlement {
   /** 全滅時失去的本趟晶幣與素材。 */
   lost_coins?: number;
   lost_items?: { name: string; quantity: number }[];
-  /** 主手武器這場消耗的耐久、結算後的耐久與上限；上限為 0 代表沒有主手武器。 */
-  wear?: number;
-  durability?: number;
-  max_durability?: number;
 }
 
 export interface Snapshot extends Update {
@@ -312,13 +306,23 @@ export interface Recipe {
   quantity: number;
   coins: number;
   materials: { item: Option; quantity: number; owned: number }[];
-  /** 只有裝備有；min 已含鍛造熟練度的加成，base_min 是配方原本的下限。 */
+  /** 只有防具與飾品有；min 已含鍛造熟練度的加成，base_min 是配方原本的下限。 */
   quality?: { min: number; max: number; base_min: number };
+  /** 主手武器：製作時要取名，能力值由名字與日期決定。 */
+  named: boolean;
   can_craft: boolean;
+}
+
+/** 命名鑄劍的規則。 */
+export interface Naming {
+  max_length: number;
+  min_percent: number;
+  max_percent: number;
 }
 
 export interface Recipes {
   forging: number;
+  naming: Naming;
   recipes: Recipe[];
 }
 
@@ -330,7 +334,6 @@ export interface EnhanceDirection {
   defense: number;
   strength: number;
   agility: number;
-  durability: number;
   /** 選這個方向時成功率的減少量（0～1）。 */
   success_penalty: number;
 }

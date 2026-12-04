@@ -75,7 +75,7 @@ func TestEnhanceFailureRevertsLastStepOnly(t *testing.T) {
 		}
 	}
 	before := findMainHand(store[1])
-	if before.Enhance != 3 || before.Agility != 1 || before.MaxDurability != 250 {
+	if before.Enhance != 3 || before.Agility != 1 || before.Defense != 1 {
 		t.Fatalf("+3 = %+v", before)
 	}
 	roller.value = 9999
@@ -84,8 +84,8 @@ func TestEnhanceFailureRevertsLastStepOnly(t *testing.T) {
 		t.Fatalf("應失敗: %+v, %v", res, err)
 	}
 	w := findMainHand(sheet.Character)
-	// 還原的是最近一級（堅韌）：耐久回到 240，銳利與迅捷的加成保留。
-	if w.Enhance != 2 || w.MaxDurability != 240 || w.Durability != 240 || w.Attack != 10 || w.Agility != 1 ||
+	// 還原的是最近一級（堅韌）：防禦回到 0，銳利與迅捷的加成保留。
+	if w.Enhance != 2 || w.Defense != 0 || w.Attack != 10 || w.Agility != 1 ||
 		!slices.Equal(w.EnhanceSteps, []string{"sharp", "swift"}) {
 		t.Errorf("失敗後 = %+v", w)
 	}
@@ -251,7 +251,7 @@ func TestEnhanceHTTP(t *testing.T) {
 	check("", "GET", "/api/enhance", "", 401, "unauthorized")
 	check("", "POST", "/api/enhance", `{}`, 401, "unauthorized")
 	check(token, "GET", "/api/enhance", "", 200, `"max_level":10`)
-	check(token, "GET", "/api/enhance", "", 200, `"id":"heavy","name":"沉重","attack":3,"defense":0,"strength":0,"agility":0,"durability":0,"success_penalty":0.1`)
+	check(token, "GET", "/api/enhance", "", 200, `"id":"heavy","name":"沉重","attack":3,"defense":0,"strength":0,"agility":0,"success_penalty":0.1`)
 	body := `{"request_id":"req-00000001","equipment_id":` + id + `,"direction":"sharp"}`
 	check(token, "POST", "/api/enhance", body, 200, `"enhance":1,"enhance_steps":["sharp"]`)
 	check(token, "POST", "/api/enhance", body, 200, `"enhance":1`)

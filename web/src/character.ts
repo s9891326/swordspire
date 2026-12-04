@@ -131,6 +131,8 @@ export interface EquipmentRow {
   id: number;
   text: string;
   actions: { label: string; slot: Slot | "" }[];
+  /** 能分解的背包裝備才有。 */
+  dismantle?: boolean;
 }
 
 /** 裝備列表：穿著的依裝備欄順序排在前面，背包裡的依取得順序。 */
@@ -139,7 +141,29 @@ export function equipmentRows(c: Character): EquipmentRow[] {
   const rank = (e: Equipment) => (e.slot ? order.indexOf(e.slot) : order.length);
   return [...c.equipment]
     .sort((a, b) => rank(a) - rank(b) || a.id - b.id)
-    .map((e) => ({ id: e.id, text: equipmentLabel(e), actions: equipmentActions(e) }));
+    .map(equipmentRow);
+}
+
+function equipmentRow(e: Equipment): EquipmentRow {
+  const back = e.slot === "" ? salvageText(e) : "";
+  const text = equipmentLabel(e);
+  const row = { id: e.id, text: back ? `${text}・分解可得 ${back}` : text, actions: equipmentActions(e) };
+  return back ? { ...row, dismantle: true } : row;
+}
+
+/** 分解可拆回的素材，例如「灰狼獠牙 ×1、岩甲蟲殼 ×1」；不能分解回傳空字串。 */
+export function salvageText(e: Equipment): string {
+  return (e.salvage ?? []).map((s) => `${s.item.name} ×${s.quantity}`).join("、");
+}
+
+/** 分解背包裡的一件裝備。 */
+export function dismantle(equipmentId: number, requestId: string): Promise<Character> {
+  return post("/api/dismantle", { request_id: requestId, equipment_id: equipmentId });
+}
+
+/** 裝備的名稱：命名鑄造的武器顯示「名字」（道具名・攻擊百分比）。 */
+export function equipmentName(e: Equipment): string {
+  return e.forged ? `「${e.forged.name}」（${e.item.name}・攻擊 ${e.forged.attack_pct}%）` : e.item.name;
 }
 
 export function equipmentLabel(e: Equipment): string {
@@ -152,10 +176,10 @@ export function equipmentLabel(e: Equipment): string {
     .filter(([, value]) => value !== 0)
     .map(([name, value]) => `${name} +${value}`);
   const grade = e.rarity && e.rarity !== "common" ? `【${rarityNames[e.rarity]}】` : "";
-  const name = `${grade}${e.enhance > 0 ? `${e.item.name} +${e.enhance}` : e.item.name}`;
+  const name = `${grade}${equipmentName(e)}${e.enhance > 0 ? ` +${e.enhance}` : ""}`;
   const place = e.slot ? slotNames[e.slot] : "背包";
   const quality = e.quality !== undefined && e.quality !== 100 ? [`品質 ${e.quality}%`] : [];
-  return [`［${place}］${name}`, ...quality, ...bonuses, ...(e.effects ?? []), `耐久 ${e.durability}/${e.max_durability}`].join("・");
+  return [`［${place}］${name}`, ...quality, ...bonuses, ...(e.effects ?? [])].join("・");
 }
 
 /** 部位與武器是否相符由伺服器判定；主手只能替換，不能卸下。 */
@@ -177,7 +201,6 @@ export function settlementLines(s: Settlement): string[] {
     const lost = [`晶幣 ${s.lost_coins ?? 0}`, ...(s.lost_items ?? []).map((i) => `${i.name} ×${i.quantity}`)];
     lines.push(`全滅，失去本趟收穫：${lost.join("・")}`);
   }
-  lines.push(...wearLines(s));
   if (s.used.length > 0) lines.push(`消耗：${s.used.map((i) => `${i.name} ×${i.quantity}`).join("、")}`);
   if (s.levels_gained > 0) lines.push(`升到 ${s.level} 級！獲得 ${s.points_gained} 點屬性點`);
   if (s.unlocked.length > 0) lines.push(`解鎖劍技：${s.unlocked.join("、")}`);
@@ -198,17 +221,9 @@ export function restLines(rest: Intermission): string[] {
   if (gained?.saved) {
     const exp = `經驗 +${gained.exp}（已入帳）`;
     lines.push(gained.levels_gained > 0 ? `${exp}，升到 ${gained.level} 級！` : exp);
-    lines.push(...wearLines(gained));
   }
   if (rest.event) lines.push(eventLine(rest.event));
   const haul = [`晶幣 ${rest.haul.coins}`, ...rest.haul.items.map((i) => `${i.name} ×${i.quantity}`)];
   lines.push(`本趟收穫（回城才帶回，全滅會失去素材與一半晶幣）：${haul.join("・")}`);
   return lines;
-}
-
-/** 武器耐久的消耗與剩餘；耐久歸零時提醒攻擊力減半。 */
-export function wearLines(s: Settlement): string[] {
-  if (!s.max_durability || !s.wear) return [];
-  const line = `武器耐久 -${s.wear}（剩 ${s.durability ?? 0}/${s.max_durability}）`;
-  return (s.durability ?? 0) > 0 ? [line] : [line, "武器損壞！下次出發攻擊力減半，請換一把武器"];
 }

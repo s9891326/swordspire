@@ -18,7 +18,6 @@ type directionBody struct {
 	Defense        int     `json:"defense"`
 	Strength       int     `json:"strength"`
 	Agility        int     `json:"agility"`
-	Durability     int     `json:"durability"`
 	SuccessPenalty float64 `json:"success_penalty"`
 }
 
@@ -83,7 +82,7 @@ func (s *Characters) enhanceRulesBody(sheet Sheet) enhanceRulesBody {
 	for _, d := range rules.Directions {
 		out.Directions = append(out.Directions, directionBody{
 			ID: d.ID, Name: d.Name, Attack: d.Attack, Defense: d.Defense, Strength: d.Strength,
-			Agility: d.Agility, Durability: d.Durability, SuccessPenalty: d.SuccessPenalty,
+			Agility: d.Agility, SuccessPenalty: d.SuccessPenalty,
 		})
 	}
 	return out

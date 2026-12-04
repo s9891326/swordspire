@@ -27,8 +27,6 @@ type Skill struct {
 	Blockable     bool
 	Target        TargetType
 	Motion        string // 戰報用的動作描述
-	// Wear 是施放一次消耗的武器耐久；0 代表使用規則的劍技預設值。
-	Wear int
 	// PartMultiplier 是對怪物部位的傷害倍率；0 代表 1。
 	PartMultiplier float64
 	// Summon 非 nil 時，這個招式在判定時召喚小怪而不造成傷害；必須是範圍招式。
@@ -114,10 +112,8 @@ type CombatRules struct {
 	Auto             AutoRules
 	// ReviveRatio 是過關後倒地角色起身時的 HP 比例。
 	ReviveRatio float64
-	// WeaponWear 是主手武器耐久的消耗與損壞的影響。
-	WeaponWear WeaponWear
-	Damage     DamageRules
-	Attributes AttributeRules
+	Damage      DamageRules
+	Attributes  AttributeRules
 	// Floors 依序是第 1 層起每層的敵人；超出清單的樓層尚無內容。
 	Floors []Floor
 	// Status 與 Combo 是狀態異常與連擊的數值。
@@ -206,8 +202,8 @@ type CharacterRules struct {
 	Forging ForgingRules
 	// Enhance 是武器強化的數值；沒有設定時不能強化。
 	Enhance EnhanceRules
-	// Upkeep 是裝備的修理、分解與全滅損耗。
-	Upkeep UpkeepRules
+	// SalvageRatio 是分解時拆回配方素材的比例，每種素材無條件捨去；0 代表不能分解。
+	SalvageRatio float64
 }
 
 // BaseStats 是 1 級角色的能力值。
@@ -306,7 +302,6 @@ func parseSkillFields(o *object, id string) Skill {
 		Blockable:     o.boolean("blockable"),
 		Target:        o.targetType("target"),
 		Motion:        o.str("motion"),
-		Wear:          o.optionalInteger("wear", 1),
 	}
 }
 
@@ -407,35 +402,6 @@ func parseUnlockAt(o *object, key string, skills int) []int {
 	return out
 }
 
-// WeaponWear 是主手武器的耐久規則：每次出手消耗耐久，歸零後攻擊力打折直到修理。
-type WeaponWear struct {
-	Basic       int     // 普通攻擊每次消耗的耐久
-	Skill       int     // 劍技每次消耗的耐久（招式可用 wear 覆寫）
-	BrokenRatio float64 // 耐久歸零後攻擊力的比例
-}
-
-// SkillWear 回傳施放劍技 s 一次消耗的耐久。
-func (w WeaponWear) SkillWear(s Skill) int {
-	if s.Wear > 0 {
-		return s.Wear
-	}
-	return w.Skill
-}
-
-// parseWeaponWear 讀取 weapon_wear；整段省略時用預設值。
-func parseWeaponWear(parent *object, key string) WeaponWear {
-	w := WeaponWear{Basic: 1, Skill: 2, BrokenRatio: 0.5}
-	o := parent.optionalObject(key)
-	if o == nil {
-		return w
-	}
-	defer o.done()
-	w.Basic = o.integer("basic", 0)
-	w.Skill = o.integer("skill", 0)
-	w.BrokenRatio = o.ratio("broken_attack_ratio")
-	return w
-}
-
 func parseCombatRules(o *object, c *Content) CombatRules {
 	r := CombatRules{SPRegenIdle: o.integer("sp_regen_idle", 1), SPRegenBusy: o.integer("sp_regen_busy", 0)}
 	r.BreakDuration = o.integer("break_duration", 1)
@@ -447,7 +413,6 @@ func parseCombatRules(o *object, c *Content) CombatRules {
 	if _, ok := o.fields["stage_event_chance"]; ok {
 		r.StageEventChance = o.chance("stage_event_chance")
 	}
-	r.WeaponWear = parseWeaponWear(o, "weapon_wear")
 	r.Switch = parseSwitchRules(o, "switch")
 	r.Dodge = parseReaction(o, "dodge")
 	r.Parry = parseReaction(o, "parry")
@@ -554,7 +519,7 @@ func parseAttributeRules(parent *object, key string) AttributeRules {
 }
 
 func parseCharacterRules(o *object, c *Content) CharacterRules {
-	r := CharacterRules{SkillSlots: o.integer("skill_slots", 1), StarterItems: parseStarterItems(o, c), Forging: parseForging(o), Enhance: parseEnhance(o, c), Upkeep: parseUpkeep(o)}
+	r := CharacterRules{SkillSlots: o.integer("skill_slots", 1), StarterItems: parseStarterItems(o, c), Forging: parseForging(o), Enhance: parseEnhance(o, c), SalvageRatio: parseSalvageRatio(o)}
 	if b := o.object("base"); b != nil {
 		r.Base = BaseStats{
 			HP: b.integer("hp", 1), SP: b.integer("sp", 0),

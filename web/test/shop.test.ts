@@ -17,8 +17,8 @@ function hero(coins: number): Character {
       { id: "junk", name: "雜物", kind: "material", quantity: 2, sell_price: 0 },
     ],
     equipment: [
-      { id: 1, item: { id: "iron_sword", name: "鐵製單手劍" }, kind: "main_hand", slot: "main_hand", attack: 8, defense: 0, strength: 0, agility: 0, enhance: 0, durability: 100, max_durability: 100, sell_price: 40 },
-      { id: 2, item: { id: "iron_sword", name: "鐵製單手劍" }, kind: "main_hand", slot: "", attack: 8, defense: 0, strength: 0, agility: 0, enhance: 0, durability: 90, max_durability: 100, sell_price: 40 },
+      { id: 1, item: { id: "iron_sword", name: "鐵製單手劍" }, kind: "main_hand", slot: "main_hand", attack: 8, defense: 0, strength: 0, agility: 0, enhance: 0, sell_price: 40 },
+      { id: 2, item: { id: "iron_sword", name: "鐵製單手劍" }, kind: "main_hand", slot: "", attack: 8, defense: 0, strength: 0, agility: 0, enhance: 0, sell_price: 40 },
     ],
   } as unknown as Character;
 }
@@ -48,7 +48,7 @@ test("可賣的列表：不收購的與穿著的裝備不列出", () => {
   );
   assert.equal(rows[1]?.actions.length, 1);
   assert.equal(rows[2]?.equipmentId, 2);
-  assert.match(rows[2]?.text ?? "", /［背包］鐵製單手劍.*耐久 90\/100・40 晶幣/);
+  assert.match(rows[2]?.text ?? "", /［背包］鐵製單手劍.*・40 晶幣/);
 });
 
 test("請求編號：同一動作重試沿用，伺服器回應後換新", () => {

@@ -123,8 +123,8 @@ func TestEquipment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sword := account.Equipment{ItemID: "iron_sword", Slot: account.SlotMainHand, Attack: 8, Quality: 112, Durability: 90, MaxDurability: 100}
-	charm := account.Equipment{ItemID: "fang_charm", Slot: account.SlotAccessory1, Strength: 2, Durability: 60, MaxDurability: 60}
+	sword := account.Equipment{ItemID: "iron_sword", Slot: account.SlotMainHand, Attack: 8, Quality: 112}
+	charm := account.Equipment{ItemID: "fang_charm", Slot: account.SlotAccessory1, Strength: 2}
 	hero := account.Character{
 		Name: "Snow", WeaponID: "sword_shield", Level: 1,
 		Items: map[string]int{"healing_potion": 3}, Equipment: []account.Equipment{sword, charm},
@@ -141,7 +141,7 @@ func TestEquipment(t *testing.T) {
 		c.Equipment[0].Slot, c.Equipment[1].Slot = account.SlotNone, account.SlotAccessory2
 		c.Equipment[0].Enhance, c.Equipment[0].EnhanceSteps = 2, []string{"sharp", "swift"}
 		c.Forging = 7
-		c.Equipment = append(c.Equipment, account.Equipment{ItemID: "iron_rapier", Slot: account.SlotMainHand, Attack: 8, Durability: 80, MaxDurability: 80})
+		c.Equipment = append(c.Equipment, account.Equipment{ItemID: "iron_rapier", Slot: account.SlotMainHand, Attack: 8, Name: "晨星", AttackPct: 100, StrengthPct: 70, AgilityPct: 140, ForgeRequest: "req-00000001"})
 		c.WeaponID = "rapier"
 		c.Items["healing_potion"] = 0
 		return nil
@@ -160,7 +160,8 @@ func TestEquipment(t *testing.T) {
 		got.Equipment[0].Slot != account.SlotNone || got.Equipment[0].Enhance != 2 ||
 		!slices.Equal(got.Equipment[0].EnhanceSteps, []string{"sharp", "swift"}) || got.Equipment[0].Quality != 112 ||
 		got.Equipment[1].Quality != 100 || got.Equipment[2].Quality != 100 || got.Forging != 7 ||
-		got.Equipment[1].Slot != account.SlotAccessory2 {
+		got.Equipment[1].Slot != account.SlotAccessory2 || got.Equipment[2].Name != "晨星" || got.Equipment[2].AgilityPct != 140 ||
+		got.Equipment[2].ForgeRequest != "req-00000001" {
 		t.Errorf("角色 = %+v", got)
 	}
 
@@ -186,7 +187,7 @@ func TestUpdateCharacterOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sword := account.Equipment{ItemID: "iron_sword", Attack: 8, Durability: 100, MaxDurability: 100}
+	sword := account.Equipment{ItemID: "iron_sword", Attack: 8}
 	hero := account.Character{Name: "Snow", WeaponID: "sword_shield", Level: 1, Equipment: []account.Equipment{sword}}
 	if err := s.CreateCharacter(ctx, a.ID, hero); err != nil {
 		t.Fatal(err)

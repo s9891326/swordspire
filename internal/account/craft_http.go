@@ -10,6 +10,13 @@ type craftRequest struct {
 	RequestID string `json:"request_id"`
 	RecipeID  string `json:"recipe_id"`
 	Quantity  int    `json:"quantity"` // 省略時為 1
+	Name      string `json:"name"`     // 命名鑄劍的名字，只用於武器配方
+}
+
+// craftResponse 是製作後的角色；forged_id 是這個請求鑄出的武器。
+type craftResponse struct {
+	characterBody
+	ForgedID int64 `json:"forged_id,omitempty"`
 }
 
 type materialBody struct {
@@ -34,12 +41,21 @@ type recipeBody struct {
 	Quantity int               `json:"quantity"` // 每次製作的產出數量
 	Coins    int               `json:"coins"`
 	Material []materialBody    `json:"materials"`
-	Quality  *qualityBody      `json:"quality,omitempty"` // 只有裝備有品質
+	Quality  *qualityBody      `json:"quality,omitempty"` // 只有防具與飾品有品質
+	Named    bool              `json:"named"`             // 主手武器：製作時要取名
 	CanCraft bool              `json:"can_craft"`
+}
+
+// namingBody 是命名鑄劍的規則。
+type namingBody struct {
+	MaxLength  int `json:"max_length"`
+	MinPercent int `json:"min_percent"`
+	MaxPercent int `json:"max_percent"`
 }
 
 type recipesBody struct {
 	Forging int          `json:"forging"` // 角色的鍛造熟練度
+	Naming  namingBody   `json:"naming"`
 	Recipes []recipeBody `json:"recipes"`
 }
 
@@ -58,13 +74,15 @@ func (a *api) recipes(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Characters) recipesBody(sheet Sheet) recipesBody {
-	out := recipesBody{Forging: sheet.Forging, Recipes: []recipeBody{}}
+	n := s.content.Character.Forging.Naming
+	out := recipesBody{Forging: sheet.Forging, Recipes: []recipeBody{},
+		Naming: namingBody{MaxLength: n.MaxLength, MinPercent: n.Percent.Min, MaxPercent: n.Percent.Max}}
 	for _, v := range s.Recipes(sheet) {
 		r := v.Recipe
 		item := s.content.Items[r.ItemID]
 		body := recipeBody{
 			ID: r.ID, Item: namedBody{ID: item.ID, Name: item.Name}, Kind: item.Kind, Rarity: item.Rarity,
-			Quantity: r.Quantity, Coins: r.Coins, Material: []materialBody{}, CanCraft: v.CanCraft,
+			Quantity: r.Quantity, Coins: r.Coins, Material: []materialBody{}, Named: r.Named, CanCraft: v.CanCraft,
 		}
 		if body.Rarity == "" {
 			body.Rarity = content.RarityCommon
@@ -99,10 +117,11 @@ func (a *api) craft(w http.ResponseWriter, r *http.Request) {
 	if in.Quantity == 0 {
 		in.Quantity = 1
 	}
-	sheet, err := a.opts.Characters.Craft(r.Context(), identity.Account.ID, in.RequestID, in.RecipeID, in.Quantity)
+	order := CraftOrder(in)
+	sheet, forged, err := a.opts.Characters.Craft(r.Context(), identity.Account.ID, order)
 	if err != nil {
 		writeFailure(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, a.opts.Characters.body(sheet))
+	writeJSON(w, http.StatusOK, craftResponse{characterBody: a.opts.Characters.body(sheet), ForgedID: forged})
 }

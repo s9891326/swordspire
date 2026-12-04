@@ -65,10 +65,6 @@ type Settlement struct {
 	LevelsGained int        `json:"levels_gained"`
 	PointsGained int        `json:"points_gained"`
 	Unlocked     []string   `json:"unlocked"` // 這次解鎖的劍技名稱
-	// 主手武器這場消耗的耐久與結算後的耐久；沒有主手武器時 MaxDurability 為 0。
-	Wear          int `json:"wear"`
-	Durability    int `json:"durability"`
-	MaxDurability int `json:"max_durability"`
 	// 全滅時失去的本趟晶幣與素材。
 	LostCoins int        `json:"lost_coins,omitempty"`
 	LostItems []ItemGain `json:"lost_items,omitempty"`
@@ -175,10 +171,6 @@ func (s *Settlement) merge(add Settlement) {
 	s.Items = mergeGains(s.Items, add.Items)
 	s.Used = mergeGains(s.Used, add.Used)
 	s.Unlocked = append(s.Unlocked, add.Unlocked...)
-	s.Wear += add.Wear
-	if add.MaxDurability > 0 {
-		s.Durability, s.MaxDurability = add.Durability, add.MaxDurability
-	}
 }
 
 // mergeGains 依名稱合併數量，保持第一次出現的順序。

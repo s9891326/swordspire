@@ -1,7 +1,7 @@
 import "./style.css";
 import { currentUser, disconnect, logout, submitCredentials } from "./auth.ts";
 import { bindChat, clearChat, receiveChat, showChat } from "./chat.ts";
-import { allocate, createCharacter, equip, fetchCharacter, setLoadout, settlementLines, statLines } from "./character.ts";
+import { allocate, createCharacter, dismantle, equip, equipmentName, fetchCharacter, setLoadout, settlementLines, statLines } from "./character.ts";
 import { byId, make, reveal } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
 import { appendLines, clearLines, replaceLines } from "./log.ts";
@@ -14,12 +14,10 @@ import { bindRest, renderRest } from "./restView.ts";
 import { claimQuest, fetchQuests } from "./quests.ts";
 import { renderQuests } from "./questView.ts";
 import { renderSheet } from "./sheet.ts";
-import { craft, fetchRecipes } from "./craft.ts";
+import { craft, fetchRecipes, forgedText } from "./craft.ts";
 import { renderCraft } from "./craftView.ts";
 import { enhance, fetchEnhanceRules, outcomeText } from "./enhance.ts";
 import { renderEnhance } from "./enhanceView.ts";
-import { dismantle, repair } from "./upkeep.ts";
-import { renderUpkeep } from "./upkeepView.ts";
 import { buy, fetchShop, RequestIds, sellEquipment, sellItem } from "./shop.ts";
 import { bindTabs, renderShop, showTab } from "./shopView.ts";
 import { type Anchor, applyMessage, type Battle, cardFighters, continueDelayMs, DEFAULT_STYLE, telegraphs } from "./state.ts";
@@ -127,6 +125,7 @@ function showCharacter(next: Character | null): void {
     renderSheet(next, {
       equip: (id, slot) => void save(() => equip(id, slot), "裝備已更換。"),
       loadout: (skills) => void save(() => setLoadout(skills), "劍技欄已更新。"),
+      dismantle: (equipmentId) => void trade(`dismantle:${equipmentId}`, (id) => dismantle(equipmentId, id), "分解完成。"),
     });
   }
   renderTown();
@@ -140,12 +139,8 @@ function showCharacter(next: Character | null): void {
 function renderTown(): void {
   if (!character) return;
   renderQuests(quests, saving, (questId) => void save(() => claimQuest(questId), "已領取獎勵。"));
-  renderCraft(recipes, character, saving, (recipeId) => void trade(`craft:${recipeId}`, (id) => craft(recipeId, 1, id), "製作完成。").then(loadRecipes));
+  renderCraft(recipes, character, saving, (recipeId, name) => void forgeOrCraft(recipeId, name));
   renderEnhance(enhanceRules, character, saving, (equipmentId, direction, boosters) => void upgrade(equipmentId, direction, boosters));
-  renderUpkeep(character, saving, {
-    repair: (equipmentId) => void trade(`repair:${equipmentId}`, (id) => repair(equipmentId, id), "修理完成。"),
-    dismantle: (equipmentId) => void trade(`dismantle:${equipmentId}`, (id) => dismantle(equipmentId, id), "分解完成。"),
-  });
   renderShop(stock, character, saving, {
     buy: (itemId, quantity) => void trade(`buy:${itemId}:${quantity}`, (id) => buy(itemId, quantity, id), "購買完成。"),
     sell: (key, quantity, equipmentId) => {
@@ -195,9 +190,23 @@ async function loadEnhance(): Promise<void> {
   }
 }
 
+/** 製作或鑄造；鑄造的結果以訊息列出能力值。 */
+async function forgeOrCraft(recipeId: string, name: string): Promise<void> {
+  let done = "";
+  await trade(`craft:${recipeId}:${name}`, async (id) => {
+    const next = await craft(recipeId, id, name);
+    const forged = next.equipment.find((e) => e.id === next.forged_id);
+    done = forged ? forgedText(forged) : "製作完成。";
+    return next;
+  });
+  if (done) notify(done, "success");
+  await loadRecipes();
+}
+
 /** 強化武器；結果以訊息顯示，之後重讀規則以更新輔助素材的持有量。 */
 async function upgrade(equipmentId: number, direction: string, boosters: number): Promise<void> {
-  const name = character?.equipment.find((e) => e.id === equipmentId)?.item.name ?? "武器";
+  const target = character?.equipment.find((e) => e.id === equipmentId);
+  const name = target ? equipmentName(target) : "武器";
   let outcome: EnhanceOutcome | undefined;
   await trade(`enhance:${equipmentId}:${direction}:${boosters}`, async (id) => {
     const next = await enhance(equipmentId, direction, boosters, id);

@@ -1,17 +1,17 @@
 # 短刀、長槍與第 6～15 層素材的配方。
-- {id: craft_iron_dagger, item: iron_dagger, coins: 60, materials: [{item: wolf_fang, quantity: 3}, {item: wolf_pelt, quantity: 2}], quality: {min: 85, max: 115}}
-- {id: craft_iron_spear, item: iron_spear, coins: 65, materials: [{item: wolf_fang, quantity: 3}, {item: beetle_shell, quantity: 3}], quality: {min: 85, max: 115}}
-- {id: craft_scale_sword, item: scale_sword, coins: 180, materials: [{item: marsh_scale, quantity: 4}, {item: rust_plate, quantity: 3}], quality: {min: 85, max: 115}}
-- {id: craft_scale_rapier, item: scale_rapier, coins: 180, materials: [{item: marsh_scale, quantity: 4}, {item: mist_membrane, quantity: 3}], quality: {min: 85, max: 115}}
-- {id: craft_scale_great_axe, item: scale_great_axe, coins: 200, materials: [{item: rust_plate, quantity: 5}, {item: marsh_scale, quantity: 3}], quality: {min: 85, max: 115}}
-- {id: craft_scale_dagger, item: scale_dagger, coins: 180, materials: [{item: mist_membrane, quantity: 5}, {item: marsh_scale, quantity: 2}], quality: {min: 85, max: 115}}
-- {id: craft_scale_spear, item: scale_spear, coins: 190, materials: [{item: rust_plate, quantity: 4}, {item: mist_membrane, quantity: 3}], quality: {min: 85, max: 115}}
+- {id: craft_iron_dagger, item: iron_dagger, coins: 60, materials: [{item: wolf_fang, quantity: 3}, {item: wolf_pelt, quantity: 2}]}
+- {id: craft_iron_spear, item: iron_spear, coins: 65, materials: [{item: wolf_fang, quantity: 3}, {item: beetle_shell, quantity: 3}]}
+- {id: craft_scale_sword, item: scale_sword, coins: 180, materials: [{item: marsh_scale, quantity: 4}, {item: rust_plate, quantity: 3}]}
+- {id: craft_scale_rapier, item: scale_rapier, coins: 180, materials: [{item: marsh_scale, quantity: 4}, {item: mist_membrane, quantity: 3}]}
+- {id: craft_scale_great_axe, item: scale_great_axe, coins: 200, materials: [{item: rust_plate, quantity: 5}, {item: marsh_scale, quantity: 3}]}
+- {id: craft_scale_dagger, item: scale_dagger, coins: 180, materials: [{item: mist_membrane, quantity: 5}, {item: marsh_scale, quantity: 2}]}
+- {id: craft_scale_spear, item: scale_spear, coins: 190, materials: [{item: rust_plate, quantity: 4}, {item: mist_membrane, quantity: 3}]}
 - {id: craft_scale_shield, item: scale_shield, coins: 130, materials: [{item: rust_plate, quantity: 3}, {item: marsh_scale, quantity: 2}], quality: {min: 85, max: 115}}
 - {id: craft_scale_armor, item: scale_armor, coins: 220, materials: [{item: marsh_scale, quantity: 5}, {item: rust_plate, quantity: 2}], quality: {min: 85, max: 115}}
-- {id: craft_obsidian_sword, item: obsidian_sword, coins: 400, materials: [{item: obsidian_shard, quantity: 5}, {item: ember_gland, quantity: 3}, {item: queen_carapace, quantity: 1}], quality: {min: 85, max: 115}}
-- {id: craft_obsidian_rapier, item: obsidian_rapier, coins: 400, materials: [{item: obsidian_shard, quantity: 4}, {item: ember_gland, quantity: 4}, {item: queen_carapace, quantity: 1}], quality: {min: 85, max: 115}}
-- {id: craft_obsidian_great_axe, item: obsidian_great_axe, coins: 440, materials: [{item: obsidian_shard, quantity: 6}, {item: ash_pelt, quantity: 2}, {item: queen_carapace, quantity: 1}], quality: {min: 85, max: 115}}
-- {id: craft_obsidian_dagger, item: obsidian_dagger, coins: 400, materials: [{item: ash_pelt, quantity: 5}, {item: ember_gland, quantity: 3}, {item: queen_carapace, quantity: 1}], quality: {min: 85, max: 115}}
-- {id: craft_obsidian_spear, item: obsidian_spear, coins: 420, materials: [{item: obsidian_shard, quantity: 4}, {item: ash_pelt, quantity: 4}, {item: queen_carapace, quantity: 1}], quality: {min: 85, max: 115}}
+- {id: craft_obsidian_sword, item: obsidian_sword, coins: 400, materials: [{item: obsidian_shard, quantity: 5}, {item: ember_gland, quantity: 3}, {item: queen_carapace, quantity: 1}]}
+- {id: craft_obsidian_rapier, item: obsidian_rapier, coins: 400, materials: [{item: obsidian_shard, quantity: 4}, {item: ember_gland, quantity: 4}, {item: queen_carapace, quantity: 1}]}
+- {id: craft_obsidian_great_axe, item: obsidian_great_axe, coins: 440, materials: [{item: obsidian_shard, quantity: 6}, {item: ash_pelt, quantity: 2}, {item: queen_carapace, quantity: 1}]}
+- {id: craft_obsidian_dagger, item: obsidian_dagger, coins: 400, materials: [{item: ash_pelt, quantity: 5}, {item: ember_gland, quantity: 3}, {item: queen_carapace, quantity: 1}]}
+- {id: craft_obsidian_spear, item: obsidian_spear, coins: 420, materials: [{item: obsidian_shard, quantity: 4}, {item: ash_pelt, quantity: 4}, {item: queen_carapace, quantity: 1}]}
 - {id: craft_obsidian_shield, item: obsidian_shield, coins: 300, materials: [{item: obsidian_shard, quantity: 5}, {item: ash_pelt, quantity: 2}], quality: {min: 85, max: 115}}
 - {id: craft_obsidian_armor, item: obsidian_armor, coins: 480, materials: [{item: obsidian_shard, quantity: 4}, {item: ash_pelt, quantity: 5}], quality: {min: 85, max: 115}}

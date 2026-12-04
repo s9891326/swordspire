@@ -8,12 +8,11 @@ import (
 type EnhanceDirection struct {
 	ID   string
 	Name string
-	// 每級增加的屬性；Durability 同時提高耐久上限與目前耐久。
-	Attack     int
-	Defense    int
-	Strength   int
-	Agility    int
-	Durability int
+	// 每級增加的屬性。
+	Attack   int
+	Defense  int
+	Strength int
+	Agility  int
 	// SuccessPenalty 是選這個方向時成功率的減少量（0～1）。
 	SuccessPenalty float64
 }
@@ -97,12 +96,11 @@ func parseEnhance(parent *object, c *Content) EnhanceRules {
 			ID: d.id("id"), Name: d.str("name"),
 			Attack: d.optionalInteger("attack", 0), Defense: d.optionalInteger("defense", 0),
 			Strength: d.optionalInteger("strength", 0), Agility: d.optionalInteger("agility", 0),
-			Durability: d.optionalInteger("durability", 0),
 		}
 		if _, ok := d.fields["success_penalty"]; ok {
 			dir.SuccessPenalty = d.ratio("success_penalty")
 		}
-		if dir.Attack+dir.Defense+dir.Strength+dir.Agility+dir.Durability == 0 {
+		if dir.Attack+dir.Defense+dir.Strength+dir.Agility == 0 {
 			d.fail("至少要增加一項屬性")
 		}
 		if slices.ContainsFunc(r.Directions, func(p EnhanceDirection) bool { return p.ID == dir.ID }) {

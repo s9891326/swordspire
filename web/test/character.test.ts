@@ -79,7 +79,7 @@ test("結算列出消耗的道具", () => {
 });
 
 test("裝備列表與可用操作", () => {
-  const base = { attack: 0, defense: 0, strength: 0, agility: 0, enhance: 0, durability: 60, max_durability: 60 };
+  const base = { attack: 0, defense: 0, strength: 0, agility: 0, enhance: 0 };
   const c = {
     equipment: [
       { ...base, id: 1, item: { id: "a", name: "護符" }, kind: "accessory", slot: "", strength: 2 },
@@ -88,11 +88,11 @@ test("裝備列表與可用操作", () => {
     ],
   } as unknown as Character;
   assert.deepEqual(equipmentRows(c), [
-    { id: 3, text: "［主手］細劍・攻擊 +8・耐久 60/60", actions: [] },
-    { id: 2, text: "［身體］護衣・防禦 +2・耐久 60/60", actions: [{ label: "卸下", slot: "" }] },
+    { id: 3, text: "［主手］細劍・攻擊 +8", actions: [] },
+    { id: 2, text: "［身體］護衣・防禦 +2", actions: [{ label: "卸下", slot: "" }] },
     {
       id: 1,
-      text: "［背包］護符・力量 +2・耐久 60/60",
+      text: "［背包］護符・力量 +2",
       actions: [
         { label: "放到飾品一", slot: "accessory_1" },
         { label: "放到飾品二", slot: "accessory_2" },
@@ -121,16 +121,8 @@ test("整備點列出已入帳的經驗與尚未帶回的收穫", () => {
   assert.deepEqual(restLines({ ...rest, gained: undefined }), [restLines(rest)[1]]);
 });
 
-test("結算列出武器耐久，歸零時提醒損壞", () => {
-  const worn = { ...settlement, wear: 26, durability: 214, max_durability: 240 };
-  assert.ok(settlementLines(worn).includes("武器耐久 -26（剩 214/240）"));
-  const broken = settlementLines({ ...worn, durability: 0 });
-  assert.ok(broken.includes("武器損壞！下次出發攻擊力減半，請換一把武器"));
-  assert.deepEqual(settlementLines({ ...settlement, wear: 0, durability: 240, max_durability: 240 }), settlementLines(settlement));
-});
-
 test("裝備顯示稀有度與飾品特效，普通不標示", () => {
-  const base = { attack: 0, defense: 0, strength: 0, agility: 0, enhance: 0, durability: 60, max_durability: 60 };
+  const base = { attack: 0, defense: 0, strength: 0, agility: 0, enhance: 0 };
   const c = {
     equipment: [
       {
@@ -149,8 +141,17 @@ test("裝備顯示稀有度與飾品特效，普通不標示", () => {
   assert.deepEqual(
     equipmentRows(c).map((r) => r.text),
     [
-      "［身體］護衣・防禦 +2・耐久 60/60",
-      "［飾品一］【稀有】反擊徽章・力量 +1・招架後 3.0 秒內攻擊 +25%・耐久 60/60",
+      "［身體］護衣・防禦 +2",
+      "［飾品一］【稀有】反擊徽章・力量 +1・招架後 3.0 秒內攻擊 +25%",
     ],
   );
+});
+
+test("背包裡能分解的裝備列出可得素材", () => {
+  const base = { attack: 0, defense: 0, strength: 0, agility: 0, enhance: 0, kind: "body", item: { id: "b", name: "護衣" } };
+  const salvage = [{ item: { id: "wolf_pelt", name: "灰狼毛皮" }, quantity: 1 }];
+  const rows = equipmentRows({ equipment: [{ ...base, id: 1, slot: "body", salvage }, { ...base, id: 2, slot: "", salvage }] } as unknown as Character);
+  assert.equal(rows[0]?.dismantle, undefined);
+  assert.equal(rows[1]?.dismantle, true);
+  assert.equal(rows[1]?.text, "［背包］護衣・分解可得 灰狼毛皮 ×1");
 });

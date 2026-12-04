@@ -14,8 +14,10 @@ type Recipe struct {
 	Coins    int
 	// Materials 是消耗的素材，不含重複的道具。
 	Materials []ItemStack
-	// Quality 是裝備成品的品質範圍；藥水與素材沒有品質，為 nil。
+	// Quality 是裝備成品的品質範圍；藥水、素材與命名鑄造的武器沒有品質，為 nil。
 	Quality *QualityRange
+	// Named 表示產物是主手武器：製作時要取名，能力值由名字與日期決定。
+	Named bool
 }
 
 // QualityRange 是品質的範圍，單位是百分比：成品的各項屬性 = 基礎數值 × 品質 ÷ 100，四捨五入。
@@ -24,13 +26,25 @@ type QualityRange struct {
 	Max int
 }
 
-// ForgingRules 是鍛造熟練度的數值。
+// ForgingRules 是鍛造熟練度與命名鑄劍的數值。
 type ForgingRules struct {
 	// Gain 是每製作一件裝備增加的熟練度。
 	Gain int
 	// PointsPerStep 是每提高 1 個百分點的品質下限需要的熟練度；0 代表熟練度不影響品質。
 	PointsPerStep int
+	Naming        NamingRules
 }
+
+// NamingRules 是命名鑄劍的數值。
+type NamingRules struct {
+	// MaxLength 是名字最多的字數。
+	MaxLength int
+	// Percent 是攻擊、力量、敏捷各自抽出的百分比範圍。
+	Percent QualityRange
+}
+
+// defaultNaming 是內容沒有設定命名規則時使用的值。
+var defaultNaming = NamingRules{MaxLength: 12, Percent: QualityRange{Min: 60, Max: 150}}
 
 // Floor 回傳鍛造熟練度 points 時配方的品質下限：配方下限加上熟練度換算的百分點，最高到配方上限。
 func (r ForgingRules) Floor(q QualityRange, points int) int {
@@ -61,7 +75,12 @@ func parseRecipe(o *object, id string, c *Content) Recipe {
 		if _, ok := o.fields["quantity"]; ok {
 			o.failField("quantity", "裝備一次只製作一件，不可設定數量")
 		}
-		if quality == nil {
+		r.Named = item.Equipment != nil && item.Equipment.Slot == SlotMainHand
+		switch {
+		case r.Named && quality != nil:
+			o.failField("quality", "武器由名字決定能力值，不可設定品質")
+			quality = nil
+		case !r.Named && quality == nil:
 			o.child("quality", o.node).fail("製作裝備需要設定品質範圍")
 		}
 	default:
@@ -118,10 +137,18 @@ func parseQuality(o *object) *QualityRange {
 func parseForging(parent *object) ForgingRules {
 	o := parent.optionalObject("forging")
 	if o == nil {
-		return ForgingRules{}
+		return ForgingRules{Naming: defaultNaming}
 	}
 	defer o.done()
-	return ForgingRules{Gain: o.integer("gain", 0), PointsPerStep: o.integer("points_per_step", 0)}
+	r := ForgingRules{Gain: o.integer("gain", 0), PointsPerStep: o.integer("points_per_step", 0), Naming: defaultNaming}
+	if n := o.optionalObject("naming"); n != nil {
+		defer n.done()
+		r.Naming.MaxLength = n.integer("max_length", 1)
+		if p := n.object("percent"); p != nil {
+			r.Naming.Percent = *parseQuality(p)
+		}
+	}
+	return r
 }
 
 // String 讓品質範圍在錯誤訊息與日誌裡好讀。

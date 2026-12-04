@@ -87,12 +87,11 @@ var equipSlots = []EquipSlot{SlotMainHand, SlotOffHand, SlotBody, SlotAccessory}
 type Equipment struct {
 	Slot EquipSlot
 	// WeaponID 只用於主手與副手：主手裝備決定角色使用的武器，副手只能搭配這種武器。
-	WeaponID   string
-	Attack     int
-	Defense    int
-	Strength   int
-	Agility    int
-	Durability int // 耐久上限
+	WeaponID string
+	Attack   int
+	Defense  int
+	Strength int
+	Agility  int
 	// Effects 是飾品特效，只有飾品可以設定。
 	Effects Effects
 }
@@ -219,7 +218,6 @@ func parseEquipment(parent *object, key string) *Equipment {
 	e.Defense = o.integer("defense", 0)
 	e.Strength = o.integer("strength", 0)
 	e.Agility = o.integer("agility", 0)
-	e.Durability = o.integer("durability", 1)
 	if fx := o.optionalObject("effects"); fx != nil {
 		if e.Slot != SlotAccessory {
 			o.failField("effects", "只有飾品可以設定特效")
