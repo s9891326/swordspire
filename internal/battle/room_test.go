@@ -16,13 +16,25 @@ import (
 
 const waitLimit = 5 * time.Second
 
-// projectContent 載入專案內容，並把每一層的敵人都換成灰脊狼，讓測試不受各層怪物影響；
-// 各層的實際內容用 towerContent 測試。
+// projectContent 載入專案內容，並把每一關的敵人都換成沒有成長倍率的灰脊狼，讓測試不受各關
+// 怪物影響；實際內容用 towerContent 測試。
 func projectContent(t *testing.T) *content.Content {
 	t.Helper()
+	c := flatContent(t)
+	wolf := [][]string{{"gray_wolf"}}
+	for i := range c.Rules.Tower.Layers {
+		c.Rules.Tower.Layers[i].Monsters, c.Rules.Tower.Layers[i].Bosses = wolf, wolf
+	}
+	return c
+}
+
+// flatContent 載入專案內容並拿掉層與關的成長倍率，怪物維持資料檔的原始數值。
+func flatContent(t *testing.T) *content.Content {
+	t.Helper()
 	c := towerContent(t)
-	for i := range c.Rules.Floors {
-		c.Rules.Floors[i] = content.Floor{MonsterIDs: []string{"gray_wolf"}}
+	c.Rules.Tower.StatsPerStage, c.Rules.Tower.RewardPerStage = 0, 0
+	for i := range c.Rules.Tower.Layers {
+		c.Rules.Tower.Layers[i].Multiplier = 1
 	}
 	return c
 }
@@ -329,7 +341,7 @@ func TestNewErrors(t *testing.T) {
 	if _, err := New(c, []Hero{defender}, rng); err == nil {
 		t.Error("全員自動防禦應回傳錯誤")
 	}
-	c.Rules.Floors = []content.Floor{{MonsterIDs: []string{"bear"}}}
+	c.Rules.Tower.Layers[0].Monsters = [][]string{{"bear"}}
 	if _, err := New(c, []Hero{testHero(c, "rapier")}, rng); err == nil {
 		t.Error("怪物不存在應回傳錯誤")
 	}

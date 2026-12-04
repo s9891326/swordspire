@@ -46,12 +46,13 @@ type Character struct {
 	LuckPoints     int
 
 	Coins int
-	// UnlockedFloor 是已解鎖的最高起始層，1 起算；0 視為 1（尚未保存過的資料）。
-	UnlockedFloor int
-	Forging       int            // 鍛造熟練度
-	Proficiency   map[string]int // 武器 ID → 熟練度
-	Items         map[string]int // 素材與消耗品的道具 ID → 數量
-	Equipment     []Equipment    // 持有的裝備，含穿在身上的
+	// UnlockedStages 的第 i 項是第 i+1 層已解鎖的最高起始關（層內關數），0 代表該層尚未開放；
+	// 第 1 層第 1 關不需解鎖，所以可以是空的。可選的起始關見 content.Tower.StartStages。
+	UnlockedStages []int
+	Forging        int            // 鍛造熟練度
+	Proficiency    map[string]int // 武器 ID → 熟練度
+	Items          map[string]int // 素材與消耗品的道具 ID → 數量
+	Equipment      []Equipment    // 持有的裝備，含穿在身上的
 	// Loadouts 是武器 ID → 配置在劍技欄的劍技；沒有該武器的項目代表使用預設。
 	Loadouts map[string][]string
 	Record   Record // 戰鬥紀錄統計
@@ -108,8 +109,8 @@ type Gain struct {
 	Used        map[string]int // 戰鬥中消耗掉的道具
 	Record      Record         // 要累加的戰鬥紀錄
 	Kills       map[string]int // 擊倒的怪物 ID → 數量，累計到任務進度
-	// UnlockFloor 大於 0 時，是擊敗樓層 BOSS 而解鎖的起始層；只會往上調整，不會降低。
-	UnlockFloor int
+	// Unlocks 是擊敗樓層 BOSS 而解鎖的起始關（全塔序號）；只會往上調整，不會降低。
+	Unlocks []int
 }
 
 // Progress 是套用 Gain 後的變化。
@@ -238,7 +239,7 @@ func (s *Characters) apply(c *Character, g Gain) Progress {
 	for id, n := range g.Kills {
 		c.count(counterKill+id, n)
 	}
-	c.UnlockedFloor = max(c.UnlockedFloor, g.UnlockFloor, 1)
+	c.unlock(s.content.Rules.Tower, g.Unlocks)
 	if c.Items == nil {
 		c.Items = map[string]int{}
 	}
@@ -326,4 +327,15 @@ func (s *Characters) sheet(c Character) (Sheet, error) {
 	sheet.Stats.Effects.DodgeChance = min(1, sheet.Stats.Effects.DodgeChance)
 	sheet.SkillIDs = s.equippedSkills(c, w)
 	return sheet, nil
+}
+
+// unlock 記下解鎖的起始關（全塔序號），每層只保留最高的一關。
+func (c *Character) unlock(tower content.Tower, starts []int) {
+	for _, n := range starts {
+		layer, stage := tower.Split(n)
+		for len(c.UnlockedStages) < layer {
+			c.UnlockedStages = append(c.UnlockedStages, 0)
+		}
+		c.UnlockedStages[layer-1] = max(c.UnlockedStages[layer-1], stage)
+	}
 }

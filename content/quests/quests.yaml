@@ -1,7 +1,7 @@
 # 任務（WLD-05）。category：guide（新手引導）、hunt（討伐）、gather（蒐集）、craft（製作）。
 # requires 只能指向寫在前面的任務。goal.type：
 #   kill（擊倒怪物，target 是怪物 ID，省略代表任何怪物；只計過關時的敵人）
-#   floor（通過第 count 層）、allocate（分配屬性點）
+#   floor（通過第 count 關，全塔序號）、allocate（分配屬性點）
 #   craft（製作次數，target 是配方 ID，省略代表任何配方）
 #   deliver（繳交素材，領獎時扣除）
 - id: guide_first_battle
@@ -25,10 +25,10 @@
       - {item: healing_potion, quantity: 2}
 
 - id: guide_second_floor
-  name: 更上一層
+  name: 更上一關
   category: guide
   requires: [guide_attributes]
-  description: 過關後在整備點按「繼續上一層」，通過第 2 層。想保住收穫就按「回城」；回城後 HP / SP 會回滿。
+  description: 過關後在整備點按「繼續下一關」，通過第 1 層第 2 關。想保住收穫就按「回城」；回城後 HP / SP 會回滿。
   goal: {type: floor, count: 2}
   reward:
     coins: 30
@@ -70,7 +70,7 @@
   name: 裂牙獸王
   category: hunt
   requires: [hunt_wolves]
-  description: 擊倒第 5 層的裂牙獸王。
+  description: 擊倒第 1 層第 10 關的裂牙獸王。
   goal: {type: kill, target: fang_king, count: 1}
   reward:
     exp: 200
@@ -123,7 +123,7 @@
   name: 蝕沼蜈后
   category: hunt
   requires: [hunt_king]
-  description: 擊倒第 10 層的蝕沼蜈后。
+  description: 擊倒第 1 層第 20 關的蝕沼蜈后。
   goal: {type: kill, target: mire_queen, count: 1}
   reward:
     exp: 500
@@ -135,7 +135,7 @@
   name: 燼冠巨像
   category: hunt
   requires: [hunt_queen]
-  description: 擊倒第 15 層的燼冠巨像。
+  description: 擊倒第 2 層第 10 關的燼冠巨像。
   goal: {type: kill, target: cinder_colossus, count: 1}
   reward:
     exp: 1000

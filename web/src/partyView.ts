@@ -2,6 +2,7 @@
 import { byId, make } from "./dom.ts";
 import { canDepart, isLeader, memberText, self, summaryText, titleText } from "./party.ts";
 import type { Party, PartySummary } from "./protocol.ts";
+import { allStartStages, stageName } from "./tower.ts";
 
 type Send = (type: string, data: object) => void;
 
@@ -18,6 +19,12 @@ function row(text: string, ...actions: HTMLButtonElement[]): HTMLElement {
   return item;
 }
 
+/** 填入公開隊伍的起始關篩選選項，塔的結構取得後呼叫一次。 */
+export function renderStartFilter(): void {
+  const options = allStartStages().map((n) => new Option(stageName(n), String(n)));
+  byId<HTMLSelectElement>("party-filter").replaceChildren(new Option("全部", "0"), ...options);
+}
+
 /** 綁定組隊畫面的固定操作，只需呼叫一次。 */
 export function bindParty(send: Send, current: () => Party | null, style: () => string): void {
   byId<HTMLFormElement>("party-create").addEventListener("submit", (event) => {
@@ -30,8 +37,8 @@ export function bindParty(send: Send, current: () => Party | null, style: () => 
   });
   byId<HTMLFormElement>("party-search").addEventListener("submit", (event) => {
     event.preventDefault();
-    // 欄位空白時是 0，代表不篩選。
-    send("party.list", { floor: Number(byId<HTMLInputElement>("party-filter").value) });
+    // 「全部」是 0，代表不篩選。
+    send("party.list", { floor: Number(byId<HTMLSelectElement>("party-filter").value) });
   });
   byId("party-ready").addEventListener("click", () => {
     const party = current();
@@ -62,7 +69,7 @@ export function renderParty(party: Party | null, connected: boolean, send: Send)
       }),
     );
     const floor = byId<HTMLSelectElement>("party-floor");
-    floor.replaceChildren(...party.floors.map((f) => new Option(`第 ${f} 層`, String(f))));
+    floor.replaceChildren(...party.floors.map((f) => new Option(stageName(f), String(f))));
     floor.value = String(party.floor);
     byId<HTMLSelectElement>("party-mode").value = self(party)?.mode ?? "attack";
     byId("party-ready").textContent = self(party)?.ready ? "取消準備" : "準備";

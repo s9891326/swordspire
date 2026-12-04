@@ -29,7 +29,7 @@ const (
 	typeChatSend = "chat.send"
 
 	typeRunMode     = "run.mode"     // 整備點改自己的戰鬥模式
-	typeRunContinue = "run.continue" // 隊長讓全隊繼續上一層
+	typeRunContinue = "run.continue" // 隊長讓全隊繼續下一關
 	typeRunReturn   = "run.return"   // 隊長讓全隊回城
 	typeRunPotion   = "run.potion"   // 整備點對自己喝回復藥水
 	typeRunRefill   = "run.refill"   // 設定自己的自動補給門檻，任何時候都可送
@@ -55,7 +55,7 @@ const (
 	codeNotLeader        = "not_leader"
 	codeNotResting       = "not_resting" // 不在整備點
 	codeTooSoon          = "too_soon"    // 整備點停留時間不夠
-	codeTopFloor         = "top_floor"   // 已到目前開放的最高層，只能回城
+	codeTopFloor         = "top_floor"   // 已到本層最後一關，只能回城
 	codeNoAttacker       = "no_attacker"
 	codeFullHP           = "full_hp"        // HP 已滿，不需喝藥
 	codeNoPotion         = "no_potion"      // 沒有回復藥水

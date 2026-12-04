@@ -123,7 +123,7 @@
                 <button type="submit">加入</button>
               </form>
               <form id="party-search">
-                <label>起始層 <input id="party-filter" type="number" min="1" placeholder="全部" /></label>
+                <label>起始關 <select id="party-filter"><option value="0">全部</option></select></label>
                 <button type="submit">查看公開隊伍</button>
               </form>
               <ul id="party-list" aria-label="公開隊伍"></ul>
@@ -131,7 +131,7 @@
             <div id="party-own" hidden>
               <p id="party-title"></p>
               <ul id="party-members" aria-label="隊伍成員"></ul>
-              <label>起始層 <select id="party-floor"></select></label>
+              <label>起始關 <select id="party-floor"></select></label>
               <label>戰鬥模式
                 <select id="party-mode">
                   <option value="attack">自動戰鬥</option>
@@ -173,7 +173,7 @@
           <button id="rest-potion" type="button">喝回復藥水</button>
           <p id="rest-wait" hidden>等待隊長決定繼續或回城。</p>
           <div id="rest-actions">
-            <button id="rest-continue" type="button">繼續上一層</button>
+            <button id="rest-continue" type="button">繼續下一關</button>
             <button id="rest-return" type="button">回城</button>
           </div>
         </div>

@@ -22,7 +22,7 @@ const (
 	CodeLength = 6
 	// codeAlphabet 不含容易混淆的 0、O、1、I；長度 32 能整除 256，抽字不偏。
 	codeAlphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
-	// firstFloor 是不需解鎖的起始層。
+	// firstFloor 是不需解鎖的起始關。
 	firstFloor = 1
 	// listLimit 是公開列表一次最多回傳的隊伍數。
 	listLimit = 50
@@ -45,8 +45,8 @@ var (
 	ErrNotLeader = errors.New("只有隊長能執行這個操作")
 	// ErrNotReady 表示還有成員沒有準備。
 	ErrNotReady = errors.New("還有成員沒有準備")
-	// ErrFloorLocked 表示有成員尚未解鎖該起始層。
-	ErrFloorLocked = errors.New("這個起始層尚未解鎖")
+	// ErrFloorLocked 表示有成員尚未解鎖該起始關。
+	ErrFloorLocked = errors.New("這個起始關尚未解鎖")
 	// ErrNoMember 表示隊伍中沒有可操作的該成員。
 	ErrNoMember = errors.New("隊伍中沒有這位成員")
 	// ErrInBattle 表示隊伍正在戰鬥中。
@@ -66,7 +66,7 @@ type Profile struct {
 	Name   string
 	Level  int
 	Weapon string // 武器名稱
-	// Floors 是第 1 層以外已解鎖的起始層。
+	// Floors 是第 1 層以外已解鎖的起始關。
 	Floors []int
 }
 
@@ -92,8 +92,8 @@ type State struct {
 type Party struct {
 	Code   string `json:"code"`
 	Public bool   `json:"public"`
-	Floor  int    `json:"floor"`  // 起始層
-	Floors []int  `json:"floors"` // 全員都解鎖、可選的起始層
+	Floor  int    `json:"floor"`  // 起始關（全塔序號）
+	Floors []int  `json:"floors"` // 全員都解鎖、可選的起始關
 	You    string `json:"you"`    // 收到訊息的成員 ID
 	// InBattle 表示隊伍正在戰鬥中，期間只能轉移隊長與離開。
 	InBattle bool `json:"in_battle"`
@@ -402,7 +402,7 @@ func (s *Service) Transfer(c *Client, memberID string) error {
 	return nil
 }
 
-// SetFloor 由隊長選擇起始層。起始層改變時所有人需重新準備。
+// SetFloor 由隊長選擇起始關。起始關改變時所有人需重新準備。
 func (s *Service) SetFloor(c *Client, floor int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -430,7 +430,7 @@ func (s *Service) SetFloor(c *Client, floor int) error {
 // Departure 是一次出發：參戰的成員，以及戰鬥結束時讓隊伍回到城鎮的操作。
 type Departure struct {
 	Members []Departing // 依加入順序
-	Floor   int         // 起始層
+	Floor   int         // 起始關
 
 	service *Service
 	team    *team
@@ -492,7 +492,7 @@ func (s *Service) Depart(c *Client) (*Departure, error) {
 	return d, nil
 }
 
-// List 回傳未滿且不在戰鬥中的公開隊伍，依建立順序排列；floor 為 0 時不篩選起始層。
+// List 回傳未滿且不在戰鬥中的公開隊伍，依建立順序排列；floor 為 0 時不篩選起始關。
 func (s *Service) List(floor int) []Summary {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -672,7 +672,7 @@ func (t *team) successor() *member {
 	return t.members[0]
 }
 
-// floors 是全員都解鎖的起始層，由小到大。
+// floors 是全員都解鎖的起始關，由小到大。
 func (t *team) floors() []int {
 	out := []int{firstFloor}
 	for _, floor := range t.members[0].profile.Floors {

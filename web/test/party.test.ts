@@ -43,7 +43,7 @@ test("隊伍文字", () => {
   assert.equal(titleText({ ...party("p1", [true]), in_battle: true }), "邀請碼 ABC234・私人隊伍・戰鬥中");
   assert.equal(
     summaryText({ code: "ABC234", floor: 6, leader: "甲", members: 2, max: 6 }),
-    "甲 的隊伍・起始第 6 層・2/6 人",
+    "甲 的隊伍・起始第 1 層第 6 關・2/6 人",
   );
 });
 

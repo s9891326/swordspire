@@ -2,6 +2,7 @@
 import { restLines } from "./character.ts";
 import { byId, make, reveal } from "./dom.ts";
 import type { BattleMode, Fighter, Intermission } from "./protocol.ts";
+import { stageName } from "./tower.ts";
 
 type Send = (type: string, data: object) => void;
 
@@ -36,7 +37,7 @@ export function renderRest(view: RestView): void {
   const appeared = Boolean(panel.hidden);
   panel.hidden = rest === null;
   if (!rest) return;
-  byId("rest-title").textContent = `整備點：第 ${rest.cleared} 層已通過`;
+  byId("rest-title").textContent = `整備點：${stageName(rest.cleared)}已通過`;
   byId("rest-haul").replaceChildren(...restLines(rest).map((line) => make("li", "", line)));
   const mode = byId<HTMLSelectElement>("rest-mode");
   if (view.me?.mode) mode.value = view.me.mode;
@@ -48,7 +49,7 @@ export function renderRest(view: RestView): void {
   potion.disabled = !view.connected || full || rest.potions === 0;
   byId("rest-wait").hidden = view.leader;
   byId("rest-actions").hidden = !view.leader;
-  byId<HTMLButtonElement>("rest-continue").textContent = rest.next > 0 ? `繼續上一層（第 ${rest.next} 層）` : "已到目前最高層";
+  byId<HTMLButtonElement>("rest-continue").textContent = rest.next > 0 ? `繼續下一關（${stageName(rest.next)}）` : "已到本層最後一關";
   byId<HTMLButtonElement>("rest-continue").disabled = !view.connected || view.delayMs > 0 || rest.next === 0;
   byId<HTMLButtonElement>("rest-return").disabled = !view.connected;
   reveal(panel, appeared);

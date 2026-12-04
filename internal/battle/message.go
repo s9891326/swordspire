@@ -31,7 +31,7 @@ type Snapshot struct {
 type Update struct {
 	// Phase 是房間階段：fight（關卡進行中）、rest（整備點）、over（這趟結束）。
 	Phase    string    `json:"phase"`
-	Floor    int       `json:"floor"` // 目前的樓層
+	Floor    int       `json:"floor"` // 目前的關（全塔序號）
 	Tick     int       `json:"tick"`
 	Ended    bool      `json:"ended"`   // 這趟結束（回城或全滅）
 	Victory  bool      `json:"victory"` // 只在 Ended 時有意義：true 是回城，false 是全滅
@@ -128,8 +128,8 @@ type Line struct {
 
 // Intermission 是進入整備點時送給觀看者的內容；Haul 與 Gained 都是觀看者自己的。
 type Intermission struct {
-	Cleared int `json:"cleared"` // 剛打完的樓層
-	Next    int `json:"next"`    // 繼續時的樓層；0 代表已到目前開放的最高層，只能回城；0 代表已到目前開放的最高層，只能回城
+	Cleared int `json:"cleared"` // 剛打完的關（全塔序號）
+	Next    int `json:"next"`    // 繼續時的關；0 代表已到本層最後一關，只能回城
 	// ContinueAt 是隊長可以按繼續的 tick（與 battle.events 的 tick 同一時鐘）。
 	ContinueAt int         `json:"continue_at"`
 	Gained     *Settlement `json:"gained,omitempty"` // 這一關入帳的經驗等；沒有保存函式時省略

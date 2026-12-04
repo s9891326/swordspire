@@ -131,7 +131,7 @@ func (s *session) enterParty(ctx context.Context, req request, enter func(party.
 	}
 	return s.partyResult(ctx, req, enter(party.Profile{
 		Name: sheet.Name, Level: sheet.Level, Weapon: s.gateway.content.Weapons[sheet.WeaponID].Name,
-		Floors: s.gateway.startFloors(sheet.UnlockedFloor),
+		Floors: s.gateway.startFloors(sheet.UnlockedStages),
 	}))
 }
 
@@ -207,14 +207,7 @@ func (s *session) forwardParty(ctx context.Context) {
 	}
 }
 
-// startFloors 回傳已解鎖且已有內容的起始層，不含第 1 層。
-// 解鎖了但還沒有內容的層（例如第 6 層，內容由後續項目加入）暫時不能選。
-func (g *Gateway) startFloors(unlocked int) []int {
-	var out []int
-	for _, floor := range g.content.Rules.StartFloors(unlocked)[1:] {
-		if _, ok := g.content.Rules.FloorMonsters(floor); ok {
-			out = append(out, floor)
-		}
-	}
-	return out
+// startFloors 回傳已解鎖的起始關（全塔序號），不含不需解鎖的第 1 關。
+func (g *Gateway) startFloors(unlocked []int) []int {
+	return g.content.Rules.Tower.StartStages(unlocked)[1:]
 }

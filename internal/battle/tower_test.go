@@ -3,18 +3,19 @@ package battle
 import (
 	"context"
 	"errors"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
 )
 
-// 第 1～15 層各自遇到設定的敵人；只有擊敗樓層 BOSS 才解鎖下一個起始層，
-// 且整備點在最高層不能繼續。
-func TestTowerFloors(t *testing.T) {
+// 一層 100 關可以一路打到頂：敵人依輪替表出場，只有 BOSS 關解鎖起始關（第 50 關另外開放
+// 第 2 層），最後一關的整備點不能繼續。
+func TestTowerStages(t *testing.T) {
 	c := towerContent(t)
 	rec := &recorder{}
 	hero := strongHero(c, rec.settle)
-	hero.Attack = 100000
+	hero.Attack, hero.Defense, hero.HP = 10_000_000, 10_000_000, 10_000_000
 	room, err := New(c, []Hero{hero}, rand.New(rand.NewPCG(7, 1)))
 	if err != nil {
 		t.Fatal(err)
@@ -23,63 +24,110 @@ func TestTowerFloors(t *testing.T) {
 	s := join(t, r, "mixed")
 	snapshot(t, s)
 
-	want := [][]string{
-		{"灰脊狼"}, {"岩甲蟲"}, {"荊棘野豬"}, {"灰脊狼", "岩甲蟲"}, {"裂牙獸王"},
-		{"沼鱗蜥"}, {"霧翼蝠"}, {"鏽鎧衛兵"}, {"沼鱗蜥", "霧翼蝠"}, {"蝕沼蜈后"},
-		{"熔岩蠑螈"}, {"黑曜石像"}, {"灰燼獵犬", "灰燼獵犬"}, {"黑曜石像", "熔岩蠑螈"}, {"燼冠巨像"},
+	first := map[int][]string{
+		1: {"灰脊狼"}, 4: {"灰脊狼", "岩甲蟲"}, 8: {"沼鱗蜥", "霧翼蝠"}, 9: {"灰脊狼"},
+		10: {"裂牙獸王"}, 11: {"岩甲蟲"}, 20: {"蝕沼蜈后"}, 30: {"裂牙獸王"},
 	}
-	for floor := 1; floor <= len(want); floor++ {
-		var names []string
+	for stage := 1; stage <= 100; stage++ {
+		if want, ok := first[stage]; ok {
+			if got := enemies(r); !slices.Equal(got, want) {
+				t.Fatalf("第 %d 關的敵人 = %v，want %v", stage, got, want)
+			}
+		}
+		_, im := toRest(t, r, ticks, s)
+		want := stage + 1
+		if stage == 100 {
+			want = 0
+		}
+		if im.Cleared != stage || im.Next != want {
+			t.Fatalf("整備點 = %+v，want 通過第 %d 關、下一關 %d", im, stage, want)
+		}
+		tick(t, r, ticks, c.Rules.RestMinTicks)
+		err := r.Continue(context.Background())
+		if stage == 100 {
+			if !errors.Is(err, ErrTopFloor) {
+				t.Errorf("最後一關繼續 = %v，want ErrTopFloor", err)
+			}
+		} else if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	results := rec.all()
+	if len(results) != 100 {
+		t.Fatalf("保存次數 = %d，want 100", len(results))
+	}
+	for i, res := range results {
+		stage := i + 1
+		var want []int
+		if stage%10 == 0 && stage < 100 {
+			want = []int{stage + 1}
+		}
+		if stage == 50 {
+			want = append(want, 101)
+		}
+		if !slices.Equal(res.Unlocks, want) {
+			t.Errorf("第 %d 關的 Unlocks = %v，want %v", stage, res.Unlocks, want)
+		}
+	}
+}
+
+// 層與關的倍率作用在怪物的 HP、攻擊與過關的經驗、晶幣。
+func TestStageScaling(t *testing.T) {
+	c := towerContent(t)
+	for _, tc := range []struct {
+		stage   int
+		monster string
+		hp, exp float64 // 相對於資料檔的倍率
+	}{
+		{1, "gray_wolf", 1, 1},
+		{9, "gray_wolf", 1.32, 1.24},
+		{101, "ember_newt", 3, 3},
+		{103, "ash_hound", 3.24, 3.18},
+	} {
+		def := c.Monsters[tc.monster]
+		rec := &recorder{}
+		hero := strongHero(c, rec.settle)
+		hero.Attack, hero.Defense, hero.HP = 10_000_000, 10_000_000, 10_000_000
+		room, err := New(c, []Hero{hero}, rand.New(rand.NewPCG(7, 1)), WithFloor(tc.stage))
+		if err != nil {
+			t.Fatal(err)
+		}
+		count := len(room.opponents)
+		if got, want := room.fighters[1].MaxHP, int(math.Round(float64(def.Stats.HP)*tc.hp)); got != want {
+			t.Errorf("第 %d 關 HP = %d，want %d", tc.stage, got, want)
+		}
+		if got, want := room.fighters[1].Attack, int(math.Round(float64(def.Stats.Attack)*tc.hp)); got != want {
+			t.Errorf("第 %d 關攻擊 = %d，want %d", tc.stage, got, want)
+		}
+		r, ticks := run(t, room)
+		s := join(t, r, "mixed")
+		snapshot(t, s)
+		toRest(t, r, ticks, s)
+		if got, want := rec.all()[0].Reward.Exp, count*int(math.Round(float64(def.Rewards.Exp)*tc.exp)); got != want {
+			t.Errorf("第 %d 關經驗 = %d，want %d", tc.stage, got, want)
+		}
+	}
+}
+
+// enemies 是目前這一關敵人的名稱，依進場順序。
+func enemies(r *Room) []string {
+	var names []string
+	_ = r.call(context.Background(), func() {
 		for _, f := range r.states() {
 			if f.Team == monsterTeam {
 				names = append(names, f.Name)
 			}
 		}
-		if !slices.Equal(names, want[floor-1]) {
-			t.Fatalf("第 %d 層的敵人 = %v，want %v", floor, names, want[floor-1])
-		}
-		_, im := toRest(t, r, ticks, s)
-		if im.Cleared != floor {
-			t.Fatalf("整備點 = %+v，want 第 %d 層", im, floor)
-		}
-		if floor == len(want) {
-			if im.Next != 0 {
-				t.Errorf("最高層的 Next = %d，want 0", im.Next)
-			}
-			break
-		}
-		if im.Next != floor+1 {
-			t.Errorf("第 %d 層的 Next = %d", floor, im.Next)
-		}
-		tick(t, r, ticks, c.Rules.RestMinTicks)
-		if err := r.Continue(context.Background()); err != nil {
-			t.Fatal(err)
-		}
-	}
-	tick(t, r, ticks, c.Rules.RestMinTicks)
-	if err := r.Continue(context.Background()); !errors.Is(err, ErrTopFloor) {
-		t.Errorf("最高層繼續 = %v，want ErrTopFloor", err)
-	}
-
-	for i, res := range rec.all() {
-		want := 0
-		if floor := i + 1; floor%5 == 0 { // 樓層 BOSS 的過關結算
-			want = floor + 1
-		}
-		if res.UnlockFloor != want {
-			t.Errorf("第 %d 次保存的 UnlockFloor = %d，want %d", i+1, res.UnlockFloor, want)
-		}
-	}
-	if n := len(rec.all()); n != len(want) {
-		t.Errorf("保存次數 = %d，want %d", n, len(want))
-	}
+	})
+	return names
 }
 
-// 從沒有內容的樓層出發會被拒絕。
-func TestNewFloorWithoutContent(t *testing.T) {
+// 超出塔的關會被拒絕。
+func TestNewStageWithoutContent(t *testing.T) {
 	c := towerContent(t)
-	_, err := New(c, []Hero{testHero(c, "rapier")}, rand.New(rand.NewPCG(1, 1)), WithFloor(16))
+	_, err := New(c, []Hero{testHero(c, "rapier")}, rand.New(rand.NewPCG(1, 1)), WithFloor(201))
 	if !errors.Is(err, ErrNoFloor) {
-		t.Errorf("第 16 層 = %v，want ErrNoFloor", err)
+		t.Errorf("第 201 關 = %v，want ErrNoFloor", err)
 	}
 }

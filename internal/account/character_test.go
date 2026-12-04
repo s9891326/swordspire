@@ -345,23 +345,29 @@ func (m memCharacters) UpdateCharacterOnce(ctx context.Context, id int64, reques
 
 var receipts = map[string]bool{}
 
-// 擊敗樓層 BOSS 解鎖的起始層只會往上調整；沒有解鎖時維持第 1 層。
-func TestSettleUnlockFloor(t *testing.T) {
+// 擊敗樓層 BOSS 解鎖的起始關按層記錄，只會往上調整。
+func TestSettleUnlocks(t *testing.T) {
 	ctx := context.Background()
 	s, store, _ := newCharacters(t)
 	if _, err := s.Create(ctx, 1, "小雪", "rapier"); err != nil {
 		t.Fatal(err)
 	}
-	for _, step := range []struct{ unlock, want int }{{0, 1}, {6, 6}, {0, 6}, {6, 6}, {11, 11}, {6, 11}} {
-		if _, err := s.Settle(ctx, 1, Gain{WeaponID: "rapier", Coins: 1, UnlockFloor: step.unlock}); err != nil {
+	for _, step := range []struct{ unlock, want []int }{
+		{nil, nil},
+		{[]int{11}, []int{11}},
+		{[]int{51, 101}, []int{51, 1}},
+		{[]int{11}, []int{51, 1}},
+		{[]int{111}, []int{51, 11}},
+	} {
+		if _, err := s.Settle(ctx, 1, Gain{WeaponID: "rapier", Coins: 1, Unlocks: step.unlock}); err != nil {
 			t.Fatal(err)
 		}
 		got, err := store.Character(ctx, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.UnlockedFloor != step.want {
-			t.Errorf("UnlockFloor %d 後 UnlockedFloor = %d，want %d", step.unlock, got.UnlockedFloor, step.want)
+		if !slices.Equal(got.UnlockedStages, step.want) {
+			t.Errorf("解鎖 %v 後 = %v，want %v", step.unlock, got.UnlockedStages, step.want)
 		}
 	}
 }

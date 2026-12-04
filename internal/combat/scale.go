@@ -35,3 +35,21 @@ func ScaleForParty(f Fighter, r content.PartyScaling, members int) Fighter {
 	}
 	return f
 }
+
+// ScaleStats 回傳 HP（含部位耐久）與攻擊乘上 multiplier 的怪物，召喚的小怪一併縮放，不修改 f。
+func ScaleStats(f Fighter, multiplier float64) Fighter {
+	grow := func(v int) int { return int(math.Round(float64(v) * multiplier)) }
+	f.MaxHP, f.Attack = grow(f.MaxHP), grow(f.Attack)
+	f.Parts = slices.Clone(f.Parts)
+	for i := range f.Parts {
+		f.Parts[i].MaxHP = grow(f.Parts[i].MaxHP)
+	}
+	if len(f.Summons) > 0 {
+		summons := make(map[string]Fighter, len(f.Summons))
+		for id, tpl := range f.Summons {
+			summons[id] = ScaleStats(tpl, multiplier)
+		}
+		f.Summons = summons
+	}
+	return f
+}
