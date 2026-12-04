@@ -51,7 +51,7 @@ func (g *Gateway) refill(accountID int64) int {
 	return g.refills[accountID]
 }
 
-// handleRun 執行整備點的 run.mode、run.potion、run.continue、run.return。
+// handleRun 執行整備點的 run.mode、run.potion、run.continue、run.advance、run.return。
 // 改模式與喝藥是每位角色自己的事；繼續與回城由隊長決定，單人出戰時就是本人。
 func (s *session) handleRun(ctx context.Context, req request) error {
 	w := s.current()
@@ -83,9 +83,12 @@ func (s *session) handleRun(ctx context.Context, req request) error {
 		if parties.Joined(s.party) && !parties.IsLeader(s.party) {
 			return s.fail(ctx, req.Seq, codeNotLeader, "只有隊長能決定繼續或回城")
 		}
-		if req.Type == typeRunContinue {
+		switch req.Type {
+		case typeRunContinue:
 			err = w.room.Continue(ctx)
-		} else {
+		case typeRunAdvance:
+			err = w.room.Advance(ctx)
+		default:
 			err = w.room.Return(ctx)
 		}
 	}

@@ -19,6 +19,10 @@ type catalog struct {
 	RefillPercents []int `json:"refill_percents"`
 	// Tower 讓畫面把全塔序號換算成「第幾層第幾關」，並列出可篩選的起始關。
 	Tower towerOption `json:"tower"`
+	// AdvanceStages 是整備點「連續推進」最多打的關數。
+	AdvanceStages int `json:"advance_stages"`
+	// StartStages 是所有可能當起始關的關卡資訊（各層的第 1、11、21……關），供出發畫面顯示。
+	StartStages []battle.StagePreview `json:"start_stages"`
 }
 
 type towerOption struct {
@@ -37,6 +41,13 @@ func (g *Gateway) ServeCatalog(w http.ResponseWriter, _ *http.Request) {
 	out := catalog{TickMS: g.opts.TickInterval.Milliseconds(), RefillPercents: g.content.Rules.RefillPercents}
 	tower := g.content.Rules.Tower
 	out.Tower = towerOption{Layers: len(tower.Layers), StagesPerLayer: tower.StagesPerLayer, BossEvery: tower.BossEvery}
+	out.AdvanceStages = g.content.Rules.AdvanceStages
+	all := slices.Repeat([]int{tower.StagesPerLayer}, len(tower.Layers))
+	for _, floor := range tower.StartStages(all) {
+		if p, ok := battle.PreviewStage(g.content, floor); ok {
+			out.StartStages = append(out.StartStages, p)
+		}
+	}
 	for _, id := range slices.Sorted(maps.Keys(g.content.Weapons)) {
 		out.Weapons = append(out.Weapons, weaponOption{ID: id, Name: g.content.Weapons[id].Name})
 	}

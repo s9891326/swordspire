@@ -56,6 +56,9 @@ func New(c *content.Content, style, team string, actors map[string]Actor) *Narra
 	return &Narrator{content: c, style: style, team: team, actors: actors, used: map[string]int{}}
 }
 
+// SetActors 換用另一組參戰者資料，供接續的事件使用；句型的輪用次序不變。
+func (n *Narrator) SetActors(actors map[string]Actor) { n.actors = actors }
+
 // Narrate 接續先前的事件，回傳這批事件的戰報。
 // 恢復可行動、指令被拒絕、迴避與招架的起手不產生文字。
 func (n *Narrator) Narrate(events []combat.Event) []Line {
@@ -144,6 +147,9 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 		key = "status_" + string(e.Cause)
 	case combat.EventModeChanged:
 		key, category = "mode_changed", System
+	case combat.EventStageStarted:
+		layer, stage := n.content.Rules.Tower.Split(e.Floor)
+		return "stage_start", System, map[string]string{"layer": strconv.Itoa(layer), "stage": strconv.Itoa(stage)}
 	case combat.EventStage:
 		stage := n.content.Events[e.StageEventID]
 		category = System

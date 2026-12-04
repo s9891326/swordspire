@@ -22,7 +22,7 @@ import { buy, fetchShop, RequestIds, sellEquipment, sellItem } from "./shop.ts";
 import { bindTabs, renderShop, showTab } from "./shopView.ts";
 import { type Anchor, applyMessage, type Battle, cardFighters, continueDelayMs, DEFAULT_STYLE, telegraphs } from "./state.ts";
 import { renderTelegraphs, updateCountdowns } from "./telegraph.ts";
-import { setTower, stageName } from "./tower.ts";
+import { departLines, progressName, setTower } from "./tower.ts";
 
 const storage = () => window.localStorage;
 const unreachable = "無法連到伺服器";
@@ -89,7 +89,15 @@ function updateControls(): void {
   for (const select of refillSelects) select.disabled = !catalog || starting;
   renderParty(party, connected(), send);
   showChat(party !== null, connected());
+  renderDepart();
   if (battle) renderRestPoint(battle);
+}
+
+/** 出發畫面的進度與下一關資訊；單人固定從第 1 關出發，組隊依隊伍的起始關。 */
+function renderDepart(): void {
+  if (!catalog) return;
+  const lines = departLines(catalog.start_stages, party?.floor ?? 1, character?.new_layer_stage ?? 0);
+  for (const id of ["depart-stage", "party-stage"]) byId(id).replaceChildren(...lines.map((line) => make("li", "", line)));
 }
 
 function show(screen: "auth" | "lobby" | "battle"): void {
@@ -256,7 +264,7 @@ async function save(request: () => Promise<Character>, done = ""): Promise<boole
 }
 
 function renderBattle(current: Battle): void {
-  byId("floor").textContent = stageName(current.floor);
+  byId("floor").textContent = progressName(current.floor);
   renderFighters(cardFighters(current), current.you);
   renderTelegraphs(telegraphs(current));
   tickCountdowns();
@@ -273,6 +281,7 @@ function renderRestPoint(current: Battle): void {
     leader: party === null || isLeader(party),
     connected: connected(),
     delayMs: current.rest && catalog ? continueDelayMs(current.rest, anchor, performance.now(), catalog.tick_ms) : 0,
+    advanceStages: catalog?.advance_stages ?? 0,
   });
 }
 

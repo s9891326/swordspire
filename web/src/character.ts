@@ -218,8 +218,21 @@ export function eventLine(e: StageEvent): string {
 }
 
 /** 整備點的收穫，每項一行：這一關已入帳的經驗，以及回城才會帶回的晶幣與素材。 */
+const stopReasons = {
+  done: "已推進到指定關數",
+  boss: "打倒了 BOSS",
+  top: "已到本層最後一關",
+  low_hp: "有隊員 HP 過低",
+  timeout: "戰鬥拖得太久",
+};
+
 export function restLines(rest: Intermission): string[] {
   const lines: string[] = [];
+  const advance = rest.advance;
+  if (advance) {
+    const got = [`晶幣 +${advance.coins}`, ...advance.items.map((i) => `${i.name} ×${i.quantity}`)];
+    lines.push(`連續推進 ${advance.stages} 關，停下原因：${stopReasons[advance.reason]}`, `期間收穫：${got.join("・")}`);
+  }
   const gained = rest.gained;
   if (gained?.saved) {
     const exp = `經驗 +${gained.exp}（已入帳）`;

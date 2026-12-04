@@ -102,6 +102,10 @@
     stage_spring:
       - "✚ 中場休息時間！{line} [泉水]"
       - "✚ 補給來得正是時候：{line} [泉水]"
+    stage_start:
+      - "── 各位觀眾，第 {layer} 層第 {stage} 關開打！──"
+      - "── 鏡頭轉到第 {layer} 層第 {stage} 關！──"
+      - "── 接下來是第 {layer} 層第 {stage} 關！──"
     stage_trap:
       - "⚠ 突發狀況！{line} [陷阱]"
       - "⚠ 哎呀，這下不妙：{line} [陷阱]"

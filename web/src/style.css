@@ -492,9 +492,16 @@ main,
   margin: 0;
 }
 
-#rest-haul {
+#rest-haul,
+#rest-next,
+#depart-stage,
+#party-stage {
   margin: 0;
   padding-left: 1.2rem;
+}
+
+#rest-next:empty {
+  display: none;
 }
 
 #rest-actions {

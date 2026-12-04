@@ -138,6 +138,20 @@ type Intermission struct {
 	Event *StageEvent `json:"event,omitempty"`
 	// Potions 是觀看者目前剩下的回復藥水。喝藥之後整備點訊息會重送。
 	Potions int `json:"potions"`
+	// Upcoming 是下一關的資訊；已到本層最後一關時省略。
+	Upcoming *StagePreview `json:"upcoming,omitempty"`
+	// Opened 是觀看者剛開放的新層第 1 關，沒有時省略。
+	Opened *StagePreview `json:"opened,omitempty"`
+	// Advance 是停在這個整備點的連續推進彙總；此時 Gained 是推進期間的合計。
+	Advance *AdvanceSummary `json:"advance,omitempty"`
+}
+
+// AdvanceSummary 是一次連續推進的結果，晶幣與道具是期間增加的本趟收穫。
+type AdvanceSummary struct {
+	Stages int        `json:"stages"` // 通過的關數
+	Reason string     `json:"reason"` // 停下原因：done、boss、top、low_hp、timeout
+	Coins  int        `json:"coins"`
+	Items  []ItemGain `json:"items"`
 }
 
 // StageEvent 是關卡間事件對觀看者自己的影響。

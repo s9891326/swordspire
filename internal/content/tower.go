@@ -112,6 +112,17 @@ func (t Tower) StartStages(unlocked []int) []int {
 	return slices.Compact(out)
 }
 
+// OpenLayers 回傳已開放的層數；unlocked 的意義同 StartStages，第 1 層一定開放。
+func (t Tower) OpenLayers(unlocked []int) int {
+	n := 1
+	for i := range min(len(unlocked), len(t.Layers)) {
+		if unlocked[i] > 0 {
+			n = max(n, i+1)
+		}
+	}
+	return n
+}
+
 // has 回報欄位是否出現在資料中。
 func (o *object) has(key string) bool {
 	_, ok := o.fields[key]
