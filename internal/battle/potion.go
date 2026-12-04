@@ -28,8 +28,9 @@ func (r *Room) Drink(ctx context.Context, player string, have int) error {
 		case r.carry[player].HP >= r.maxHP(player):
 			err = ErrFullHP
 		default:
-			events := []combat.Event{r.drink(player)}
-			r.publish(events, true)
+			from := len(r.events)
+			r.drink(player)
+			r.publish(from, true)
 			for s := range r.subs {
 				// 剛進整備點時 publish 已送過整備點訊息。
 				if s.player == player && r.restFor > 0 {
@@ -65,16 +66,14 @@ func (r *Room) validRefill(percent int) bool {
 	return percent == 0 || slices.Contains(r.content.Rules.RefillPercents, percent)
 }
 
-// resupply 讓每位角色依自動補給門檻喝藥，直到達到門檻或藥水用完，回傳供戰報使用的事件。
-func (r *Room) resupply() []combat.Event {
-	var events []combat.Event
+// resupply 讓每位角色依自動補給門檻喝藥，直到達到門檻或藥水用完。
+func (r *Room) resupply() {
 	for _, id := range r.players {
 		// 交叉相乘避免整數除法。
 		for r.carry[id].HP*100 < r.maxHP(id)*r.refill[id] && r.potions(id) > 0 {
-			events = append(events, r.drink(id))
+			r.drink(id)
 		}
 	}
-	return events
 }
 
 func (r *Room) maxHP(id string) int { return r.base[slices.Index(r.players, id)].MaxHP }
@@ -105,7 +104,7 @@ func isPotion(item content.Item) bool {
 }
 
 // drink 喝掉一瓶藥水並記錄事件。呼叫端需先確認還有藥水。
-func (r *Room) drink(id string) combat.Event {
+func (r *Room) drink(id string) {
 	item, _ := r.potion(id)
 	v := r.carry[id]
 	healed := min(combat.Amount(r.maxHP(id), item.Consumable.Ratio), r.maxHP(id)-v.HP)
@@ -116,12 +115,10 @@ func (r *Room) drink(id string) combat.Event {
 		r.drunk[id] = map[string]int{}
 	}
 	r.drunk[id][item.ID]++
-	e := combat.Event{
+	r.events = append(r.events, combat.Event{
 		Tick: r.clock, Kind: combat.EventItemUsed, Command: combat.CommandItem,
 		ActorID: id, TargetID: id, ItemID: item.ID, Healed: healed, TargetHP: v.HP,
-	}
-	r.events = append(r.events, e)
-	return e
+	})
 }
 
 // spent 是角色這次結算要扣除的道具：這一關戰鬥中用掉的，加上先前在整備點喝掉的。

@@ -14,6 +14,18 @@ export interface Catalog {
   refill_percents: number[];
   /** 塔的結構；畫面用它把全塔序號換算成層與關。 */
   tower: { layers: number; stages_per_layer: number; boss_every: number };
+  /** 整備點「連續推進」最多打的關數。 */
+  advance_stages: number;
+  /** 所有可能當起始關的關卡資訊。 */
+  start_stages: StagePreview[];
+}
+
+/** 一關開打前的資訊，欄位定義以 internal/battle/preview.go 為準。 */
+export interface StagePreview {
+  /** 全塔序號。 */
+  floor: number;
+  boss: boolean;
+  monsters: { name: string; count: number; weaknesses: ("slash" | "pierce" | "blunt")[]; drops: string[] }[];
 }
 
 export type Slot = "main_hand" | "off_hand" | "body" | "accessory_1" | "accessory_2";
@@ -77,6 +89,8 @@ export interface Character {
   /** 各武器的熟練度，包含沒有練過的武器。 */
   proficiencies: { weapon: Option; points: number }[];
   record: CharacterRecord;
+  /** 剛開放、還沒通過任何一關的新層第 1 關（全塔序號）；0 代表沒有。 */
+  new_layer_stage: number;
 }
 
 /** 角色累積的戰鬥紀錄。 */
@@ -277,6 +291,20 @@ export interface Intermission {
   event?: StageEvent;
   /** 自己剩下的回復藥水。 */
   potions: number;
+  /** 下一關的資訊；已到本層最後一關時省略。 */
+  upcoming?: StagePreview;
+  /** 剛開放的新層第 1 關。 */
+  opened?: StagePreview;
+  /** 停在這個整備點的連續推進彙總；此時 gained 是推進期間的合計。 */
+  advance?: AdvanceSummary;
+}
+
+export interface AdvanceSummary {
+  stages: number;
+  reason: "done" | "boss" | "top" | "low_hp" | "timeout";
+  /** 期間增加的本趟收穫。 */
+  coins: number;
+  items: { name: string; quantity: number }[];
 }
 
 /** 關卡間事件對自己的影響。 */

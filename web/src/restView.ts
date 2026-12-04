@@ -2,7 +2,7 @@
 import { restLines } from "./character.ts";
 import { byId, make, reveal } from "./dom.ts";
 import type { BattleMode, Fighter, Intermission } from "./protocol.ts";
-import { stageName } from "./tower.ts";
+import { previewLines, progressName, stageName } from "./tower.ts";
 
 type Send = (type: string, data: object) => void;
 
@@ -16,6 +16,7 @@ export function bindRest(send: Send): void {
     send("run.potion", { have: Number((event.currentTarget as HTMLElement).dataset.have) });
   });
   byId("rest-continue").addEventListener("click", () => send("run.continue", {}));
+  byId("rest-advance").addEventListener("click", () => send("run.advance", {}));
   byId("rest-return").addEventListener("click", () => send("run.return", {}));
 }
 
@@ -28,6 +29,8 @@ export interface RestView {
   connected: boolean;
   /** 隊長還要等多少毫秒才能按繼續。 */
   delayMs: number;
+  /** 「連續推進」最多打的關數。 */
+  advanceStages: number;
 }
 
 /** 重畫整備點；不在整備點時隱藏。 */
@@ -37,8 +40,13 @@ export function renderRest(view: RestView): void {
   const appeared = Boolean(panel.hidden);
   panel.hidden = rest === null;
   if (!rest) return;
-  byId("rest-title").textContent = `整備點：${stageName(rest.cleared)}已通過`;
+  byId("rest-title").textContent = `整備點：${progressName(rest.cleared)}已通過`;
   byId("rest-haul").replaceChildren(...restLines(rest).map((line) => make("li", "", line)));
+  const next = [
+    ...(rest.upcoming ? previewLines("下一關", rest.upcoming) : []),
+    ...(rest.opened ? ["新的一層開放了！回城後可在組隊分頁選擇起始關。", ...previewLines("新的一層", rest.opened)] : []),
+  ];
+  byId("rest-next").replaceChildren(...next.map((line) => make("li", "", line)));
   const mode = byId<HTMLSelectElement>("rest-mode");
   if (view.me?.mode) mode.value = view.me.mode;
   mode.disabled = !view.connected;
@@ -51,6 +59,9 @@ export function renderRest(view: RestView): void {
   byId("rest-actions").hidden = !view.leader;
   byId<HTMLButtonElement>("rest-continue").textContent = rest.next > 0 ? `繼續下一關（${stageName(rest.next)}）` : "已到本層最後一關";
   byId<HTMLButtonElement>("rest-continue").disabled = !view.connected || view.delayMs > 0 || rest.next === 0;
+  const advance = byId<HTMLButtonElement>("rest-advance");
+  advance.textContent = `連續推進 ${view.advanceStages} 關`;
+  advance.disabled = !view.connected || view.delayMs > 0 || rest.next === 0;
   byId<HTMLButtonElement>("rest-return").disabled = !view.connected;
   reveal(panel, appeared);
 }

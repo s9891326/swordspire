@@ -61,6 +61,7 @@ func TestRunSolo(t *testing.T) {
 		{"未知模式", `{"type":"run.mode","seq":5,"data":{"mode":"fly"}}`, codeInvalidData, 5},
 		{"模式欄位錯誤", `{"type":"run.mode","seq":6,"data":{"style":"x"}}`, codeInvalidData, 6},
 		{"繼續帶了資料", `{"type":"run.continue","seq":7,"data":{"x":1}}`, codeInvalidData, 7},
+		{"太早連續推進", `{"type":"run.advance","seq":14,"data":{}}`, codeTooSoon, 14},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -106,6 +107,8 @@ func TestRunPartyLeaderDecides(t *testing.T) {
 	member.wantError(10, codeNotLeader)
 	member.send(`{"type":"run.return","seq":11,"data":{}}`)
 	member.wantError(11, codeNotLeader)
+	member.send(`{"type":"run.advance","seq":14,"data":{}}`)
+	member.wantError(14, codeNotLeader)
 
 	member.send(`{"type":"run.mode","seq":12,"data":{"mode":"defend"}}`)
 	got := leader.partyUntil(func(s party.State) bool {

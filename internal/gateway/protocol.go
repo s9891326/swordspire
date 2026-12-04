@@ -31,6 +31,7 @@ const (
 	typeRunMode     = "run.mode"     // 整備點改自己的戰鬥模式
 	typeRunContinue = "run.continue" // 隊長讓全隊繼續下一關
 	typeRunReturn   = "run.return"   // 隊長讓全隊回城
+	typeRunAdvance  = "run.advance"  // 隊長讓全隊連續推進
 	typeRunPotion   = "run.potion"   // 整備點對自己喝回復藥水
 	typeRunRefill   = "run.refill"   // 設定自己的自動補給門檻，任何時候都可送
 )

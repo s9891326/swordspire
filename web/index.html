@@ -108,6 +108,7 @@
           <label>自動補給
             <select id="depart-refill" data-refill></select>
           </label>
+          <ul id="depart-stage" aria-label="出發資訊"></ul>
           <p id="depart-note">組隊中請由隊長在「組隊」頁出發；單人可直接出戰。</p>
           </div>
           <div id="town-party" hidden>
@@ -132,6 +133,7 @@
               <p id="party-title"></p>
               <ul id="party-members" aria-label="隊伍成員"></ul>
               <label>起始關 <select id="party-floor"></select></label>
+              <ul id="party-stage" aria-label="出發資訊"></ul>
               <label>戰鬥模式
                 <select id="party-mode">
                   <option value="attack">自動戰鬥</option>
@@ -161,6 +163,7 @@
         <div id="rest" hidden>
           <h3 id="rest-title"></h3>
           <ul id="rest-haul" aria-label="本趟收穫"></ul>
+          <ul id="rest-next" aria-label="下一關資訊"></ul>
           <label>我的戰鬥模式
             <select id="rest-mode">
               <option value="attack">自動戰鬥</option>
@@ -174,6 +177,7 @@
           <p id="rest-wait" hidden>等待隊長決定繼續或回城。</p>
           <div id="rest-actions">
             <button id="rest-continue" type="button">繼續下一關</button>
+            <button id="rest-advance" type="button">連續推進</button>
             <button id="rest-return" type="button">回城</button>
           </div>
         </div>

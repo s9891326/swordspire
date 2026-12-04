@@ -46,5 +46,7 @@
       - "✦ {line} [寶箱]"
     stage_spring:
       - "✚ {line} [泉水]"
+    stage_start:
+      - "── {layer}-{stage} ──"
     stage_trap:
       - "⚠ {line} [陷阱]"

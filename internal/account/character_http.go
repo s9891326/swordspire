@@ -80,6 +80,8 @@ type characterBody struct {
 	// Proficiencies 是各武器的熟練度，包含沒有練過的武器。
 	Proficiencies []proficiencyBody `json:"proficiencies"`
 	Record        Record            `json:"record"`
+	// NewLayerStage 是剛開放、還沒通過任何一關的新層第 1 關（全塔序號）；0 代表沒有。
+	NewLayerStage int `json:"new_layer_stage"`
 }
 
 type proficiencyBody struct {
@@ -216,6 +218,10 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		Skills:     []skillBody{},
 		Equipment:  []equipmentBody{},
 		SkillSlots: s.content.Character.SkillSlots, Record: sheet.Record,
+	}
+	tower := s.content.Rules.Tower
+	if layer := tower.OpenLayers(sheet.UnlockedStages); layer > 1 && sheet.Record.HighestFloor < tower.At(layer, 1) {
+		out.NewLayerStage = tower.At(layer, 1)
 	}
 	for _, id := range slices.Sorted(maps.Keys(s.content.Weapons)) {
 		out.Proficiencies = append(out.Proficiencies, proficiencyBody{

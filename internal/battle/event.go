@@ -10,13 +10,13 @@ import (
 )
 
 // stageEvent 在進入整備點時依機率抽一個關卡間事件並套用到全隊（WLD-04），
-// 回傳供戰報使用的事件。寶箱的內容進入本趟收穫，泉水與陷阱改變帶到下一關的 HP / SP。
+// 寶箱的內容進入本趟收穫，泉水與陷阱改變帶到下一關的 HP / SP。
 // 只由房間 goroutine 呼叫，亂數依角色順序取用。
-func (r *Room) stageEvent() []combat.Event {
+func (r *Room) stageEvent() {
 	clear(r.found)
 	def, ok := r.rollStageEvent()
 	if !ok {
-		return nil
+		return
 	}
 	stage, _ := r.content.Rules.Tower.Stage(r.floor) // 剛通過的關
 	for i, id := range r.players {
@@ -41,9 +41,7 @@ func (r *Room) stageEvent() []combat.Event {
 		got.HP, got.SP = v.HP-before.HP, v.SP-before.SP
 		r.found[id] = got
 	}
-	e := combat.Event{Kind: combat.EventStage, Tick: r.clock, StageEventID: def.ID}
-	r.events = append(r.events, e)
-	return []combat.Event{e}
+	r.events = append(r.events, combat.Event{Kind: combat.EventStage, Tick: r.clock, StageEventID: def.ID})
 }
 
 // rollStageEvent 先擲是否觸發，再依權重抽一個事件。沒有事件內容或機率為 0 時不取亂數。

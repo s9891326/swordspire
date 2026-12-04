@@ -105,6 +105,10 @@ type CombatRules struct {
 	RestMinTicks int
 	// RefillPercents 是整備點自動補給可選的 HP 百分比門檻，遞增；「關閉」固定可選。
 	RefillPercents []int
+	// AdvanceStages 是連續推進最多打的關數；過關並自動補給後有隊員 HP 低於上限的
+	// AdvanceMinHP 倍時提前停下。
+	AdvanceStages int
+	AdvanceMinHP  float64
 	// StageEventChance 是過關進整備點時觸發關卡間事件的機率；0 代表沒有事件。
 	StageEventChance float64
 	Switch           SwitchRules
@@ -378,6 +382,8 @@ func parseCombatRules(o *object, c *Content) CombatRules {
 	r.RestMinTicks = o.integer("rest_min_ticks", 0)
 	r.ReviveRatio = o.chance("revive_hp_ratio")
 	r.RefillPercents = parseRefillPercents(o, "auto_refill_percents")
+	r.AdvanceStages = o.integer("advance_stages", 1)
+	r.AdvanceMinHP = o.chance("advance_min_hp_ratio")
 	if _, ok := o.fields["stage_event_chance"]; ok {
 		r.StageEventChance = o.chance("stage_event_chance")
 	}
