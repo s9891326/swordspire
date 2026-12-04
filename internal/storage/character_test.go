@@ -63,7 +63,7 @@ func TestCharacters(t *testing.T) {
 				c.Coins += 12
 				c.Proficiency["rapier"] += 3
 				c.Items["wolf_pelt"]++
-				c.UnlockedFloor = 6
+				c.UnlockedStages = []int{51, 11}
 				return nil
 			})
 			if err != nil {
@@ -105,7 +105,7 @@ func TestCharacters(t *testing.T) {
 	}
 	want := account.Character{
 		Name: "Snow", WeaponID: "rapier", Level: 3, Exp: 10 * writers,
-		UnspentPoints: 1, StrengthPoints: 2, AgilityPoints: 3, VitalityPoints: 4, SpiritPoints: 5, LuckPoints: 6, Coins: 12 * writers, UnlockedFloor: 6,
+		UnspentPoints: 1, StrengthPoints: 2, AgilityPoints: 3, VitalityPoints: 4, SpiritPoints: 5, LuckPoints: 6, Coins: 12 * writers, UnlockedStages: []int{51, 11},
 		Proficiency: map[string]int{"rapier": 3 * writers},
 		Items:       map[string]int{"wolf_pelt": writers},
 	}

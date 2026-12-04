@@ -17,6 +17,14 @@ type catalog struct {
 	TickMS  int64                `json:"tick_ms"` // 一個 tick 的毫秒數，供畫面倒數
 	// RefillPercents 是自動補給可選的 HP 百分比門檻，不含「關閉」。
 	RefillPercents []int `json:"refill_percents"`
+	// Tower 讓畫面把全塔序號換算成「第幾層第幾關」，並列出可篩選的起始關。
+	Tower towerOption `json:"tower"`
+}
+
+type towerOption struct {
+	Layers         int `json:"layers"`
+	StagesPerLayer int `json:"stages_per_layer"`
+	BossEvery      int `json:"boss_every"`
 }
 
 type weaponOption struct {
@@ -27,6 +35,8 @@ type weaponOption struct {
 // ServeCatalog 回傳可選的武器、戰報風格與 tick 長度。
 func (g *Gateway) ServeCatalog(w http.ResponseWriter, _ *http.Request) {
 	out := catalog{TickMS: g.opts.TickInterval.Milliseconds(), RefillPercents: g.content.Rules.RefillPercents}
+	tower := g.content.Rules.Tower
+	out.Tower = towerOption{Layers: len(tower.Layers), StagesPerLayer: tower.StagesPerLayer, BossEvery: tower.BossEvery}
 	for _, id := range slices.Sorted(maps.Keys(g.content.Weapons)) {
 		out.Weapons = append(out.Weapons, weaponOption{ID: id, Name: g.content.Weapons[id].Name})
 	}

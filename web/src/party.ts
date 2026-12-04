@@ -1,6 +1,7 @@
 // 組隊的顯示規則與文字：不碰 DOM 與網路，供單元測試。權限與準備狀態一律由伺服器判定。
 import type { Party, PartyState, PartySummary } from "./protocol.ts";
 import { modeName } from "./state.ts";
+import { stageName } from "./tower.ts";
 
 export type Member = Party["members"][number];
 
@@ -34,7 +35,7 @@ export function titleText(party: Party): string {
 }
 
 export function summaryText(s: PartySummary): string {
-  return `${s.leader} 的隊伍・起始第 ${s.floor} 層・${s.members}/${s.max} 人`;
+  return `${s.leader} 的隊伍・起始${stageName(s.floor)}・${s.members}/${s.max} 人`;
 }
 
 /** 隊伍狀態改變時要顯示的提示；出發與回城由戰鬥畫面呈現，不另外提示。 */

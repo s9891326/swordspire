@@ -14,13 +14,20 @@ type loadout struct {
 	weapons                                          []string
 }
 
+// 三隻樓層 BOSS 第一次出現的關（全塔序號）：第 1 層第 10、20 關與第 2 層第 10 關。
+const (
+	kingStage     = 10
+	queenStage    = 20
+	colossusStage = 110
+)
+
 var recommended = []loadout{
 	// 鐵製武器與硬皮胸甲。
-	{5, 10, 14, 13, 8, 8, []string{"sword_shield", "rapier", "great_axe", "rapier"}},
+	{kingStage, 10, 14, 13, 8, 8, []string{"sword_shield", "rapier", "great_axe", "rapier"}},
 	// 鱗鋼裝備。
-	{10, 18, 27, 24, 14, 12, []string{"sword_shield", "spear", "great_axe", "dagger"}},
+	{queenStage, 18, 27, 24, 14, 12, []string{"sword_shield", "spear", "great_axe", "dagger"}},
 	// 曜石裝備。
-	{15, 26, 39, 36, 22, 16, []string{"sword_shield", "spear", "great_axe", "dagger"}},
+	{colossusStage, 26, 39, 36, 22, 16, []string{"sword_shield", "spear", "great_axe", "dagger"}},
 }
 
 // party 依推薦配置組成全員自動戰鬥的隊伍，各帶 3 瓶回復藥水與 1 顆復活水晶。
@@ -41,7 +48,7 @@ func (l loadout) party(c *content.Content) []Hero {
 	return heroes
 }
 
-// recommendedParty 是第 5 層的推薦配置。
+// recommendedParty 是裂牙獸王的推薦配置。
 func recommendedParty(c *content.Content) []Hero { return recommended[0].party(c) }
 
 // bossLength 讓推薦隊伍在 seed 下打該層 BOSS，回傳戰鬥長度（tick）與是否獲勝。
@@ -66,14 +73,15 @@ func bossLength(t *testing.T, c *content.Content, l loadout, seed uint64) (int, 
 }
 
 // 樓層 BOSS 在 4 人、推薦配置下，戰鬥長度目標 5～10 分鐘（3000～6000 tick）。
+// 以資料檔的原始數值驗證（不含層與關的成長倍率；兩層百關的平衡在 WLD-14 重定）。
 func TestBossFightLength(t *testing.T) {
-	c := towerContent(t)
+	c := flatContent(t)
 	for _, l := range recommended {
 		for seed := uint64(1); seed <= 5; seed++ {
 			n, won := bossLength(t, c, l, seed)
-			t.Logf("第 %d 層 seed %d: %d tick（%.1f 分鐘），過關 %v", l.floor, seed, n, float64(n)/600, won)
+			t.Logf("第 %d 關 seed %d: %d tick（%.1f 分鐘），過關 %v", l.floor, seed, n, float64(n)/600, won)
 			if !won || n < 3000 || n > 6000 {
-				t.Errorf("第 %d 層 seed %d: %d tick，過關 %v，want 過關且介於 3000 與 6000 tick", l.floor, seed, n, won)
+				t.Errorf("第 %d 關 seed %d: %d tick，過關 %v，want 過關且介於 3000 與 6000 tick", l.floor, seed, n, won)
 			}
 		}
 	}

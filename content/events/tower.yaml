@@ -1,13 +1,13 @@
 # 關卡間事件（WLD-04）：過關進整備點時依 rules/combat.yaml 的 stage_event_chance 觸發，
 # 依 weight 抽一種，全隊遇到同一個事件。
-# chest：每人各得晶幣（coins 區間抽一個值 × 剛通過的層數）與掉落，進入本趟收穫。
+# chest：每人各得晶幣（coins 區間抽一個值 × 剛通過那一關的獎勵倍率）與掉落，進入本趟收穫。
 # spring：每人回復上限比例的 HP / SP。trap：每人失去 HP 上限的比例，最少剩 1。
 - id: old_chest
   name: 老舊寶箱
   kind: chest
   weight: 4
   line: 石階轉角躺著一只覆滿灰塵的寶箱
-  coins: {min: 4, max: 10}
+  coins: {min: 20, max: 50}
   drops:
     - item: healing_potion
       chance: 0.35

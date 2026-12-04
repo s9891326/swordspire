@@ -1,5 +1,6 @@
 // 角色 API 與顯示文字：不碰 DOM，供單元測試。能力值與屬性點一律由伺服器計算。
 import type { Character, Equipment, Intermission, Settlement, Slot, Stat, StageEvent } from "./protocol.ts";
+import { stageName } from "./tower.ts";
 
 /** 目前帳號的角色；尚未建立時回傳 null。 */
 export async function fetchCharacter(): Promise<Character | null> {
@@ -98,7 +99,7 @@ export function profileSections(c: Character): { title: string; lines: string[] 
       title: "戰鬥紀錄",
       lines: [
         `通過關卡 ${r.clears}・全滅 ${r.wipes}`,
-        r.highest_floor > 0 ? `最高通過第 ${r.highest_floor} 層` : "尚未通過任何一層",
+        r.highest_floor > 0 ? `最高通過${stageName(r.highest_floor)}` : "尚未通過任何一關",
         `造成傷害 ${r.damage}・承受傷害 ${r.taken}`,
         `招架成功 ${r.parries}・切換接手 ${r.switches}`,
       ],

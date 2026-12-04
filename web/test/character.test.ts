@@ -50,7 +50,7 @@ test("角色資訊頁列出熟練度與戰鬥紀錄", () => {
   const sections = profileSections(swordsman);
   assert.deepEqual(sections.map((s) => s.title), ["屬性", "裝備", "熟練度", "戰鬥紀錄"]);
   assert.deepEqual(sections[2].lines, ["細劍 20", "鍛造 0"]);
-  assert.equal(sections[3].lines[1], "尚未通過任何一層");
+  assert.equal(sections[3].lines[1], "尚未通過任何一關");
 });
 
 test("戰後統計標示自己", () => {

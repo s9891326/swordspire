@@ -18,6 +18,7 @@ func (r *Room) stageEvent() []combat.Event {
 	if !ok {
 		return nil
 	}
+	stage, _ := r.content.Rules.Tower.Stage(r.floor) // 剛通過的關
 	for i, id := range r.players {
 		got := &StageEvent{Name: def.Name, Kind: string(def.Kind), Line: def.Line, Items: []ItemGain{}}
 		base := r.base[i]
@@ -26,7 +27,7 @@ func (r *Room) stageEvent() []combat.Event {
 		switch def.Kind {
 		case content.EventChest:
 			span := def.CoinsMax - def.CoinsMin + 1
-			reward := combat.Reward{Coins: (def.CoinsMin + int(r.rng.Float64()*float64(span))) * r.floor}
+			reward := combat.Reward{Coins: int(math.Round(float64(def.CoinsMin+int(r.rng.Float64()*float64(span))) * stage.RewardScale))}
 			reward.AddItems(combat.RollDrops(def.Drops, r.dropRate[id], r.rng))
 			r.haul[id].Add(reward)
 			got.Coins, got.Items = reward.Coins, r.itemList(reward.Items)

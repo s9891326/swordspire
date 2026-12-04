@@ -10,9 +10,9 @@ import (
 	"github.com/s9891326/swordspire/internal/combat"
 )
 
-// 第 5 層 BOSS：部位破壞、召喚、最後一擊的事件、掉落與狀態都會出現在房間的輸出中。
+// 裂牙獸王：部位破壞、召喚、最後一擊的事件、掉落與狀態都會出現在房間的輸出中。
 func TestBossMechanics(t *testing.T) {
-	c := towerContent(t)
+	c := flatContent(t)
 	var seen struct{ parts, summoned, lastHit int }
 	for seed := uint64(1); seed <= 6; seed++ {
 		heroes := recommendedParty(c)
@@ -21,7 +21,7 @@ func TestBossMechanics(t *testing.T) {
 			recs[i] = &recorder{}
 			heroes[i].Settle = recs[i].settle
 		}
-		room, err := New(c, heroes, rand.New(rand.NewPCG(seed, 1)), WithFloor(5), WithInstant())
+		room, err := New(c, heroes, rand.New(rand.NewPCG(seed, 1)), WithFloor(kingStage), WithInstant())
 		if err != nil {
 			t.Fatal(err)
 		}

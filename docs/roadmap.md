@@ -98,7 +98,7 @@
 | T40 | 命名鑄劍、移除耐久與修理 | CRF-08、09 | T36 | [#74](https://github.com/s9891326/swordspire/issues/74) ✅ |
 | T41 | 整備點使用藥水與自動補給 | WLD-10 | T36 | [#76](https://github.com/s9891326/swordspire/issues/76) ✅ |
 | T42 | 追加能力值：體力、精神、幸運 | CHR-07 | T36 | [#78](https://github.com/s9891326/swordspire/issues/78) ✅ |
-| T43 | 多層塔結構：層與關、起始關、解鎖與進度轉換 | WLD-11 | T40 | |
+| T43 | 多層塔結構：層與關、起始關、解鎖與進度轉換 | WLD-11 | T40 | [#80](https://github.com/s9891326/swordspire/issues/80) ✅ |
 | T44 | 兩層百關內容與單人平衡 | WLD-11、14 | T42、T43 | |
 | T45 | 連續推進 10 關、進度與下一關資訊 | WLD-12、13 | T41、T44 | |
 

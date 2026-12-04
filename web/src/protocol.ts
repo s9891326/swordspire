@@ -12,6 +12,8 @@ export interface Catalog {
   tick_ms: number;
   /** 自動補給可選的 HP 百分比門檻，不含「關閉」。 */
   refill_percents: number[];
+  /** 塔的結構；畫面用它把全塔序號換算成層與關。 */
+  tower: { layers: number; stages_per_layer: number; boss_every: number };
 }
 
 export type Slot = "main_hand" | "off_hand" | "body" | "accessory_1" | "accessory_2";
@@ -81,7 +83,7 @@ export interface Character {
 export interface CharacterRecord {
   clears: number;
   wipes: number;
-  /** 0 代表還沒通過任何一層。 */
+  /** 通過的最高關（全塔序號）；0 代表還沒通過任何一關。 */
   highest_floor: number;
   damage: number;
   taken: number;
@@ -196,7 +198,7 @@ export interface Party {
   code: string;
   public: boolean;
   floor: number;
-  /** 全員都解鎖、可選的起始層。 */
+  /** 全員都解鎖、可選的起始關（全塔序號）。 */
   floors: number[];
   /** 自己的成員 ID。 */
   you: string;
@@ -261,10 +263,10 @@ export interface ShopItem extends Option {
 
 /** run.intermission：進入整備點時的收穫，欄位定義以 internal/battle/message.go 為準。 */
 export interface Intermission {
-  /** 剛打完的樓層。 */
+  /** 剛打完的關（全塔序號）。 */
   cleared: number;
-  /** 繼續時的樓層。 */
-  next: number; // 0 代表已到目前最高層，只能回城
+  /** 繼續時的關。 */
+  next: number; // 0 代表已到本層最後一關，只能回城
   /** 隊長可以按繼續的 tick，與 battle.events 的 tick 同一時鐘。 */
   continue_at: number;
   /** 這一關已入帳的經驗等；伺服器沒有保存時省略。 */

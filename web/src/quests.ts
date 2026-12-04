@@ -17,7 +17,7 @@ const categories: Record<Quest["category"], string> = { guide: "引導", hunt: "
 
 const verbs: Record<Quest["goal"]["type"], string> = {
   kill: "擊倒",
-  floor: "通過樓層",
+  floor: "通過關卡",
   allocate: "分配屬性點",
   craft: "製作",
   deliver: "繳交",

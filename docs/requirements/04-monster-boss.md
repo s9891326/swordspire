@@ -18,7 +18,7 @@
 | `items/` | `id`、`name` |
 | `monsters/` | `id`、`name`、`stats`（`hp` ≥ 1、`attack` ≥ 0、`defense` ≥ 0）、`weaknesses`（攻擊屬性清單）、`moves`（至少一項且招式不重複：`skill` 招式 ID、`weight` ≥ 1 的選招權重、`telegraph` 預兆文字）、`rewards`（`exp` ≥ 0 經驗、`coins` ≥ 0 晶幣）、`drops`（`item` 道具 ID、`chance` 大於 0 且不超過 1） |
 | `weapons/` | `id`、`name`、`skills`（至少一項招式 ID，不可重複）、`unlock_at`（各劍技解鎖的熟練度，數量同 `skills`，第一項為 0 且不遞減）、`basic_attack`（含 `motion` 動作描述）、`defense_chance`（見 02-combat.md） |
-| `rules/` | 固定一筆 `id: combat`：`party_scaling`（`hp_per_member` ≥ 0、`haste_per_member` 0 以上且小於 0.2，見 03-party.md）、`sp_regen_idle` ≥ 1、`sp_regen_busy` ≥ 0 且小於 `sp_regen_idle`（每秒回復點數）、`ai_stale_ticks` ≥ 1、`parry_threat` ≥ 0、`switch`（`damage_multiplier` ≥ 1、`sp_restore` ≥ 0）、`revive_hp_ratio` 大於 0 且不超過 1、`boss_every` ≥ 1（每隔幾層一隻樓層 BOSS）、`floors`（第 1 層起每層一項 `monsters`：至少一隻怪物 ID，依進場順序；項目數必須是 `boss_every` 的倍數，最後一層才是樓層 BOSS），以及破綻、防禦與自動戰鬥數值（見 02-combat.md） |
+| `rules/` | 固定一筆 `id: combat`：`party_scaling`（`hp_per_member` ≥ 0、`haste_per_member` 0 以上且小於 0.2，見 03-party.md）、`sp_regen_idle` ≥ 1、`sp_regen_busy` ≥ 0 且小於 `sp_regen_idle`（每秒回復點數）、`ai_stale_ticks` ≥ 1、`parry_threat` ≥ 0、`switch`（`damage_multiplier` ≥ 1、`sp_restore` ≥ 0）、`revive_hp_ratio` 大於 0 且不超過 1、`tower`（`boss_every` ≥ 1：每隔幾關一隻樓層 BOSS；`stages_per_layer` 必須是它的倍數；`stats_per_stage`、`reward_per_stage` ≥ 0；`layers` 至少一層，每層有 `multiplier` > 0、怪物輪替表 `monsters` 與 BOSS 輪替表 `bosses`〔至少一項，每項的 `monsters` 是至少一隻怪物 ID，依進場順序〕，最高層以外另需 `open_next_at`：擊敗哪一關的 BOSS 開放下一層，必須是本層的 BOSS 關），以及破綻、防禦與自動戰鬥數值（見 02-combat.md） |
 | `narration/` | `id`、`name`、`templates`（戰報句型清單，格式見 02-combat.md）；必須有 `mixed` 與 `brief` |
 
 - 所有欄位必填，只有 `phases`、`enrage`、`parts`、`last_hit_drop`、招式的 `heavy`、`summon`、`part_multiplier`，以及戰鬥數值 `attributes.part_per_strength`（見 BOSS 一節）與體力、精神、幸運的各項數值（省略代表沒有效果，見 CHR-07）可省略；沒有弱點或掉落時寫 `[]`。未知欄位視為錯誤。
@@ -72,13 +72,13 @@ enrage:                     # 選填
 | BOS-02 | P0 | 大招預兆：文字描述招式特徵，倒數 2～4 秒 |
 | BOS-03 | P0 | 範圍攻擊：依角色自動迴避結果或招架成功人數決定效果 |
 | BOS-04 | P0 | 狂暴：超過時限後攻擊力大幅提升 |
-| BOS-05 | P0 | 每 5 層為樓層 BOSS；首次擊敗後，所有參戰者解鎖從下一層出發 |
+| BOS-05 | P0 | 每 10 關為樓層 BOSS；首次擊敗後，所有參戰者解鎖從下一關出發 |
 | BOS-06 | P1 | 部位破壞：部位有獨立耐久，破壞後封鎖招式並增加掉落（T26 已實作） |
 | BOS-07 | P1 | 召喚小怪，需分工處理（T26 已實作） |
 | BOS-08 | P1 | 最後一擊獎勵：額外掉落一件稀有素材（T26 已實作） |
 | BOS-09 | P2 | 熟練預兆：後期階段加入假動作與變招 |
 
-## 3. 第 5 層 BOSS 範例：裂牙獸王
+## 3. 樓層 BOSS 範例：裂牙獸王
 
 | 階段 | HP | 招式 | 預兆文字 | 有效應對（自動戰鬥依此行動） |
 |---|---|---|---|---|
@@ -123,11 +123,11 @@ part_multiplier: 2.0                           # 選填；對部位的傷害倍�
 - **狀態列**：怪物的 `fighters` 項目多一個 `parts`（`id`、`name`、`hp`、`max_hp`、`broken`），戰鬥畫面列出各部位的剩餘耐久；召喚出來的小怪在召喚後加入 `fighters`。
 
 
-## 第 10、15 層 BOSS（WLD-07）
+## 蝕沼蜈后與燼冠巨像（WLD-07）
 
 數值（暫定）在 `content/monsters/mire.yaml`、`ember.yaml`。兩隻都在 60% 進第二階段（加入範圍大招與召喚）、25% 進第三階段（召喚換成多段單體大招）；6000 tick 狂暴，傷害 ×1.8。
 
-| | 第 10 層 蝕沼蜈后 | 第 15 層 燼冠巨像 |
+| | 蝕沼蜈后 | 燼冠巨像 |
 |---|---|---|
 | HP／攻擊／防禦 | 46000／76／14 | 70000／100／22 |
 | 弱點 | 斬 | 打 |
@@ -141,15 +141,15 @@ part_multiplier: 2.0                           # 選填；對部位的傷害倍�
 | 最後一擊 | 蜈后毒囊 | 不滅餘燼 |
 | 經驗／晶幣 | 700／400 | 1500／700 |
 
-平衡測試（`internal/battle/balance_test.go`，推薦配置不計體力、精神、幸運與第 4 點屬性點，兩層百關的平衡在 WLD-14 重定）：隊伍為單手劍＋盾、長槍、雙手斧、短刀各一，全員自動戰鬥、各帶 3 瓶回復藥水與 1 顆復活水晶。
+平衡測試（`internal/battle/balance_test.go`，推薦配置不計體力、精神、幸運與第 4 點屬性點，兩層百關的平衡在 WLD-14 重定）：以資料檔的原始數值（不含層與關的倍率）驗證；隊伍為單手劍＋盾、長槍、雙手斧、短刀各一，全員自動戰鬥、各帶 3 瓶回復藥水與 1 顆復活水晶。
 
-| 樓層 | 等級 | 力量／敏捷屬性點 | 武器攻擊／防禦 | 目前戰鬥長度 |
+| BOSS | 等級 | 力量／敏捷屬性點 | 武器攻擊／防禦 | 目前戰鬥長度 |
 |---|---|---|---|---|
-| 10 | 18 | 27／24 | 14／12（鱗鋼） | 約 8 分鐘 |
-| 15 | 26 | 39／36 | 22／16（曜石） | 約 9 分鐘 |
+| 蝕沼蜈后 | 18 | 27／24 | 14／12（鱗鋼） | 約 8 分鐘 |
+| 燼冠巨像 | 26 | 39／36 | 22／16（曜石） | 約 9 分鐘 |
 
 ## 4. 驗收重點
 
 - 新增一隻怪物只需新增資料檔，不改引擎程式（特殊機制除外）。
 - 啟動時驗證資料檔，缺欄位或參照不存在的招式 / 道具即啟動失敗並指出位置。
-- 第 5 層 BOSS 在 4 人、推薦裝備下，戰鬥長度目標 5～10 分鐘。測試（`internal/battle/balance_test.go`）以「10 級、屬性點 14 力量 / 13 敏捷、武器攻擊 8、防禦 8、各帶 3 瓶回復藥水與 1 顆復活水晶、自動戰鬥」的 4 人隊伍驗證落在 3000～6000 tick；目前約 7.5 分鐘。
+- 裂牙獸王（資料檔原始數值）在 4 人、推薦裝備下，戰鬥長度目標 5～10 分鐘。測試（`internal/battle/balance_test.go`）以「10 級、屬性點 14 力量 / 13 敏捷、武器攻擊 8、防禦 8、各帶 3 瓶回復藥水與 1 顆復活水晶、自動戰鬥」的 4 人隊伍驗證落在 3000～6000 tick；目前約 7.5 分鐘。

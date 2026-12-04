@@ -7,7 +7,7 @@ import { clearFighters, renderFighters } from "./fighters.ts";
 import { appendLines, clearLines, replaceLines } from "./log.ts";
 import { createNotifier } from "./notice.ts";
 import { isLeader, reasonText } from "./party.ts";
-import { bindParty, renderParty, renderPartyList } from "./partyView.ts";
+import { bindParty, renderParty, renderPartyList, renderStartFilter } from "./partyView.ts";
 import { loadRefill, loadStyle, saveRefill, saveStyle } from "./preference.ts";
 import type { Catalog, Character, EnhanceOutcome, EnhanceRules, Option as Choice, Party, Quest, Recipes, ServerMessage, Settlement, ShopItem } from "./protocol.ts";
 import { bindRest, renderRest } from "./restView.ts";
@@ -22,6 +22,7 @@ import { buy, fetchShop, RequestIds, sellEquipment, sellItem } from "./shop.ts";
 import { bindTabs, renderShop, showTab } from "./shopView.ts";
 import { type Anchor, applyMessage, type Battle, cardFighters, continueDelayMs, DEFAULT_STYLE, telegraphs } from "./state.ts";
 import { renderTelegraphs, updateCountdowns } from "./telegraph.ts";
+import { setTower, stageName } from "./tower.ts";
 
 const storage = () => window.localStorage;
 const unreachable = "無法連到伺服器";
@@ -255,7 +256,7 @@ async function save(request: () => Promise<Character>, done = ""): Promise<boole
 }
 
 function renderBattle(current: Battle): void {
-  byId("floor").textContent = `第 ${current.floor} 層`;
+  byId("floor").textContent = stageName(current.floor);
   renderFighters(cardFighters(current), current.you);
   renderTelegraphs(telegraphs(current));
   tickCountdowns();
@@ -433,6 +434,8 @@ async function boot(): Promise<void> {
   notify("");
   try {
     catalog ??= await loadCatalog();
+    setTower(catalog.tower);
+    renderStartFilter();
     // 瀏覽器讀不到 WebSocket 被拒絕的原因，連線前先確認登入狀態。
     const name = await currentUser();
     if (name === null) {

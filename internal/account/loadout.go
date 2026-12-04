@@ -12,7 +12,7 @@ import (
 type Record struct {
 	Clears       int `json:"clears"`        // 通過的關卡數
 	Wipes        int `json:"wipes"`         // 全滅次數
-	HighestFloor int `json:"highest_floor"` // 通過的最高樓層；0 代表還沒通過任何一層
+	HighestFloor int `json:"highest_floor"` // 通過的最高關（全塔序號）；0 代表還沒通過任何一關
 	Damage       int `json:"damage"`        // 造成的傷害
 	Taken        int `json:"taken"`         // 承受的傷害
 	Parries      int `json:"parries"`       // 招架成功次數
