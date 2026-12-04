@@ -56,6 +56,11 @@ func (i Item) validate() error {
 	return nil
 }
 
+// Amount 是道具依最大 HP 與比例回復（或起身）的量，至少 1。
+func Amount(maxHP int, ratio float64) int {
+	return max(1, int(math.Round(float64(maxHP)*ratio)))
+}
+
 // Quantity 回傳參戰者剩下的道具數量。
 func (b *Battle) Quantity(fighterID, itemID string) int {
 	f, ok := b.byID[fighterID]
@@ -146,7 +151,7 @@ func (b *Battle) use(actor *fighter) []Event {
 	}
 	amount := 0
 	if item.Effect != content.EffectCure {
-		amount = max(1, int(math.Round(float64(target.MaxHP)*item.Ratio)))
+		amount = Amount(target.MaxHP, item.Ratio)
 	}
 	if item.Effect == content.EffectRevive {
 		target.State = State{HP: amount, SP: target.SP, Phase: PhaseReady}

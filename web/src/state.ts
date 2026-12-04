@@ -19,7 +19,13 @@ export function applyMessage(battle: Battle | null, message: ServerMessage): Bat
     }
     case "battle.events":
       if (!battle) return null;
-      return { ...battle, ...message.data, rest: null, lines: battle.lines.concat(message.data.lines) };
+      // 整備點中的更新（喝藥、改模式）保留整備點的內容。
+      return {
+        ...battle,
+        ...message.data,
+        rest: message.data.phase === "rest" ? battle.rest : null,
+        lines: battle.lines.concat(message.data.lines),
+      };
     case "run.intermission":
       return battle ? { ...battle, rest: message.data } : null;
     default:

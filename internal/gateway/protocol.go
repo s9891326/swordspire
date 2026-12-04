@@ -31,6 +31,8 @@ const (
 	typeRunMode     = "run.mode"     // 整備點改自己的戰鬥模式
 	typeRunContinue = "run.continue" // 隊長讓全隊繼續上一層
 	typeRunReturn   = "run.return"   // 隊長讓全隊回城
+	typeRunPotion   = "run.potion"   // 整備點對自己喝回復藥水
+	typeRunRefill   = "run.refill"   // 設定自己的自動補給門檻，任何時候都可送
 )
 
 // 伺服器主動送出的訊息種類。
@@ -55,6 +57,9 @@ const (
 	codeTooSoon          = "too_soon"    // 整備點停留時間不夠
 	codeTopFloor         = "top_floor"   // 已到目前開放的最高層，只能回城
 	codeNoAttacker       = "no_attacker"
+	codeFullHP           = "full_hp"        // HP 已滿，不需喝藥
+	codeNoPotion         = "no_potion"      // 沒有回復藥水
+	codePotionChanged    = "potion_changed" // 指令依據的藥水數量已過時
 	codeInternal         = "internal"
 )
 
@@ -142,4 +147,13 @@ func decodeStrict(data []byte, v any) error {
 
 type runMode struct {
 	Mode combat.Mode `json:"mode"`
+}
+
+type runPotion struct {
+	// Have 是送出時看到的剩餘藥水數量，用來擋掉重送。
+	Have int `json:"have"`
+}
+
+type runRefill struct {
+	Percent *int `json:"percent"` // 0 是關閉
 }

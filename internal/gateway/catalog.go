@@ -15,6 +15,8 @@ type catalog struct {
 	Weapons []weaponOption       `json:"weapons"`
 	Styles  []battle.StyleOption `json:"styles"`
 	TickMS  int64                `json:"tick_ms"` // 一個 tick 的毫秒數，供畫面倒數
+	// RefillPercents 是自動補給可選的 HP 百分比門檻，不含「關閉」。
+	RefillPercents []int `json:"refill_percents"`
 }
 
 type weaponOption struct {
@@ -24,7 +26,7 @@ type weaponOption struct {
 
 // ServeCatalog 回傳可選的武器、戰報風格與 tick 長度。
 func (g *Gateway) ServeCatalog(w http.ResponseWriter, _ *http.Request) {
-	out := catalog{TickMS: g.opts.TickInterval.Milliseconds()}
+	out := catalog{TickMS: g.opts.TickInterval.Milliseconds(), RefillPercents: g.content.Rules.RefillPercents}
 	for _, id := range slices.Sorted(maps.Keys(g.content.Weapons)) {
 		out.Weapons = append(out.Weapons, weaponOption{ID: id, Name: g.content.Weapons[id].Name})
 	}

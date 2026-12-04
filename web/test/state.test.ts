@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loadStyle, saveStyle } from "../src/preference.ts";
+import { loadRefill, loadStyle, saveRefill, saveStyle } from "../src/preference.ts";
 import type { Fighter, Line, Snapshot } from "../src/protocol.ts";
 import { applyMessage, cardFighters, continueDelayMs, partText, percent, secondsLeft, statusText, telegraphs } from "../src/state.ts";
 
@@ -92,7 +92,7 @@ test("風格偏好存取，儲存空間無法使用時用預設值", () => {
   saveStyle(broken, "brief");
 });
 
-const rest = { cleared: 1, next: 2, continue_at: 25, haul: { coins: 12, items: [] } };
+const rest = { cleared: 1, next: 2, continue_at: 25, haul: { coins: 12, items: [] }, potions: 2 };
 
 test("整備點訊息接在快照或事件之後，繼續戰鬥時清除", () => {
   const first = applyMessage(null, { type: "battle.snapshot", data: { ...snapshot, phase: "rest" } });
@@ -109,6 +109,23 @@ test("整備點訊息接在快照或事件之後，繼續戰鬥時清除", () =>
   assert.equal(next?.rest, null);
   assert.equal(next?.floor, 2);
   assert.equal(next?.phase, "fight");
+});
+
+test("自動補給偏好存取，不在可選值中或儲存空間無法使用時關閉", () => {
+  const data = new Map<string, string>();
+  const store = () => ({ getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) });
+  assert.equal(loadRefill(store, [50, 70]), 0);
+  saveRefill(store, 70);
+  assert.equal(loadRefill(store, [50, 70]), 70);
+  assert.equal(loadRefill(store, [50]), 0);
+  assert.equal(loadRefill(() => { throw new Error("封鎖"); }, [50]), 0);
+});
+
+test("整備點中的更新保留整備點內容", () => {
+  const first = applyMessage(null, { type: "battle.snapshot", data: { ...snapshot, phase: "rest" } });
+  const resting = applyMessage(first, { type: "run.intermission", data: rest });
+  const drunk = applyMessage(resting, { type: "battle.events", data: { ...snapshot, phase: "rest", lines: [] } });
+  assert.deepEqual(drunk?.rest, rest);
 });
 
 test("繼續鈕在停留時間過後才能按", () => {

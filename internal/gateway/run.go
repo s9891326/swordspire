@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/s9891326/swordspire/internal/battle"
 )
@@ -18,11 +19,40 @@ var runCodes = []struct {
 	{battle.ErrTopFloor, codeTopFloor},
 	{battle.ErrNoAttacker, codeNoAttacker},
 	{battle.ErrBadMode, codeInvalidData},
+	{battle.ErrFullHP, codeFullHP},
+	{battle.ErrNoPotion, codeNoPotion},
+	{battle.ErrPotionChanged, codePotionChanged},
 	{battle.ErrClosed, codeNoBattle},
 }
 
-// handleRun 執行整備點的 run.mode、run.continue、run.return。
-// 改模式是每位角色自己的事；繼續與回城由隊長決定，單人出戰時就是本人。
+// setRefill 記住帳號的自動補給門檻供之後出發使用，爬塔中時同時套用到房間。
+func (s *session) setRefill(ctx context.Context, req request) error {
+	var data runRefill
+	if decodeStrict(req.Data, &data) != nil || data.Percent == nil ||
+		(*data.Percent != 0 && !slices.Contains(s.gateway.content.Rules.RefillPercents, *data.Percent)) {
+		return s.fail(ctx, req.Seq, codeInvalidData, "run.refill 需要可選的 percent")
+	}
+	s.gateway.mu.Lock()
+	s.gateway.refills[s.accountID] = *data.Percent
+	s.gateway.mu.Unlock()
+	if w := s.current(); w != nil {
+		// 門檻已驗證；房間已關閉時只需要記住偏好。
+		if err := w.room.SetRefill(ctx, w.sub.Player(), *data.Percent); err != nil && !errors.Is(err, battle.ErrClosed) {
+			return fmt.Errorf("設定自動補給: %w", err)
+		}
+	}
+	return nil
+}
+
+// refill 回傳帳號最近一次設定的自動補給門檻，沒有設定時是 0（關閉）。
+func (g *Gateway) refill(accountID int64) int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.refills[accountID]
+}
+
+// handleRun 執行整備點的 run.mode、run.potion、run.continue、run.return。
+// 改模式與喝藥是每位角色自己的事；繼續與回城由隊長決定，單人出戰時就是本人。
 func (s *session) handleRun(ctx context.Context, req request) error {
 	w := s.current()
 	if w == nil {
@@ -39,6 +69,12 @@ func (s *session) handleRun(ctx context.Context, req request) error {
 			// 回到城鎮後沿用這次的選擇；不在隊伍中時沒有記錄可更新。
 			_ = s.gateway.parties.SetRunMode(s.party, data.Mode)
 		}
+	case typeRunPotion:
+		var data runPotion
+		if decodeStrict(req.Data, &data) != nil || data.Have < 1 {
+			return s.fail(ctx, req.Seq, codeInvalidData, "run.potion 需要正整數 have")
+		}
+		err = w.room.Drink(ctx, w.sub.Player(), data.Have)
 	default:
 		if decodeStrict(req.Data, &struct{}{}) != nil {
 			return s.fail(ctx, req.Seq, codeInvalidData, req.Type+" 的 data 需為空物件")

@@ -68,6 +68,14 @@ var (
 	ErrNoAttacker = errors.New("至少要有一人使用自動戰鬥")
 	// ErrNoPlayer 表示房間沒有這位角色。
 	ErrNoPlayer = errors.New("房間沒有這位角色")
+	// ErrFullHP 表示 HP 已滿，不需要喝藥。
+	ErrFullHP = errors.New("HP 已滿")
+	// ErrNoPotion 表示沒有回復藥水。
+	ErrNoPotion = errors.New("沒有回復藥水")
+	// ErrPotionChanged 表示指令依據的藥水數量已過時，多半是重送。
+	ErrPotionChanged = errors.New("藥水數量已改變，請再試一次")
+	// ErrBadRefill 表示沒有這種自動補給門檻。
+	ErrBadRefill = errors.New("未知的自動補給門檻")
 )
 
 // PlayerID 是第 i 位角色（從 0 起算）在戰鬥中的 ID。
@@ -86,6 +94,7 @@ type Hero struct {
 	Effects  content.Effects // 飾品特效，已合併
 	SkillIDs []string        // 可使用的劍技，需屬於這把武器
 	Mode     combat.Mode     // 出發時選擇的戰鬥模式，空值是自動戰鬥
+	Refill   int             // 出發時的自動補給門檻（HP 百分比），0 是關閉
 	Items    map[string]int  // 帶進戰鬥的道具 ID → 數量；戰鬥中用不到的道具忽略
 	Settle   Settle          // nil 時不保存這位角色的結果
 	// Abandon 在角色超過重連時限時由房間 goroutine 呼叫，不可呼叫這個房間的方法；可為 nil。
@@ -197,6 +206,9 @@ type Room struct {
 	saving   time.Duration
 	hits     map[string]int            // 這一關：角色 ID → 命中的段數
 	used     map[string]map[string]int // 這一關：角色 ID → 道具 ID → 消耗數量
+	// drunk 是整備點喝掉、尚未在結算扣除的藥水：角色 ID → 道具 ID → 數量。
+	drunk  map[string]map[string]int
+	refill map[string]int // 角色 ID → 自動補給門檻（HP 百分比），0 是關閉
 	// gained 是這一關的結算，total 是整趟累計的結算，以角色 ID 索引。
 	gained map[string]*Settlement
 	total  map[string]*Settlement
@@ -230,6 +242,8 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand, opts ...Option) (*Ro
 		subs:     map[*Subscriber]bool{},
 		hits:     map[string]int{},
 		used:     map[string]map[string]int{},
+		drunk:    map[string]map[string]int{},
+		refill:   map[string]int{},
 		gained:   map[string]*Settlement{},
 		total:    map[string]*Settlement{},
 	}
@@ -257,6 +271,10 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand, opts ...Option) (*Ro
 			return nil, fmt.Errorf("建立戰鬥房間: %w", err)
 		}
 		applyEffects(&player, hero.Effects)
+		if !r.validRefill(hero.Refill) {
+			return nil, fmt.Errorf("建立戰鬥房間：%w %d", ErrBadRefill, hero.Refill)
+		}
+		r.refill[id] = hero.Refill
 		r.base = append(r.base, player)
 		r.players = append(r.players, id)
 		r.chosen[id], r.modes[id] = mode, mode
@@ -681,7 +699,7 @@ func (r *Room) endStage(ctx context.Context, victory bool) []combat.Event {
 	partDrops, lastHits := r.bossDrops(victory)
 	tallies := combat.Tallies(r.events[r.stageFrom:])
 	for i, id := range r.players {
-		results[i] = Result{Victory: victory, Wiped: !victory, Hits: r.hits[id], Used: r.used[id], Tally: tallies[id]}
+		results[i] = Result{Victory: victory, Wiped: !victory, Hits: r.hits[id], Used: r.spent(id), Tally: tallies[id]}
 		if victory {
 			results[i].Cleared = r.floor
 			results[i].Kills = map[string]int{}
@@ -723,6 +741,7 @@ func (r *Room) endStage(ctx context.Context, victory bool) []combat.Event {
 	}
 	r.hits = map[string]int{}
 	r.used = map[string]map[string]int{}
+	clear(r.drunk)
 
 	switch {
 	case !victory:
@@ -738,7 +757,8 @@ func (r *Room) endStage(ctx context.Context, victory bool) []combat.Event {
 			r.modes[id] = r.chosen[id]
 		}
 		r.phase, r.restFor = PhaseRest, 0
-		return r.stageEvent()
+		// 自動補給在關卡間事件之後：陷阱扣掉的 HP 也補得回來。
+		return append(r.stageEvent(), r.resupply()...)
 	}
 	return nil
 }
@@ -747,9 +767,11 @@ func (r *Room) endStage(ctx context.Context, victory bool) []combat.Event {
 func (r *Room) leave(ctx context.Context, returned bool) {
 	results := make([]Result, len(r.players))
 	for i, id := range r.players {
-		results[i] = Result{Victory: true, Reward: combat.Reward{Coins: r.haul[id].Coins, Items: r.haul[id].Items}}
+		// 進行中的關卡作廢時（中止爬塔），只扣先前在整備點喝掉的藥水。
+		results[i] = Result{Victory: true, Reward: combat.Reward{Coins: r.haul[id].Coins, Items: r.haul[id].Items}, Used: r.drunk[id]}
 	}
 	r.save(ctx, results, true)
+	clear(r.drunk)
 	r.finishRun(returned)
 }
 
@@ -838,6 +860,7 @@ func (r *Room) sendRest(s *Subscriber) {
 		Gained:     r.gained[s.player],
 		Haul:       Haul{Coins: haul.Coins, Items: r.itemList(haul.Items)},
 		Event:      r.found[s.player],
+		Potions:    r.potions(s.player),
 	}})
 }
 
@@ -926,6 +949,9 @@ func (r *Room) states() []Fighter {
 		// 整備點顯示帶到下一關的 HP / SP，包含關卡間事件的影響。
 		if v, ok := r.carry[f.ID]; ok && r.phase == PhaseRest {
 			out[i].HP, out[i].SP = v.HP, v.SP
+			if state.Phase == combat.PhaseDefeated { // 過關後倒地的角色已起身
+				out[i].Phase = string(combat.PhaseReady)
+			}
 		}
 		for _, s := range r.battle.Statuses(f.ID) {
 			out[i].Statuses = append(out[i].Statuses, r.content.Template(content.StyleMixed, "label_status_"+string(s), 0))

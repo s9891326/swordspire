@@ -8,7 +8,7 @@ import { appendLines, clearLines, replaceLines } from "./log.ts";
 import { createNotifier } from "./notice.ts";
 import { isLeader, reasonText } from "./party.ts";
 import { bindParty, renderParty, renderPartyList } from "./partyView.ts";
-import { loadStyle, saveStyle } from "./preference.ts";
+import { loadRefill, loadStyle, saveRefill, saveStyle } from "./preference.ts";
 import type { Catalog, Character, EnhanceOutcome, EnhanceRules, Option as Choice, Party, Quest, Recipes, ServerMessage, Settlement, ShopItem } from "./protocol.ts";
 import { bindRest, renderRest } from "./restView.ts";
 import { claimQuest, fetchQuests } from "./quests.ts";
@@ -29,6 +29,7 @@ const unreachable = "無法連到伺服器";
 const styleSelect = byId<HTMLSelectElement>("style");
 const weaponSelect = byId<HTMLSelectElement>("weapon");
 const startButton = byId<HTMLButtonElement>("start");
+const refillSelects = [...document.querySelectorAll<HTMLSelectElement>("[data-refill]")];
 const retryButton = byId<HTMLButtonElement>("retry");
 const createButton = byId<HTMLButtonElement>("create");
 const attributeButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-attribute]")];
@@ -84,6 +85,7 @@ function updateControls(): void {
   for (const b of attributeButtons) b.disabled = saving || starting || !character?.unspent_points;
   // 開戰回應前不能換風格，避免第一個快照與選擇不一致。
   styleSelect.disabled = !catalog || starting;
+  for (const select of refillSelects) select.disabled = !catalog || starting;
   renderParty(party, connected(), send);
   showChat(party !== null, connected());
   if (battle) renderRestPoint(battle);
@@ -374,6 +376,8 @@ function connect(): void {
   seq = 0;
   ws.addEventListener("open", () => {
     notify("");
+    // 伺服器只記在記憶體，每次連線都送一次偏好。
+    sendRefill();
     updateControls();
   });
   ws.addEventListener("message", (event) => {
@@ -408,7 +412,19 @@ async function loadCatalog(): Promise<Catalog> {
   fill(styleSelect, loaded.styles);
   const saved = loadStyle(storage, DEFAULT_STYLE);
   styleSelect.value = loaded.styles.some((s) => s.id === saved) ? saved : DEFAULT_STYLE;
+  const choices = [{ id: "0", name: "關閉" }, ...loaded.refill_percents.map((p) => ({ id: String(p), name: `HP 低於 ${p}%` }))];
+  for (const select of refillSelects) fill(select, choices);
+  showRefill(loadRefill(storage, loaded.refill_percents));
   return loaded;
+}
+
+/** 讓每個畫面上的自動補給選單一致。 */
+function showRefill(percent: number): void {
+  for (const select of refillSelects) select.value = String(percent);
+}
+
+function sendRefill(): void {
+  if (catalog && connected()) send("run.refill", { percent: loadRefill(storage, catalog.refill_percents) });
 }
 
 async function boot(): Promise<void> {
@@ -478,6 +494,16 @@ styleSelect.addEventListener("change", () => {
   saveStyle(storage, styleSelect.value);
   if (battle && connected()) send("report.style", { style: styleSelect.value });
 });
+
+for (const select of refillSelects) {
+  select.addEventListener("change", () => {
+    const percent = Number(select.value);
+    saveRefill(storage, percent);
+    showRefill(percent);
+    // 瀏覽器無法儲存偏好時，仍把這次的選擇送給伺服器。
+    if (connected()) send("run.refill", { percent });
+  });
+}
 
 byId<HTMLFormElement>("create-form").addEventListener("submit", (event) => {
   event.preventDefault();

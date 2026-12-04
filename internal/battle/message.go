@@ -136,6 +136,8 @@ type Intermission struct {
 	Haul       Haul        `json:"haul"`
 	// Event 是進這個整備點前遇到的關卡間事件，沒有時省略。
 	Event *StageEvent `json:"event,omitempty"`
+	// Potions 是觀看者目前剩下的回復藥水。喝藥之後整備點訊息會重送。
+	Potions int `json:"potions"`
 }
 
 // StageEvent 是關卡間事件對觀看者自己的影響。
