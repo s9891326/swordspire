@@ -4,6 +4,7 @@ type Store = Pick<Storage, "getItem" | "setItem">;
 
 const STYLE_KEY = "swordspire.report-style";
 const REFILL_KEY = "swordspire.auto-refill";
+const GUIDE_KEY = "swordspire.guide-open";
 
 export function loadStyle(store: () => Store, fallback: string): string {
   try {
@@ -34,6 +35,23 @@ export function loadRefill(store: () => Store, choices: number[]): number {
 export function saveRefill(store: () => Store, percent: number): void {
   try {
     store().setItem(REFILL_KEY, String(percent));
+  } catch {
+    // 只影響下次開啟時的預設值。
+  }
+}
+
+/** 新手引導是否展開；沒有記錄時展開。 */
+export function loadGuideOpen(store: () => Store): boolean {
+  try {
+    return store().getItem(GUIDE_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
+
+export function saveGuideOpen(store: () => Store, open: boolean): void {
+  try {
+    store().setItem(GUIDE_KEY, String(open));
   } catch {
     // 只影響下次開啟時的預設值。
   }

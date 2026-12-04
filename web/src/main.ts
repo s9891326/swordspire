@@ -8,7 +8,7 @@ import { appendLines, clearLines, replaceLines } from "./log.ts";
 import { createNotifier } from "./notice.ts";
 import { isLeader, reasonText } from "./party.ts";
 import { bindParty, renderParty, renderPartyList, renderStartFilter } from "./partyView.ts";
-import { loadRefill, loadStyle, saveRefill, saveStyle } from "./preference.ts";
+import { loadGuideOpen, loadRefill, loadStyle, saveGuideOpen, saveRefill, saveStyle } from "./preference.ts";
 import type { Catalog, Character, EnhanceOutcome, EnhanceRules, Option as Choice, Party, Quest, Recipes, ServerMessage, Settlement, ShopItem } from "./protocol.ts";
 import { bindRest, renderRest } from "./restView.ts";
 import { claimQuest, fetchQuests } from "./quests.ts";
@@ -19,10 +19,12 @@ import { renderCraft } from "./craftView.ts";
 import { enhance, fetchEnhanceRules, outcomeText } from "./enhance.ts";
 import { renderEnhance } from "./enhanceView.ts";
 import { buy, fetchShop, RequestIds, sellEquipment, sellItem } from "./shop.ts";
-import { bindTabs, renderShop, showTab } from "./shopView.ts";
+import { renderShop } from "./shopView.ts";
 import { type Anchor, applyMessage, type Battle, cardFighters, continueDelayMs, DEFAULT_STYLE, telegraphs } from "./state.ts";
 import { renderTelegraphs, updateCountdowns } from "./telegraph.ts";
 import { departLines, progressName, setTower } from "./tower.ts";
+import { departNote } from "./town.ts";
+import { bindTownNav } from "./townNav.ts";
 
 const storage = () => window.localStorage;
 const unreachable = "無法連到伺服器";
@@ -81,6 +83,7 @@ function fill(select: HTMLSelectElement, choices: Choice[]): void {
 function updateControls(): void {
   // 組隊中由隊長出發。
   startButton.disabled = !connected() || starting || saving || party !== null;
+  byId("depart-note").textContent = departNote(connected(), party !== null);
   weaponSelect.disabled = !catalog;
   createButton.disabled = !catalog || saving;
   for (const b of attributeButtons) b.disabled = saving || starting || !character?.unspent_points;
@@ -536,13 +539,17 @@ byId("again").addEventListener("click", () => {
 });
 retryButton.addEventListener("click", () => void boot());
 byId("notice-close").addEventListener("click", () => notify(""));
-bindTabs((tab) => {
+bindTownNav((tab) => {
   if (tab === "shop") void loadStock();
-  if (tab === "craft") void loadRecipes();
-  if (tab === "enhance") void loadEnhance();
+  if (tab === "forge") {
+    void loadRecipes();
+    void loadEnhance();
+  }
   if (tab === "quests") void loadQuests();
 });
-showTab("pack");
+const guide = byId<HTMLDetailsElement>("guide");
+guide.open = loadGuideOpen(storage);
+guide.addEventListener("toggle", () => saveGuideOpen(storage, guide.open));
 bindParty(send, () => party, () => styleSelect.value);
 bindRest(send);
 bindChat(send);

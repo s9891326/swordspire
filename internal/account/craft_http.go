@@ -44,6 +44,7 @@ type recipeBody struct {
 	Quality  *qualityBody      `json:"quality,omitempty"` // 只有防具與飾品有品質
 	Named    bool              `json:"named"`             // 主手武器：製作時要取名
 	CanCraft bool              `json:"can_craft"`
+	Stats    []string          `json:"stats,omitempty"` // 產物的基礎屬性說明
 }
 
 // namingBody 是命名鑄劍的規則。
@@ -83,6 +84,7 @@ func (s *Characters) recipesBody(sheet Sheet) recipesBody {
 		body := recipeBody{
 			ID: r.ID, Item: namedBody{ID: item.ID, Name: item.Name}, Kind: item.Kind, Rarity: item.Rarity,
 			Quantity: r.Quantity, Coins: r.Coins, Material: []materialBody{}, Named: r.Named, CanCraft: v.CanCraft,
+			Stats: s.itemStats(item.ID),
 		}
 		if body.Rarity == "" {
 			body.Rarity = content.RarityCommon

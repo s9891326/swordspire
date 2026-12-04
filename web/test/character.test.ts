@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { equipmentRows, itemsText, levelText, loadoutTitle, profileSections, restLines, settlementLines, skillRows, skillText, statLines } from "../src/character.ts";
+import { equipmentRows, itemCards, levelText, loadoutTitle, profileSections, restLines, settlementLines, skillRows, skillText, statLines } from "../src/character.ts";
 import type { Character, Settlement } from "../src/protocol.ts";
 
 const settlement: Settlement = {
@@ -67,7 +67,7 @@ test("角色狀態文字", () => {
   const c = { level: 3, exp: 5, exp_next: 140, coins: 24, items: [] } as unknown as Character;
   assert.equal(levelText(c), "等級 3・經驗 5/140");
   assert.equal(levelText({ ...c, exp_next: 0 }), "等級 3・已滿級");
-  assert.equal(itemsText(c), "晶幣 24・道具：無");
+  assert.deepEqual(itemCards(c), []);
   const skill = { id: "triple_thrust", name: "三連突刺", unlock_at: 20, unlocked: false };
   assert.equal(skillText(skill, 15), "三連突刺（熟練度 15/20）");
   assert.equal(skillText({ ...skill, unlocked: true }, 25), "三連突刺");
@@ -78,7 +78,7 @@ test("結算列出消耗的道具", () => {
   assert.equal(lines.at(-1), "消耗：回復藥水 ×2");
 });
 
-test("裝備列表與可用操作", () => {
+test("裝備卡片與可用操作，停用的按鈕附原因", () => {
   const base = { attack: 0, defense: 0, strength: 0, agility: 0, enhance: 0 };
   const c = {
     equipment: [
@@ -88,16 +88,32 @@ test("裝備列表與可用操作", () => {
     ],
   } as unknown as Character;
   assert.deepEqual(equipmentRows(c), [
-    { id: 3, text: "［主手］細劍・攻擊 +8", actions: [] },
-    { id: 2, text: "［身體］護衣・防禦 +2", actions: [{ label: "卸下", slot: "" }] },
+    { id: 3, title: "細劍（主手）", details: ["攻擊 +8"], actions: [{ label: "卸下", slot: "", disabled: true }], reason: "主手只能替換，不能卸下" },
+    { id: 2, title: "護衣（身體）", details: ["防禦 +2"], actions: [{ label: "卸下", slot: "" }] },
     {
       id: 1,
-      text: "［背包］護符・力量 +2",
+      title: "護符（背包）",
+      details: ["力量 +2"],
       actions: [
         { label: "放到飾品一", slot: "accessory_1" },
         { label: "放到飾品二", slot: "accessory_2" },
+        { label: "分解", disabled: true },
       ],
+      reason: "沒有可拆回的素材，不能分解",
     },
+  ]);
+});
+
+test("背包道具卡片列出分類、效果與收購價", () => {
+  const c = {
+    items: [
+      { id: "p", name: "回復藥水", kind: "consumable", quantity: 3, sell_price: 10, stats: ["回復 HP 40%"] },
+      { id: "j", name: "雜物", kind: "material", quantity: 1, sell_price: 0 },
+    ],
+  } as unknown as Character;
+  assert.deepEqual(itemCards(c), [
+    { title: "回復藥水 ×3", details: ["消耗品", "回復 HP 40%", "收購價 每個 10 晶幣"] },
+    { title: "雜物 ×1", details: ["素材", "商店不收購"] },
   ]);
 });
 
@@ -139,11 +155,8 @@ test("裝備顯示稀有度與飾品特效，普通不標示", () => {
     ],
   } as unknown as Character;
   assert.deepEqual(
-    equipmentRows(c).map((r) => r.text),
-    [
-      "［身體］護衣・防禦 +2",
-      "［飾品一］【稀有】反擊徽章・力量 +1・招架後 3.0 秒內攻擊 +25%",
-    ],
+    equipmentRows(c).map((r) => [r.title, ...r.details].join("・")),
+    ["護衣（身體）・防禦 +2", "【稀有】反擊徽章（飾品一）・力量 +1・招架後 3.0 秒內攻擊 +25%"],
   );
 });
 
@@ -151,7 +164,8 @@ test("背包裡能分解的裝備列出可得素材", () => {
   const base = { attack: 0, defense: 0, strength: 0, agility: 0, enhance: 0, kind: "body", item: { id: "b", name: "護衣" } };
   const salvage = [{ item: { id: "wolf_pelt", name: "灰狼毛皮" }, quantity: 1 }];
   const rows = equipmentRows({ equipment: [{ ...base, id: 1, slot: "body", salvage }, { ...base, id: 2, slot: "", salvage }] } as unknown as Character);
-  assert.equal(rows[0]?.dismantle, undefined);
-  assert.equal(rows[1]?.dismantle, true);
-  assert.equal(rows[1]?.text, "［背包］護衣・分解可得 灰狼毛皮 ×1");
+  assert.deepEqual(rows[0]?.actions.map((x) => x.label), ["卸下"]);
+  assert.deepEqual(rows[1]?.actions.map((x) => x.label), ["裝備", "分解"]);
+  assert.deepEqual(rows[1]?.details, ["分解可得 灰狼毛皮 ×1"]);
+  assert.equal(rows[1]?.reason, undefined);
 });

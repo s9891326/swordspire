@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { directionText, outcomeText, percent, successRate, weapons } from "../src/enhance.ts";
+import { directionText, enhanceCost, outcomeText, percent, successRate, weapons } from "../src/enhance.ts";
 import type { Character, EnhanceDirection, EnhanceRules, Equipment } from "../src/protocol.ts";
 
 const sharp: EnhanceDirection = { id: "sharp", name: "銳利", attack: 2, defense: 0, strength: 0, agility: 0, success_penalty: 0 };
@@ -42,4 +42,10 @@ test("只列出主手武器，已裝備的排前面", () => {
   });
   const c = { equipment: [gear(1, "main_hand", ""), gear(2, "body", "body"), gear(3, "main_hand", "main_hand")] } as unknown as Character;
   assert.deepEqual(weapons(c).map((e) => e.id), [3, 1]);
+});
+
+test("強化花費列出晶幣與輔助素材的持有／需要，不能強化時附原因", () => {
+  assert.deepEqual(enhanceCost(rules, 1, 25, 2), { text: "持有／需要：晶幣 25／40・岩甲蟲殼 2／2", reason: "還差 15 晶幣" });
+  assert.equal(enhanceCost(rules, 1, 40, 0).reason, "");
+  assert.deepEqual(enhanceCost(rules, 2, 99, 0), { text: "", reason: "已達最高等級 +2" });
 });

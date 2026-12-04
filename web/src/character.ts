@@ -60,6 +60,8 @@ export interface SkillRow {
   locked: boolean;
   /** 裝上或卸下後的完整劍技欄；未解鎖時沒有按鈕。 */
   action?: { label: string; skills: string[]; disabled: boolean };
+  /** 按鈕停用的原因。 */
+  reason?: string;
 }
 
 /** 劍技欄列表：已解鎖的劍技可裝上或卸下，欄位滿時不能再裝。 */
@@ -71,7 +73,8 @@ export function skillRows(c: Character): SkillRow[] {
     const action = s.equipped
       ? { label: "卸下", skills: equipped.filter((id) => id !== s.id), disabled: false }
       : { label: "裝上", skills: [...equipped, s.id], disabled: equipped.length >= c.skill_slots };
-    return { text: s.equipped ? `★ ${text}` : text, locked: false, action };
+    const row = { text: s.equipped ? `★ ${text}` : text, locked: false, action };
+    return action.disabled ? { ...row, reason: "劍技欄已滿，先卸下一招" } : row;
   });
 }
 
@@ -83,14 +86,14 @@ export function loadoutTitle(c: Character): string {
 
 /** 角色資訊頁的各段內容。 */
 export function profileSections(c: Character): { title: string; lines: string[] }[] {
-  const worn = equipmentRows(c).filter((row) => c.equipment.some((e) => e.id === row.id && e.slot));
+  const worn = sortedEquipment(c).filter((e) => e.slot);
   const r = c.record;
   return [
     {
       title: "屬性",
       lines: [levelText(c), `HP ${c.hp}・SP ${c.sp}`, `武器攻擊力 ${c.attack}・防禦 ${c.defense}`, `力量 ${c.strength}・敏捷 ${c.agility}`, `體力 ${c.vitality}・精神 ${c.spirit}・幸運 ${c.luck}`],
     },
-    { title: "裝備", lines: worn.map((row) => row.text) },
+    { title: "裝備", lines: worn.map(equipmentLabel) },
     {
       title: "熟練度",
       lines: [...c.proficiencies.map((p) => `${p.weapon.name} ${p.points}`), `鍛造 ${c.forging ?? 0}`],
@@ -115,9 +118,19 @@ export function statLines(stats: Stat[], you: string): string[] {
   );
 }
 
-export function itemsText(c: Character): string {
-  const items = c.items.map((i) => `${i.name} ×${i.quantity}`).join("、");
-  return `晶幣 ${c.coins}・道具：${items || "無"}`;
+export const kindNames = { material: "素材", consumable: "消耗品", equipment: "裝備" } as const;
+
+export interface ItemCard {
+  title: string;
+  details: string[];
+}
+
+/** 背包裡的素材與消耗品，一種一張卡片。 */
+export function itemCards(c: Character): ItemCard[] {
+  return c.items.map((i) => ({
+    title: `${i.name} ×${i.quantity}`,
+    details: [kindNames[i.kind], ...(i.stats?.length ? [i.stats.join("・")] : []), i.sell_price > 0 ? `收購價 每個 ${i.sell_price} 晶幣` : "商店不收購"],
+  }));
 }
 
 export const slotNames: Record<Slot, string> = {
@@ -128,30 +141,48 @@ export const slotNames: Record<Slot, string> = {
   accessory_2: "飾品二",
 };
 
-const rarityNames = { common: "普通", fine: "精良", rare: "稀有", epic: "史詩", legendary: "傳說" };
+export const rarityNames = { common: "普通", fine: "精良", rare: "稀有", epic: "史詩", legendary: "傳說" };
+
+export interface EquipmentAction {
+  label: string;
+  /** 要放進的欄位，空字串為卸下；分解沒有這個欄位。 */
+  slot?: Slot | "";
+  disabled?: boolean;
+}
 
 export interface EquipmentRow {
   id: number;
-  text: string;
-  actions: { label: string; slot: Slot | "" }[];
-  /** 能分解的背包裝備才有。 */
-  dismantle?: boolean;
+  title: string;
+  details: string[];
+  actions: EquipmentAction[];
+  /** 有按鈕停用時的原因。 */
+  reason?: string;
 }
 
-/** 裝備列表：穿著的依裝備欄順序排在前面，背包裡的依取得順序。 */
-export function equipmentRows(c: Character): EquipmentRow[] {
+function sortedEquipment(c: Character): Equipment[] {
   const order = Object.keys(slotNames);
   const rank = (e: Equipment) => (e.slot ? order.indexOf(e.slot) : order.length);
-  return [...c.equipment]
-    .sort((a, b) => rank(a) - rank(b) || a.id - b.id)
-    .map(equipmentRow);
+  return [...c.equipment].sort((a, b) => rank(a) - rank(b) || a.id - b.id);
+}
+
+/** 裝備卡片：穿著的依裝備欄順序排在前面，背包裡的依取得順序。 */
+export function equipmentRows(c: Character): EquipmentRow[] {
+  return sortedEquipment(c).map(equipmentRow);
 }
 
 function equipmentRow(e: Equipment): EquipmentRow {
-  const back = e.slot === "" ? salvageText(e) : "";
-  const text = equipmentLabel(e);
-  const row = { id: e.id, text: back ? `${text}・分解可得 ${back}` : text, actions: equipmentActions(e) };
-  return back ? { ...row, dismantle: true } : row;
+  const actions = equipmentActions(e);
+  const details = equipmentDetails(e);
+  const row = { id: e.id, title: `${equipmentTitle(e)}（${placeName(e)}）`, details, actions };
+  if (e.slot === "main_hand") return { ...row, reason: "主手只能替換，不能卸下" };
+  if (e.slot) return row;
+  const back = salvageText(e);
+  if (!back) return { ...row, actions: [...actions, { label: "分解", disabled: true }], reason: "沒有可拆回的素材，不能分解" };
+  return { ...row, details: [...details, `分解可得 ${back}`], actions: [...actions, { label: "分解" }] };
+}
+
+export function placeName(e: Equipment): string {
+  return e.slot ? slotNames[e.slot] : "背包";
 }
 
 /** 分解可拆回的素材，例如「灰狼獠牙 ×1、岩甲蟲殼 ×1」；不能分解回傳空字串。 */
@@ -169,7 +200,14 @@ export function equipmentName(e: Equipment): string {
   return e.forged ? `「${e.forged.name}」（${e.item.name}・攻擊 ${e.forged.attack_pct}%）` : e.item.name;
 }
 
-export function equipmentLabel(e: Equipment): string {
+/** 稀有度、名稱與強化等級。 */
+export function equipmentTitle(e: Equipment): string {
+  const grade = e.rarity && e.rarity !== "common" ? `【${rarityNames[e.rarity]}】` : "";
+  return `${grade}${equipmentName(e)}${e.enhance > 0 ? ` +${e.enhance}` : ""}`;
+}
+
+/** 裝備的屬性：品質、能力加成與特效。 */
+export function equipmentDetails(e: Equipment): string[] {
   const bonuses = [
     ["攻擊", e.attack],
     ["防禦", e.defense],
@@ -178,16 +216,17 @@ export function equipmentLabel(e: Equipment): string {
   ]
     .filter(([, value]) => value !== 0)
     .map(([name, value]) => `${name} +${value}`);
-  const grade = e.rarity && e.rarity !== "common" ? `【${rarityNames[e.rarity]}】` : "";
-  const name = `${grade}${equipmentName(e)}${e.enhance > 0 ? ` +${e.enhance}` : ""}`;
-  const place = e.slot ? slotNames[e.slot] : "背包";
   const quality = e.quality !== undefined && e.quality !== 100 ? [`品質 ${e.quality}%`] : [];
-  return [`［${place}］${name}`, ...quality, ...bonuses, ...(e.effects ?? [])].join("・");
+  return [...quality, ...bonuses, ...(e.effects ?? [])];
+}
+
+export function equipmentLabel(e: Equipment): string {
+  return [`［${placeName(e)}］${equipmentTitle(e)}`, ...equipmentDetails(e)].join("・");
 }
 
 /** 部位與武器是否相符由伺服器判定；主手只能替換，不能卸下。 */
-function equipmentActions(e: Equipment): EquipmentRow["actions"] {
-  if (e.slot === "main_hand") return [];
+function equipmentActions(e: Equipment): EquipmentAction[] {
+  if (e.slot === "main_hand") return [{ label: "卸下", slot: "", disabled: true }];
   const targets: Slot[] = e.kind === "accessory" ? ["accessory_1", "accessory_2"] : [e.kind];
   const moves = targets
     .filter((slot) => slot !== e.slot)

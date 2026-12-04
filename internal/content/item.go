@@ -32,6 +32,38 @@ type Item struct {
 	Equipment  *Equipment
 }
 
+// Describe 回傳道具的屬性說明：裝備的基礎數值與特效、消耗品的效果；素材沒有說明。
+func (i Item) Describe() []string {
+	var out []string
+	if c := i.Consumable; c != nil {
+		switch c.Effect {
+		case EffectHeal:
+			out = append(out, fmt.Sprintf("回復 HP %s%%", percent(c.Ratio)))
+		case EffectRevive:
+			out = append(out, fmt.Sprintf("救起倒地的隊友，回復 HP %s%%", percent(c.Ratio)))
+		}
+		if len(c.Cures) > 0 {
+			names := make([]string, len(c.Cures))
+			for n, s := range c.Cures {
+				names[n] = s.Name()
+			}
+			out = append(out, "解除"+strings.Join(names, "、"))
+		}
+	}
+	if e := i.Equipment; e != nil {
+		for _, v := range []struct {
+			name  string
+			value int
+		}{{"攻擊", e.Attack}, {"防禦", e.Defense}, {"力量", e.Strength}, {"敏捷", e.Agility}} {
+			if v.value != 0 {
+				out = append(out, fmt.Sprintf("%s %+d", v.name, v.value))
+			}
+		}
+		out = append(out, e.Effects.Describe()...)
+	}
+	return out
+}
+
 // Rarity 是道具的稀有度，由低到高。
 type Rarity string
 

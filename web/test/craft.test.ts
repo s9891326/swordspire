@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { equipmentLabel } from "../src/character.ts";
-import { craftRows, forgedText, qualityText } from "../src/craft.ts";
+import { craftReason, craftRows, forgedText, qualityText } from "../src/craft.ts";
 import type { Equipment, Recipe } from "../src/protocol.ts";
 
 const sword: Recipe = {
@@ -37,16 +37,27 @@ test("品質範圍：熟練度提高下限時標出加成", () => {
   assert.equal(qualityText({ min: 95, max: 115, base_min: 85 }), "品質 95%～115%（熟練度＋10）");
 });
 
-test("配方列表：顯示素材持有量與品質，不可製作的照樣列出", () => {
-  const [a, b] = craftRows([sword, potion]);
+test("配方卡片：材料與晶幣顯示持有／需要，不可製作的附原因", () => {
+  const [a, b] = craftRows([sword, potion], 24);
   assert.deepEqual(a, {
     key: "craft_iron_sword",
-    text: "鐵製單手劍・命名鑄造",
-    cost: "灰狼獠牙 3/3、岩甲蟲殼 1/2、60 晶幣",
+    title: "鐵製單手劍",
+    details: ["裝備・命名鑄造", "材料（持有／需要）：灰狼獠牙 3／3、岩甲蟲殼 1／2、晶幣 24／60"],
     canCraft: false,
+    shortage: "還缺 岩甲蟲殼 1、晶幣 36",
     named: true,
   });
-  assert.deepEqual(b, { key: "craft_healing_potion", text: "回復藥水 ×2", cost: "灰狼獠牙 3/1、12 晶幣", canCraft: true, named: false });
+  assert.equal(b?.title, "回復藥水 ×2");
+  assert.equal(b?.shortage, "");
+});
+
+test("武器配方沒取名時說明原因", () => {
+  const [row] = craftRows([{ ...sword, can_craft: true, stats: ["攻擊 +8"] }], 100);
+  assert.ok(row);
+  assert.equal(row.details[1], "基礎：攻擊 +8");
+  assert.equal(craftReason(row, "  "), "請先輸入武器名稱");
+  assert.equal(craftReason(row, "晨星"), "");
+  assert.equal(craftReason({ ...row, canCraft: false, shortage: "還缺 晶幣 1" }, "晨星"), "還缺 晶幣 1");
 });
 
 test("裝備名稱只在品質不是 100% 時標示", () => {

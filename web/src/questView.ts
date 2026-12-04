@@ -1,31 +1,17 @@
 // 大廳的新手引導與任務頁面。
-import { byId, make } from "./dom.ts";
+import { actionButton, byId, card, fillCards } from "./dom.ts";
 import type { Quest } from "./protocol.ts";
 import { currentGuide, type QuestRow, questRows } from "./quests.ts";
 
 /** 畫出任務頁與大廳上方的新手引導。 */
 export function renderQuests(quests: Quest[], busy: boolean, onClaim: (questId: string) => void): void {
-  const rows = questRows(quests);
-  byId("quest-list").replaceChildren(
-    ...(rows.length === 0 ? [make("li", "empty", "目前沒有任務")] : rows.map((row) => questItem(row, busy, onClaim))),
-  );
+  fillCards("quest-list", questRows(quests).map((row) => questCard(row, busy, onClaim)), "目前沒有任務");
   const guide = currentGuide(quests);
   byId("guide").hidden = guide === null;
-  byId("guide-list").replaceChildren(...(guide ? [questItem(guide, busy, onClaim)] : []));
+  byId("guide-list").replaceChildren(...(guide ? [questCard(guide, busy, onClaim)] : []));
 }
 
-function questItem(row: QuestRow, busy: boolean, onClaim: (questId: string) => void): HTMLElement {
-  const item = make("li", "equipment", "");
-  const label = make("span", "", row.title);
-  label.append(make("small", "recipe-cost", row.description), make("small", "recipe-cost", row.detail));
-  item.append(label);
-  if (row.ready) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = "領獎";
-    button.disabled = busy;
-    button.addEventListener("click", () => onClaim(row.key));
-    item.append(button);
-  }
-  return item;
+function questCard(row: QuestRow, busy: boolean, onClaim: (questId: string) => void): HTMLElement {
+  const controls = row.ready ? [actionButton("領獎", () => onClaim(row.key), busy)] : [];
+  return card(row.title, [row.description, row.detail], controls);
 }
