@@ -3,6 +3,7 @@
 type Store = Pick<Storage, "getItem" | "setItem">;
 
 const STYLE_KEY = "swordspire.report-style";
+const REFILL_KEY = "swordspire.auto-refill";
 
 export function loadStyle(store: () => Store, fallback: string): string {
   try {
@@ -15,6 +16,24 @@ export function loadStyle(store: () => Store, fallback: string): string {
 export function saveStyle(store: () => Store, style: string): void {
   try {
     store().setItem(STYLE_KEY, style);
+  } catch {
+    // 只影響下次開啟時的預設值。
+  }
+}
+
+/** 自動補給門檻（HP 百分比）；沒有記錄或不在可選值中時是 0（關閉）。 */
+export function loadRefill(store: () => Store, choices: number[]): number {
+  try {
+    const saved = Number(store().getItem(REFILL_KEY));
+    return choices.includes(saved) ? saved : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveRefill(store: () => Store, percent: number): void {
+  try {
+    store().setItem(REFILL_KEY, String(percent));
   } catch {
     // 只影響下次開啟時的預設值。
   }

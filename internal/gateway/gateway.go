@@ -135,6 +135,8 @@ type Gateway struct {
 	closed bool
 	online map[int64]*connection // 每個帳號唯一有效的連線
 	trips  map[int64]trip        // 帳號最近一場仍存在的戰鬥，由 mu 保護
+	// refills 是帳號的自動補給門檻，由客戶端在連線與變更時送來，由 mu 保護。
+	refills map[int64]int
 	// conns 計算進行中的連線與戰鬥房間；房間只由進行中的連線建立。
 	conns sync.WaitGroup
 }
@@ -162,6 +164,7 @@ func New(c *content.Content, auth Authenticator, characters Characters, opts Opt
 		parties: party.NewService(nil),
 		online:  make(map[int64]*connection),
 		trips:   make(map[int64]trip),
+		refills: make(map[int64]int),
 	}
 }
 
@@ -429,7 +432,9 @@ func (s *session) handle(ctx context.Context, req request) error {
 		return s.startBattle(ctx, req)
 	case typeReportStyle:
 		return s.setStyle(ctx, req)
-	case typeRunMode, typeRunContinue, typeRunReturn:
+	case typeRunRefill:
+		return s.setRefill(ctx, req)
+	case typeRunMode, typeRunPotion, typeRunContinue, typeRunReturn:
 		return s.handleRun(ctx, req)
 	case typePartyCreate, typePartyJoin, typePartyLeave, typePartyReady, typePartyMode, typePartyKick,
 		typePartyTransfer, typePartyFloor, typePartyDepart, typePartyList, typeChatSend:
@@ -490,6 +495,7 @@ func (g *Gateway) hero(accountID int64, sheet account.Sheet) battle.Hero {
 		Strength: sheet.Stats.Strength, Agility: sheet.Stats.Agility, Effects: sheet.Stats.Effects,
 		Items:   maps.Clone(sheet.Items),
 		Settle:  g.settle(accountID, sheet.WeaponID),
+		Refill:  g.refill(accountID),
 		Abandon: func() { g.parties.Expire(accountID) },
 	}
 }

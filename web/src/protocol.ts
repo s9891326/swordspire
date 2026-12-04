@@ -10,6 +10,8 @@ export interface Catalog {
   weapons: Option[];
   styles: Option[];
   tick_ms: number;
+  /** 自動補給可選的 HP 百分比門檻，不含「關閉」。 */
+  refill_percents: number[];
 }
 
 export type Slot = "main_hand" | "off_hand" | "body" | "accessory_1" | "accessory_2";
@@ -268,6 +270,8 @@ export interface Intermission {
   haul: { coins: number; items: { name: string; quantity: number }[] };
   /** 進整備點前遇到的關卡間事件；沒有時省略。 */
   event?: StageEvent;
+  /** 自己剩下的回復藥水。 */
+  potions: number;
 }
 
 /** 關卡間事件對自己的影響。 */

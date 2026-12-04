@@ -103,6 +103,8 @@ type CombatRules struct {
 	ReconnectTicks int
 	// RestMinTicks 是整備點停留多久後隊長才能按繼續。
 	RestMinTicks int
+	// RefillPercents 是整備點自動補給可選的 HP 百分比門檻，遞增；「關閉」固定可選。
+	RefillPercents []int
 	// StageEventChance 是過關進整備點時觸發關卡間事件的機率；0 代表沒有事件。
 	StageEventChance float64
 	Switch           SwitchRules
@@ -343,6 +345,20 @@ func parseWeapon(o *object, id string, c *Content) Weapon {
 	return w
 }
 
+// parseRefillPercents 讀取自動補給門檻：1～100 的遞增整數，可省略。
+func parseRefillPercents(o *object, key string) []int {
+	var out []int
+	for _, e := range o.optionalList(key) {
+		var v int
+		if e.node.Decode(&v) != nil || v < 1 || v > 100 || (len(out) > 0 && v <= out[len(out)-1]) {
+			o.failField(key, "必須是 1～100 的遞增整數")
+			return nil
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
 // parseFloors 讀取每層的敵人：清單第 i 項是第 i+1 層。
 func parseFloors(o *object, c *Content) []Floor {
 	list := o.list("floors")
@@ -410,6 +426,7 @@ func parseCombatRules(o *object, c *Content) CombatRules {
 	r.ReconnectTicks = o.integer("reconnect_ticks", 1)
 	r.RestMinTicks = o.integer("rest_min_ticks", 0)
 	r.ReviveRatio = o.chance("revive_hp_ratio")
+	r.RefillPercents = parseRefillPercents(o, "auto_refill_percents")
 	if _, ok := o.fields["stage_event_chance"]; ok {
 		r.StageEventChance = o.chance("stage_event_chance")
 	}

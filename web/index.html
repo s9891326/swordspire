@@ -93,6 +93,9 @@
           <form id="start-form">
             <button id="start" type="submit" disabled>出戰</button>
           </form>
+          <label>自動補給
+            <select id="depart-refill" data-refill></select>
+          </label>
           <p id="depart-note">組隊中請由隊長在「組隊」頁出發；單人可直接出戰。</p>
           </div>
           <div id="town-party" hidden>
@@ -123,6 +126,9 @@
                   <option value="defend">自動防禦</option>
                 </select>
               </label>
+              <label>自動補給
+                <select id="party-refill" data-refill></select>
+              </label>
               <div class="actions">
                 <button id="party-ready" type="button">準備</button>
                 <button id="party-depart" type="button">出發</button>
@@ -149,6 +155,10 @@
               <option value="defend">自動防禦</option>
             </select>
           </label>
+          <label>自動補給
+            <select id="rest-refill" data-refill></select>
+          </label>
+          <button id="rest-potion" type="button">喝回復藥水</button>
           <p id="rest-wait" hidden>等待隊長決定繼續或回城。</p>
           <div id="rest-actions">
             <button id="rest-continue" type="button">繼續上一層</button>

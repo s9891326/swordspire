@@ -10,6 +10,10 @@ export function bindRest(send: Send): void {
   byId<HTMLSelectElement>("rest-mode").addEventListener("change", (event) => {
     send("run.mode", { mode: (event.target as HTMLSelectElement).value as BattleMode });
   });
+  byId("rest-potion").addEventListener("click", (event) => {
+    // 附上畫面上的數量，重送時伺服器不會多喝一瓶。
+    send("run.potion", { have: Number((event.currentTarget as HTMLElement).dataset.have) });
+  });
   byId("rest-continue").addEventListener("click", () => send("run.continue", {}));
   byId("rest-return").addEventListener("click", () => send("run.return", {}));
 }
@@ -37,6 +41,11 @@ export function renderRest(view: RestView): void {
   const mode = byId<HTMLSelectElement>("rest-mode");
   if (view.me?.mode) mode.value = view.me.mode;
   mode.disabled = !view.connected;
+  const potion = byId<HTMLButtonElement>("rest-potion");
+  const full = Boolean(view.me && view.me.hp >= view.me.max_hp);
+  potion.dataset.have = String(rest.potions);
+  potion.textContent = rest.potions === 0 ? "沒有回復藥水" : `${full ? "HP 已滿" : "喝回復藥水"}（剩 ${rest.potions}）`;
+  potion.disabled = !view.connected || full || rest.potions === 0;
   byId("rest-wait").hidden = view.leader;
   byId("rest-actions").hidden = !view.leader;
   byId<HTMLButtonElement>("rest-continue").textContent = rest.next > 0 ? `繼續上一層（第 ${rest.next} 層）` : "已到目前最高層";
