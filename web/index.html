@@ -37,83 +37,113 @@
           <button id="create" type="submit">建立角色</button>
         </form>
         <div id="sheet" hidden>
-          <h2 id="sheet-name"></h2>
-          <p id="sheet-level"></p>
-          <p id="sheet-stats"></p>
-          <div class="attribute">
-            <span id="sheet-strength"></span>
-            <button type="button" data-attribute="strength" aria-label="力量加一點">＋</button>
+          <div id="role-bar">
+            <h2 id="sheet-name"></h2>
+            <span id="sheet-badge" class="badge" hidden></span>
+            <span id="sheet-level"></span>
+            <progress id="sheet-exp" aria-label="經驗"></progress>
+            <span id="sheet-exp-text"></span>
+            <span id="sheet-coins"></span>
           </div>
-          <div class="attribute">
-            <span id="sheet-agility"></span>
-            <button type="button" data-attribute="agility" aria-label="敏捷加一點">＋</button>
-          </div>
-          <div class="attribute">
-            <span id="sheet-vitality"></span>
-            <button type="button" data-attribute="vitality" aria-label="體力加一點">＋</button>
-          </div>
-          <div class="attribute">
-            <span id="sheet-spirit"></span>
-            <button type="button" data-attribute="spirit" aria-label="精神加一點">＋</button>
-          </div>
-          <div class="attribute">
-            <span id="sheet-luck"></span>
-            <button type="button" data-attribute="luck" aria-label="幸運加一點">＋</button>
-          </div>
-          <p id="sheet-points"></p>
-          <section id="guide" aria-label="新手引導" hidden>
-            <h2>新手引導</h2>
-            <ul id="guide-list"></ul>
-          </section>
-          <nav id="town-nav" aria-label="城鎮選單">
-            <button type="button" data-tab="pack" aria-selected="true">背包</button>
-            <button type="button" data-tab="profile" aria-selected="false">角色</button>
-            <button type="button" data-tab="shop" aria-selected="false">商店</button>
-            <button type="button" data-tab="craft" aria-selected="false">製作</button>
-            <button type="button" data-tab="enhance" aria-selected="false">強化</button>
-            <button type="button" data-tab="quests" aria-selected="false">任務</button>
-            <button type="button" data-tab="party" aria-selected="false">組隊</button>
-            <button type="button" data-tab="depart" aria-selected="false">出發進塔</button>
+          <details id="guide" hidden>
+            <summary>新手引導</summary>
+            <ul id="guide-list" class="cards single"></ul>
+          </details>
+          <nav id="town-nav" data-nav aria-label="城鎮選單">
+            <button type="button" data-tab="hero" aria-controls="town-hero" aria-selected="true">角色</button>
+            <button type="button" data-tab="shop" aria-controls="town-shop" aria-selected="false">商店</button>
+            <button type="button" data-tab="forge" aria-controls="town-forge" aria-selected="false">工坊</button>
+            <button type="button" data-tab="quests" aria-controls="town-quests" aria-selected="false">任務</button>
+            <button type="button" data-tab="depart" aria-controls="town-depart" aria-selected="false">出發</button>
           </nav>
-          <div id="town-pack">
-            <p id="sheet-loadout"></p>
-            <ul id="sheet-skills" aria-label="劍技"></ul>
-          <p id="sheet-items"></p>
-          <ul id="sheet-equipment" aria-label="裝備"></ul>
+          <div id="town-hero">
+            <nav class="sub-nav" data-nav aria-label="角色分頁">
+              <button type="button" aria-controls="hero-stats" aria-selected="true">能力</button>
+              <button type="button" aria-controls="hero-skills" aria-selected="false">劍技</button>
+              <button type="button" aria-controls="hero-gear" aria-selected="false">裝備</button>
+              <button type="button" aria-controls="hero-pack" aria-selected="false">背包</button>
+            </nav>
+            <div id="hero-stats" class="columns">
+              <section aria-label="配點">
+                <h3>配點</h3>
+                <div class="attribute">
+                  <span id="sheet-strength"></span>
+                  <button type="button" data-attribute="strength" aria-label="力量加一點">＋</button>
+                </div>
+                <div class="attribute">
+                  <span id="sheet-agility"></span>
+                  <button type="button" data-attribute="agility" aria-label="敏捷加一點">＋</button>
+                </div>
+                <div class="attribute">
+                  <span id="sheet-vitality"></span>
+                  <button type="button" data-attribute="vitality" aria-label="體力加一點">＋</button>
+                </div>
+                <div class="attribute">
+                  <span id="sheet-spirit"></span>
+                  <button type="button" data-attribute="spirit" aria-label="精神加一點">＋</button>
+                </div>
+                <div class="attribute">
+                  <span id="sheet-luck"></span>
+                  <button type="button" data-attribute="luck" aria-label="幸運加一點">＋</button>
+                </div>
+                <p id="sheet-points"></p>
+              </section>
+              <section id="town-profile" aria-label="角色資訊"></section>
+            </div>
+            <div id="hero-skills" hidden>
+              <p id="sheet-loadout"></p>
+              <ul id="sheet-skills" aria-label="劍技"></ul>
+            </div>
+            <div id="hero-gear" hidden>
+              <ul id="sheet-equipment" class="cards" aria-label="裝備"></ul>
+            </div>
+            <div id="hero-pack" hidden>
+              <ul id="sheet-items" class="cards" aria-label="道具"></ul>
+            </div>
           </div>
-          <div id="town-profile" hidden></div>
           <div id="town-shop" hidden>
             <p id="shop-coins"></p>
-            <h2>購買</h2>
-            <ul id="shop-buy" aria-label="商店商品"></ul>
-            <h2>賣出</h2>
-            <ul id="shop-sell" aria-label="可賣的道具"></ul>
+            <h3>購買</h3>
+            <ul id="shop-buy" class="cards" aria-label="商店商品"></ul>
+            <h3>賣出</h3>
+            <ul id="shop-sell" class="cards" aria-label="可賣的道具"></ul>
           </div>
-          <div id="town-craft" hidden>
+          <div id="town-forge" hidden>
             <p id="craft-status"></p>
-            <p id="craft-naming" class="recipe-cost"></p>
-            <ul id="craft-list" aria-label="配方"></ul>
-          </div>
-          <div id="town-enhance" hidden>
-            <p id="enhance-status"></p>
-            <ul id="enhance-list" aria-label="可強化的武器"></ul>
+            <nav class="sub-nav" data-nav aria-label="工坊分頁">
+              <button type="button" aria-controls="forge-craft" aria-selected="true">製作</button>
+              <button type="button" aria-controls="forge-named" aria-selected="false">鑄劍</button>
+              <button type="button" aria-controls="forge-enhance" aria-selected="false">強化</button>
+            </nav>
+            <div id="forge-craft">
+              <ul id="craft-list" class="cards" aria-label="配方"></ul>
+            </div>
+            <div id="forge-named" hidden>
+              <p id="craft-naming" class="hint"></p>
+              <ul id="named-list" class="cards" aria-label="鑄劍配方"></ul>
+            </div>
+            <div id="forge-enhance" hidden>
+              <p id="enhance-status" class="hint"></p>
+              <ul id="enhance-list" class="cards" aria-label="可強化的武器"></ul>
+            </div>
           </div>
           <div id="town-quests" hidden>
-            <ul id="quest-list" aria-label="任務"></ul>
+            <ul id="quest-list" class="cards" aria-label="任務"></ul>
           </div>
-          <div id="town-depart" hidden>
-          <form id="start-form">
-            <button id="start" type="submit" disabled>出戰</button>
-          </form>
-          <label>自動補給
-            <select id="depart-refill" data-refill></select>
-          </label>
-          <ul id="depart-stage" aria-label="出發資訊"></ul>
-          <p id="depart-note">組隊中請由隊長在「組隊」頁出發；單人可直接出戰。</p>
-          </div>
-          <div id="town-party" hidden>
+          <div id="town-depart" class="columns" hidden>
+            <section aria-label="單人出戰">
+              <h3>單人出戰</h3>
+              <form id="start-form">
+                <button id="start" type="submit" disabled>出戰</button>
+              </form>
+              <p id="depart-note" class="hint"></p>
+              <label>自動補給
+                <select id="depart-refill" data-refill></select>
+              </label>
+              <ul id="depart-stage" aria-label="出發資訊"></ul>
+            </section>
           <section id="party" aria-label="組隊">
-            <h2>組隊</h2>
+            <h3>組隊</h3>
             <div id="party-none">
               <form id="party-create">
                 <label><input id="party-public" type="checkbox" /> 公開隊伍</label>

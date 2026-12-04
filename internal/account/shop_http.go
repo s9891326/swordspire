@@ -18,6 +18,7 @@ type shopItemBody struct {
 	Kind  content.ItemKind  `json:"kind"`
 	Slot  content.EquipSlot `json:"slot,omitempty"` // 裝備部位
 	Price int               `json:"price"`
+	Stats []string          `json:"stats,omitempty"` // 屬性說明
 }
 
 type shopBody struct {
@@ -31,7 +32,7 @@ func (a *api) shop(w http.ResponseWriter, r *http.Request) {
 	}
 	out := shopBody{Items: []shopItemBody{}}
 	for _, e := range a.opts.Characters.Shop() {
-		body := shopItemBody{namedBody: namedBody{ID: e.Item.ID, Name: e.Item.Name}, Kind: e.Item.Kind, Price: e.Price}
+		body := shopItemBody{namedBody: namedBody{ID: e.Item.ID, Name: e.Item.Name}, Kind: e.Item.Kind, Price: e.Price, Stats: a.opts.Characters.itemStats(e.Item.ID)}
 		if e.Item.Equipment != nil {
 			body.Slot = e.Item.Equipment.Slot
 		}

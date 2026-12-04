@@ -41,7 +41,7 @@ export function departLines(stages: StagePreview[], floor: number, newLayer: num
   const start = find(floor);
   const lines = [progressName(floor), ...(start ? previewLines("出發關", start) : [])];
   const opened = newLayer !== floor ? find(newLayer) : undefined;
-  if (opened) lines.push("新的一層開放了！在組隊分頁選擇起始關即可前往。", ...previewLines("新的一層", opened));
+  if (opened) lines.push("新的一層開放了！在出發分頁選擇起始關即可前往。", ...previewLines("新的一層", opened));
   return lines;
 }
 

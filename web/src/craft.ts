@@ -1,5 +1,5 @@
 // 製作 API 與顯示文字：不碰 DOM，供單元測試。材料、品質範圍與可否製作一律由伺服器判定。
-import { post } from "./character.ts";
+import { kindNames, post, rarityNames } from "./character.ts";
 import type { Character, Equipment, Naming, Recipe, Recipes } from "./protocol.ts";
 
 /** 配方列表與角色的鍛造熟練度；品質範圍已含熟練度加成。 */
@@ -32,12 +32,19 @@ export function forgedText(e: Equipment): string {
 export interface CraftRow {
   /** 配方 ID。 */
   key: string;
-  text: string;
-  /** 素材與晶幣的需求說明。 */
-  cost: string;
+  title: string;
+  details: string[];
   canCraft: boolean;
+  /** 不能製作的原因；可製作時是空字串。 */
+  shortage: string;
   /** 武器配方：製作時要取名。 */
   named: boolean;
+}
+
+/** 按鈕停用的原因：材料或晶幣不足，或武器還沒取名；可以按時是空字串。 */
+export function craftReason(row: CraftRow, name: string): string {
+  if (!row.canCraft) return row.shortage;
+  return row.named && name.trim() === "" ? "請先輸入武器名稱" : "";
 }
 
 /** 品質範圍的文字；熟練度提高了下限時一併標出原本的下限。 */
@@ -52,16 +59,28 @@ export function namingText(n: Naming): string {
 }
 
 /** 配方列表：沒有足夠素材與晶幣的列出但不可製作。 */
-export function craftRows(recipes: Recipe[]): CraftRow[] {
+export function craftRows(recipes: Recipe[], coins: number): CraftRow[] {
   return recipes.map((r) => {
     const output = r.quantity > 1 ? `${r.item.name} ×${r.quantity}` : r.item.name;
-    const quality = r.named ? "・命名鑄造" : r.quality ? `・${qualityText(r.quality)}` : "";
-    const materials = r.materials.map((m) => `${m.item.name} ${m.owned}/${m.quantity}`);
+    const grade = r.rarity !== "common" ? `【${rarityNames[r.rarity]}】` : "";
+    const quality = r.named ? "命名鑄造" : r.quality ? qualityText(r.quality) : "";
+    const stats = r.stats?.length ? [`${r.kind === "equipment" ? "基礎：" : ""}${r.stats.join("・")}`] : [];
+    const needs = [
+      ...r.materials.map((m) => ({ name: m.item.name, owned: m.owned, need: m.quantity })),
+      { name: "晶幣", owned: coins, need: r.coins },
+    ];
+    const missing = needs.filter((n) => n.owned < n.need).map((n) => `${n.name} ${n.need - n.owned}`);
+    const shortage = missing.length > 0 ? `還缺 ${missing.join("、")}` : "目前無法製作";
     return {
       key: r.id,
-      text: `${output}${quality}`,
-      cost: [...materials, `${r.coins} 晶幣`].join("、"),
+      title: `${grade}${output}`,
+      details: [
+        [kindNames[r.kind], quality].filter(Boolean).join("・"),
+        ...stats,
+        `材料（持有／需要）：${needs.map((n) => `${n.name} ${n.owned}／${n.need}`).join("、")}`,
+      ],
       canCraft: r.can_craft,
+      shortage: r.can_craft ? "" : shortage,
       named: r.named,
     };
   });

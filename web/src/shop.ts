@@ -1,5 +1,5 @@
 // 商店 API 與顯示文字：不碰 DOM，供單元測試。價格與可否買賣一律由伺服器判定。
-import { equipmentLabel, post } from "./character.ts";
+import { equipmentDetails, equipmentTitle, kindNames, post } from "./character.ts";
 import type { Character, ShopItem } from "./protocol.ts";
 
 /** 商店販售的道具。 */
@@ -57,22 +57,30 @@ export interface ShopRow {
   key: string;
   /** 賣出裝備時的裝備編號。 */
   equipmentId?: number;
-  text: string;
+  title: string;
+  details: string[];
+  /** 有按鈕停用時的原因。 */
+  reason?: string;
   actions: { label: string; quantity: number; disabled?: boolean }[];
 }
 
-const kindNames = { material: "素材", consumable: "消耗品", equipment: "裝備" } as const;
+const statLine = (stats: string[] | undefined) => (stats?.length ? [stats.join("・")] : []);
 
 /** 商店販售的列表；買不起的停用按鈕並標示還差多少。 */
 export function buyRows(items: ShopItem[], c: Character): ShopRow[] {
   return items.map((item) => {
     const short = item.price - c.coins;
-    const text = `${item.name}（${kindNames[item.kind]}）・${item.price} 晶幣`;
-    return {
+    const owned =
+      item.kind === "equipment"
+        ? c.equipment.filter((e) => e.item.id === item.id).length
+        : (c.items.find((i) => i.id === item.id)?.quantity ?? 0);
+    const row = {
       key: item.id,
-      text: short > 0 ? `${text}・還差 ${short} 晶幣` : text,
+      title: item.name,
+      details: [`${kindNames[item.kind]}・持有 ${owned}`, ...statLine(item.stats), `價格 ${item.price} 晶幣（持有 ${c.coins}）`],
       actions: [{ label: "買 1", quantity: 1, disabled: short > 0 }],
     };
+    return short > 0 ? { ...row, reason: `還差 ${short} 晶幣` } : row;
   });
 }
 
@@ -82,7 +90,8 @@ export function sellRows(c: Character): ShopRow[] {
     .filter((i) => i.sell_price > 0)
     .map((i) => ({
       key: i.id,
-      text: `${i.name} ×${i.quantity}・每個 ${i.sell_price} 晶幣`,
+      title: `${i.name} ×${i.quantity}`,
+      details: [kindNames[i.kind], ...statLine(i.stats), `收購價 每個 ${i.sell_price} 晶幣`],
       actions: i.quantity > 1 ? [{ label: "賣 1", quantity: 1 }, { label: "賣全部", quantity: i.quantity }] : [{ label: "賣 1", quantity: 1 }],
     }));
   const gear = c.equipment
@@ -90,7 +99,8 @@ export function sellRows(c: Character): ShopRow[] {
     .map((e) => ({
       key: String(e.id),
       equipmentId: e.id,
-      text: `${equipmentLabel(e)}・${e.sell_price} 晶幣`,
+      title: equipmentTitle(e),
+      details: [kindNames.equipment, ...statLine(equipmentDetails(e)), `收購價 ${e.sell_price} 晶幣`],
       actions: [{ label: "賣出", quantity: 1 }],
     }));
   return [...stacks, ...gear];

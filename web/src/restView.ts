@@ -44,7 +44,7 @@ export function renderRest(view: RestView): void {
   byId("rest-haul").replaceChildren(...restLines(rest).map((line) => make("li", "", line)));
   const next = [
     ...(rest.upcoming ? previewLines("下一關", rest.upcoming) : []),
-    ...(rest.opened ? ["新的一層開放了！回城後可在組隊分頁選擇起始關。", ...previewLines("新的一層", rest.opened)] : []),
+    ...(rest.opened ? ["新的一層開放了！回城後可在出發分頁選擇起始關。", ...previewLines("新的一層", rest.opened)] : []),
   ];
   byId("rest-next").replaceChildren(...next.map((line) => make("li", "", line)));
   const mode = byId<HTMLSelectElement>("rest-mode");

@@ -77,7 +77,7 @@ export interface Character {
   strength: number;
   agility: number;
   coins: number;
-  items: (Option & { kind: "material" | "consumable"; quantity: number; sell_price: number })[];
+  items: (Option & { kind: "material" | "consumable"; quantity: number; sell_price: number; stats?: string[] })[];
   equipment: Equipment[];
   proficiency: number;
   /** 鍛造熟練度；舊資料沒有這個欄位。 */
@@ -273,6 +273,8 @@ export interface ShopItem extends Option {
   /** 裝備的部位。 */
   slot?: Equipment["kind"];
   price: number;
+  /** 屬性說明；素材沒有。 */
+  stats?: string[];
 }
 
 /** run.intermission：進入整備點時的收穫，欄位定義以 internal/battle/message.go 為準。 */
@@ -348,6 +350,8 @@ export interface Recipe {
   /** 主手武器：製作時要取名，能力值由名字與日期決定。 */
   named: boolean;
   can_craft: boolean;
+  /** 產物的基礎屬性說明。 */
+  stats?: string[];
 }
 
 /** 命名鑄劍的規則。 */

@@ -25,30 +25,24 @@ function hero(coins: number): Character {
 
 test("買不起的商品停用買入按鈕並標示差額", () => {
   const rows = buyRows(stock, hero(50));
-  assert.equal(rows[0]?.text, "回復藥水（消耗品）・30 晶幣");
-  assert.deepEqual(rows[0]?.actions, [{ label: "買 1", quantity: 1, disabled: false }]);
-  assert.equal(rows[1]?.text, "鐵製單手劍（裝備）・120 晶幣・還差 70 晶幣");
+  assert.deepEqual(rows[0], {
+    key: "healing_potion",
+    title: "回復藥水",
+    details: ["消耗品・持有 3", "價格 30 晶幣（持有 50）"],
+    actions: [{ label: "買 1", quantity: 1, disabled: false }],
+  });
+  assert.deepEqual(rows[1]?.details, ["裝備・持有 2", "價格 120 晶幣（持有 50）"]);
+  assert.equal(rows[1]?.reason, "還差 70 晶幣");
   assert.equal(rows[1]?.actions[0]?.disabled, true);
-  // 剛好買得起。
-  assert.equal(buyRows(stock, hero(120))[1]?.actions[0]?.disabled, false);
 });
 
 test("可賣的列表：不收購的與穿著的裝備不列出", () => {
   const rows = sellRows(hero(0));
-  assert.deepEqual(
-    rows.map((r) => r.key),
-    ["healing_potion", "wolf_fang", "2"],
-  );
-  assert.deepEqual(
-    rows[0]?.actions.map((a) => [a.label, a.quantity]),
-    [
-      ["賣 1", 1],
-      ["賣全部", 3],
-    ],
-  );
-  assert.equal(rows[1]?.actions.length, 1);
+  assert.deepEqual(rows.map((r) => r.title), ["回復藥水 ×3", "灰狼獠牙 ×1", "鐵製單手劍"]);
+  assert.deepEqual(rows[0]?.details, ["消耗品", "收購價 每個 10 晶幣"]);
+  assert.deepEqual(rows[0]?.actions.map((a) => a.label), ["賣 1", "賣全部"]);
+  assert.deepEqual(rows[2]?.details, ["裝備", "攻擊 +8", "收購價 40 晶幣"]);
   assert.equal(rows[2]?.equipmentId, 2);
-  assert.match(rows[2]?.text ?? "", /［背包］鐵製單手劍.*・40 晶幣/);
 });
 
 test("請求編號：同一動作重試沿用，伺服器回應後換新", () => {

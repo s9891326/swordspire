@@ -19,6 +19,21 @@ const (
 // Statuses 依固定順序列出所有狀態異常。
 var Statuses = []Status{StatusPoison, StatusBleed, StatusParalysis, StatusStun}
 
+// Name 回傳狀態異常的顯示名稱。
+func (s Status) Name() string {
+	switch s {
+	case StatusPoison:
+		return "中毒"
+	case StatusBleed:
+		return "出血"
+	case StatusParalysis:
+		return "麻痺"
+	case StatusStun:
+		return "暈眩"
+	}
+	return string(s)
+}
+
 // StatusRules 是狀態異常的共用數值；Duration 為 0 表示沒有設定該狀態。時間單位是 tick。
 type StatusRules struct {
 	Poison    Dot

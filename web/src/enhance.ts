@@ -53,6 +53,22 @@ export function weapons(c: Character): Equipment[] {
   return c.equipment.filter((e) => e.kind === "main_hand").sort((a, b) => Number(b.slot !== "") - Number(a.slot !== ""));
 }
 
+export interface EnhanceCost {
+  /** 晶幣與輔助素材的「持有／需要」；已達最高等級時是空字串。 */
+  text: string;
+  /** 不能強化的原因；可以按時是空字串。 */
+  reason: string;
+}
+
+/** 從目前等級強化一次的花費與能否負擔。 */
+export function enhanceCost(rules: EnhanceRules, level: number, coins: number, boosters: number): EnhanceCost {
+  const next = rules.levels[level];
+  if (!next) return { text: "", reason: `已達最高等級 +${rules.max_level}` };
+  const text = `持有／需要：晶幣 ${coins}／${next.coins}・${rules.boost.item.name} ${rules.boost.owned}／${boosters}`;
+  const short = next.coins - coins;
+  return { text, reason: short > 0 ? `還差 ${short} 晶幣` : "" };
+}
+
 /** 強化結果的訊息。 */
 export function outcomeText(name: string, r: EnhanceOutcome): string {
   return r.success

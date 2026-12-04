@@ -1,7 +1,8 @@
-// 大廳的角色狀態。
-import { equipmentRows, itemsText, levelText, loadoutTitle, profileSections, skillRows } from "./character.ts";
-import { byId, make } from "./dom.ts";
+// 城鎮的角色列與「角色」分頁。
+import { equipmentRows, itemCards, loadoutTitle, profileSections, skillRows } from "./character.ts";
+import { actionButton, byId, card, fillCards, make } from "./dom.ts";
 import type { Character, Slot } from "./protocol.ts";
+import { roleBar } from "./town.ts";
 
 export interface SheetActions {
   equip(id: number, slot: Slot | ""): void;
@@ -10,20 +11,21 @@ export interface SheetActions {
 }
 
 export function renderSheet(c: Character, actions: SheetActions): void {
-  byId("sheet-name").textContent = `${c.name}（${c.weapon.name}）`;
-  byId("sheet-level").textContent = levelText(c);
-  byId("sheet-stats").textContent = `HP ${c.hp}・SP ${c.sp}・武器攻擊力 ${c.attack}・防禦 ${c.defense}`;
+  renderRoleBar(c);
   byId("sheet-strength").textContent = `力量 ${c.strength}`;
   byId("sheet-agility").textContent = `敏捷 ${c.agility}`;
   byId("sheet-vitality").textContent = `體力 ${c.vitality}`;
   byId("sheet-spirit").textContent = `精神 ${c.spirit}`;
   byId("sheet-luck").textContent = `幸運 ${c.luck}`;
-  byId("sheet-points").textContent = `未分配屬性點 ${c.unspent_points}`;
+  byId("sheet-points").textContent =
+    c.unspent_points > 0 ? `未分配屬性點 ${c.unspent_points}` : "沒有未分配的屬性點，升級後可再分配。";
   byId("sheet-loadout").textContent = loadoutTitle(c);
   byId("sheet-skills").replaceChildren(
     ...skillRows(c).map((row) => {
-      const item = make("li", row.locked ? "skill locked" : "skill", "");
-      item.append(make("span", "", row.text));
+      const item = make("li", row.locked ? "skill locked" : "skill");
+      const label = make("span", "", row.text);
+      if (row.reason) label.append(make("small", "card-reason", row.reason));
+      item.append(label);
       const action = row.action;
       if (action) item.append(actionButton(action.label, () => actions.loadout(action.skills), action.disabled));
       return item;
@@ -31,31 +33,36 @@ export function renderSheet(c: Character, actions: SheetActions): void {
   );
   byId("town-profile").replaceChildren(
     ...profileSections(c).flatMap((section) => {
-      const list = make("ul", "profile", "");
+      const list = make("ul", "profile");
       list.setAttribute("aria-label", section.title);
       list.append(...section.lines.map((line) => make("li", "", line)));
-      return [make("h2", "", section.title), list];
+      return [make("h3", "", section.title), list];
     }),
   );
-  byId("sheet-items").textContent = itemsText(c);
-  byId("sheet-equipment").replaceChildren(
-    ...equipmentRows(c).map((row) => {
-      const item = make("li", "equipment", "");
-      item.append(make("span", "", row.text));
-      for (const action of row.actions) {
-        item.append(actionButton(action.label, () => actions.equip(row.id, action.slot)));
-      }
-      if (row.dismantle) item.append(actionButton("分解", () => actions.dismantle(row.id)));
-      return item;
+  fillCards("sheet-items", itemCards(c).map((item) => card(item.title, item.details)), "背包裡沒有素材與消耗品");
+  fillCards(
+    "sheet-equipment",
+    equipmentRows(c).map((row) => {
+      const buttons = row.actions.map((action) => {
+        const slot = action.slot;
+        const run = slot === undefined ? () => actions.dismantle(row.id) : () => actions.equip(row.id, slot);
+        return actionButton(action.label, run, action.disabled);
+      });
+      return card(row.title, row.details, buttons, row.reason);
     }),
+    "沒有裝備",
   );
 }
 
-function actionButton(label: string, onClick: () => void, disabled = false): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.textContent = label;
-  button.type = "button";
-  button.disabled = disabled;
-  button.addEventListener("click", onClick);
-  return button;
+function renderRoleBar(c: Character): void {
+  const bar = roleBar(c);
+  byId("sheet-name").textContent = bar.title;
+  byId("sheet-level").textContent = bar.level;
+  byId("sheet-exp-text").textContent = bar.exp;
+  const exp = byId<HTMLProgressElement>("sheet-exp");
+  exp.max = bar.expMax;
+  exp.value = bar.expValue;
+  byId("sheet-coins").textContent = bar.coins;
+  byId("sheet-badge").textContent = bar.badge;
+  byId("sheet-badge").hidden = bar.badge === "";
 }

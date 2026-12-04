@@ -102,7 +102,8 @@ type itemBody struct {
 	namedBody
 	Kind      content.ItemKind `json:"kind"`
 	Quantity  int              `json:"quantity"`
-	SellPrice int              `json:"sell_price"` // 商店收購價，0 代表不收購
+	SellPrice int              `json:"sell_price"`      // 商店收購價，0 代表不收購
+	Stats     []string         `json:"stats,omitempty"` // 屬性說明
 }
 
 type skillBody struct {
@@ -257,7 +258,7 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		if item, ok := s.content.Items[id]; ok {
 			name, kind = item.Name, item.Kind
 		}
-		out.Items = append(out.Items, itemBody{namedBody: namedBody{ID: id, Name: name}, Kind: kind, Quantity: sheet.Items[id], SellPrice: s.content.Items[id].SellPrice})
+		out.Items = append(out.Items, itemBody{namedBody: namedBody{ID: id, Name: name}, Kind: kind, Quantity: sheet.Items[id], SellPrice: s.content.Items[id].SellPrice, Stats: s.itemStats(id)})
 	}
 	for i, id := range weapon.SkillIDs {
 		out.Skills = append(out.Skills, skillBody{
@@ -266,6 +267,16 @@ func (s *Characters) body(sheet Sheet) characterBody {
 			Unlocked:  sheet.Proficiency[sheet.WeaponID] >= weapon.UnlockAt[i],
 			Equipped:  slices.Contains(sheet.SkillIDs, id),
 		})
+	}
+	return out
+}
+
+// itemStats 回傳道具的屬性說明；主手與副手裝備另註明搭配的武器。
+func (s *Characters) itemStats(id string) []string {
+	item := s.content.Items[id]
+	out := item.Describe()
+	if e := item.Equipment; e != nil && e.WeaponID != "" {
+		out = append([]string{"適用" + s.content.Weapons[e.WeaponID].Name}, out...)
 	}
 	return out
 }
