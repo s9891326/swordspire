@@ -10,31 +10,31 @@
   kind: material
 
 - id: beetle_shell
-  name: 岩甲蟲殼
+  name: 花苞硬萼
   sell_price: 12
   kind: material
 
 - id: boar_tusk
-  name: 荊棘野豬獠牙
+  name: 狂鬃獠牙
   sell_price: 15
   kind: material
 
 - id: king_fang
-  name: 獸王裂牙
+  name: 犬王赤鐵
   sell_price: 80
   kind: material
 
 - id: king_claw
-  name: 獸王裂爪
+  name: 犬王刀鞘
   sell_price: 45
   kind: material
 
 - id: king_tusk
-  name: 獸王巨牙
+  name: 犬王斧刃
   sell_price: 55
   kind: material
 
 - id: king_heart
-  name: 獸王心核
+  name: 犬王心核
   sell_price: 160
   kind: material

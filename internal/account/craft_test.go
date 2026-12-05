@@ -190,7 +190,7 @@ func TestCraftRejected(t *testing.T) {
 		want                  string
 	}{
 		{"晶幣不足", "req-00000001", "craft_iron_rapier", 1, 59, rapier, "晶幣不足"},
-		{"素材不足", "req-00000001", "craft_iron_rapier", 1, 100, map[string]int{"wolf_fang": 3, "boar_tusk": 1}, "荊棘野豬獠牙不足"},
+		{"素材不足", "req-00000001", "craft_iron_rapier", 1, 100, map[string]int{"wolf_fang": 3, "boar_tusk": 1}, "狂鬃獠牙不足"},
 		{"批次素材不足", "req-00000001", "craft_padded_armor", 2, 200, map[string]int{"wolf_pelt": 5}, "灰狼毛皮不足"},
 		{"批次晶幣不足", "req-00000001", "craft_padded_armor", 2, 79, map[string]int{"wolf_pelt": 6}, "晶幣不足"},
 		{"沒有配方", "req-00000001", "craft_nothing", 1, 100, nil, "沒有這個配方"},
@@ -292,7 +292,7 @@ func TestCraftHTTP(t *testing.T) {
 	got := check(token, "GET", "/api/recipes", "", 200, `"forging":0`)
 	for _, want := range []string{
 		`"id":"craft_iron_rapier","item":{"id":"iron_rapier","name":"鐵製細劍"},"kind":"equipment","slot":"main_hand","rarity":"common","quantity":1,"coins":60`,
-		`"materials":[{"item":{"id":"wolf_fang","name":"灰狼獠牙"},"quantity":3,"owned":3},{"item":{"id":"boar_tusk","name":"荊棘野豬獠牙"},"quantity":2,"owned":1}]`,
+		`"materials":[{"item":{"id":"wolf_fang","name":"灰狼獠牙"},"quantity":3,"owned":3},{"item":{"id":"boar_tusk","name":"狂鬃獠牙"},"quantity":2,"owned":1}]`,
 		`"named":true,"can_craft":false`,
 		`"naming":{"max_length":12,"min_percent":60,"max_percent":150}`,
 		`"quality":{"min":85,"max":115,"base_min":85},"named":false`,

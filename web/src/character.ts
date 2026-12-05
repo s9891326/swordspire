@@ -195,7 +195,7 @@ export function placeName(e: Equipment): string {
   return e.slot ? slotNames[e.slot] : "背包";
 }
 
-/** 分解可拆回的素材，例如「灰狼獠牙 ×1、岩甲蟲殼 ×1」；不能分解回傳空字串。 */
+/** 分解可拆回的素材，例如「灰狼獠牙 ×1、花苞硬萼 ×1」；不能分解回傳空字串。 */
 export function salvageText(e: Equipment): string {
   return (e.salvage ?? []).map((s) => `${s.item.name} ×${s.quantity}`).join("、");
 }

@@ -13,7 +13,7 @@ func TestStatusAndComboLines(t *testing.T) {
 	c := projectContent(t)
 	actors := map[string]Actor{
 		"a": {Name: "阿凱", Team: "players", MaxHP: 200},
-		"m": {Name: "荊棘野豬", Team: "monsters", MaxHP: 300},
+		"m": {Name: "狂鬃山豬", Team: "monsters", MaxHP: 300},
 	}
 	tests := []struct {
 		event combat.Event

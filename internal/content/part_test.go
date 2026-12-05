@@ -8,7 +8,7 @@ import (
 
 const (
 	partsSkills = bossSkills + `- id: call
-  name: 呼喚幼獸
+  name: 召喚衛兵
   attack_type: blunt
   windup: 25
   hits: 1
