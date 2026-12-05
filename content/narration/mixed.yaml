@@ -37,7 +37,7 @@
       - "⚠ {telegraph}，殺氣鎖住了{target} [{actor} {skill}]"
       - "⚠ 小心！{telegraph}，{target}被盯上了 [{actor} {skill}]"
     block_start:
-      - "🛡 {actor}穩住下盤，舉起防禦架勢 [格擋]"
+      - "🛡 {actor}穩住下盤，舉起格擋架勢 [格擋]"
       - "🛡 {actor}沉肩收肘，把兵器橫在身前 [格擋]"
       - "🛡 {actor}咬緊牙關，準備硬扛這一擊 [格擋]"
     hit:
@@ -46,7 +46,7 @@
       - "⚔ 只見{actor}{motion}，{target}身上濺起一道血花 [{skill} {damage}{marks}｜{target} HP {hp}/{max_hp}]"
     hit_blocked:
       - "🛡 {actor}{motion}，{target}架住來勢，仍被震退半步 [{skill} {damage}{marks}・格擋｜{target} HP {hp}/{max_hp}]"
-      - "🛡 {actor}{motion}，撞上{target}的防禦架勢，勁道卸去大半 [{skill} {damage}{marks}・格擋｜{target} HP {hp}/{max_hp}]"
+      - "🛡 {actor}{motion}，撞上{target}的格擋架勢，勁道卸去大半 [{skill} {damage}{marks}・格擋｜{target} HP {hp}/{max_hp}]"
       - "🛡 {actor}{motion}，{target}雙腳犁出兩道痕跡，硬是擋了下來 [{skill} {damage}{marks}・格擋｜{target} HP {hp}/{max_hp}]"
     missed:
       - "⚔ {actor}{motion}，{target}早已倒下，這一擊落了空 [{skill} 落空]"
@@ -78,10 +78,10 @@
       - "⚔ {target}不給喘息，{actor}身形一晃、招式潰散 [{skill}・打斷]"
     guard_released:
       - "🛡 {actor}收起架勢，重新拉開步伐 [解除格擋]"
-      - "🛡 {actor}放下防禦，目光掃向下一個破口 [解除格擋]"
+      - "🛡 {actor}放下格擋架勢，目光掃向下一個破口 [解除格擋]"
       - "🛡 {actor}吐出一口濁氣，鬆開了守勢 [解除格擋]"
     guard_broken:
-      - "⚠ {actor}氣力耗盡，防禦架勢被硬生生撞開 [破防]"
+      - "⚠ {actor}氣力耗盡，格擋架勢被硬生生撞開 [破防]"
       - "⚠ {actor}雙臂一麻，再也撐不住守勢 [破防]"
       - "⚠ {actor}的架勢崩潰，整個人向後跌開 [破防]"
     defeated:

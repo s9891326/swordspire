@@ -89,7 +89,7 @@ test("裝備卡片與可用操作，停用的按鈕附原因", () => {
   } as unknown as Character;
   assert.deepEqual(equipmentRows(c), [
     { id: 3, title: "細劍（主手）", details: ["攻擊 +8"], actions: [{ label: "卸下", slot: "", disabled: true }], reason: "主手只能替換，不能卸下" },
-    { id: 2, title: "護衣（身體）", details: ["防禦 +2"], actions: [{ label: "卸下", slot: "" }] },
+    { id: 2, title: "護衣（身體）", details: ["防禦力 +2"], actions: [{ label: "卸下", slot: "" }] },
     {
       id: 1,
       title: "護符（背包）",
@@ -158,7 +158,7 @@ test("裝備顯示稀有度與飾品特效，普通不標示", () => {
   } as unknown as Character;
   assert.deepEqual(
     equipmentRows(c).map((r) => [r.title, ...r.details].join("・")),
-    ["護衣（身體）・防禦 +2", "【稀有】反擊徽章（飾品一）・力量 +1・招架後 3.0 秒內攻擊 +25%"],
+    ["護衣（身體）・防禦力 +2", "【稀有】反擊徽章（飾品一）・力量 +1・招架後 3.0 秒內攻擊 +25%"],
   );
 });
 

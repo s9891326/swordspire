@@ -318,7 +318,7 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand, opts ...Option) (*Ro
 		r.settles[id] = hero.Settle
 		r.abandons[id] = hero.Abandon
 		r.away[id] = c.Rules.ReconnectTicks
-		r.actors[id] = narrate.Actor{Name: hero.Name, Team: playerTeam, MaxHP: player.MaxHP, BasicMotion: weapon.BasicAttack.Motion}
+		r.actors[id] = narrate.Actor{Name: hero.Name, Team: playerTeam, MaxHP: player.MaxHP, BasicMotion: weapon.BasicAttack.Motion, BasicMove: narrate.BasicMoveID(weapon.ID)}
 	}
 	if err := r.newStage(); err != nil {
 		return nil, err
@@ -1082,7 +1082,8 @@ func (r *Room) update(player string, fighters []Fighter, lines []narrate.Line) U
 	}
 	for i, l := range lines {
 		u.Lines[i] = Line{Seq: l.Seq, Tick: int(l.Tick), Category: l.Category, Text: l.Text,
-			Tags: l.Tags, DamageAt: l.DamageAt, DamageLen: l.DamageLen}
+			Tags: l.Tags, DamageAt: l.DamageAt, DamageLen: l.DamageLen,
+			MoveID: l.MoveID, MoveAt: l.MoveAt, MoveLen: l.MoveLen}
 	}
 	return u
 }

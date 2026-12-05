@@ -6,6 +6,7 @@ import { byId, make, reveal } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
 import { rememberFocus } from "./focus.ts";
 import { bindMenu } from "./menu.ts";
+import { bindMoveCard, closeMoveCard } from "./moveView.ts";
 import { bindPack } from "./packView.ts";
 import { invitedText } from "./friends.ts";
 import { bindFriends } from "./friendView.ts";
@@ -125,6 +126,7 @@ function renderDepart(): void {
 }
 
 function show(screen: "auth" | "lobby" | "battle"): void {
+  if (screen !== "battle") closeMoveCard();
   // 換畫面時回到頁首，不沿用上一個畫面的捲動位置。
   if (byId(screen).hidden) window.scrollTo(0, 0);
   byId("auth").hidden = screen !== "auth";
@@ -647,6 +649,7 @@ bindParty(send, () => party, () => styleSelect.value);
 bindRest(send);
 bindMenu(byId<HTMLDetailsElement>("settings"));
 bindPack();
+bindMoveCard();
 bindChat(send);
 
 // 倒數的更新頻率與伺服器 tick 相同。

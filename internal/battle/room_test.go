@@ -237,6 +237,8 @@ func TestSetStyle(t *testing.T) {
 		different = different || a.Text != b.Text
 		a.Text, b.Text = "", ""
 		a.DamageAt, b.DamageAt = 0, 0 // 傷害位置隨句子而不同
+		a.MoveAt, b.MoveAt = nil, nil // 招式名稱的位置與長度也是
+		a.MoveLen, b.MoveLen = 0, 0
 		if !reflect.DeepEqual(a, b) {
 			t.Fatalf("第 %d 行順序或分類不同：%+v %+v", i, a, b)
 		}

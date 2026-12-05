@@ -62,3 +62,17 @@ test("清除後只留目前這一關", () => {
   assert.deepEqual(linesFrom(lines, stageStart(lines)).map((l) => l.seq), [3, 4]);
   assert.equal(linesFrom(lines, 0).length, 4);
 });
+
+test("依伺服器給的位置切出招式名稱，可與傷害數字並存", () => {
+  const text = "撲咬命中 31｜撲咬";
+  assert.deepEqual(segments(line({ text, damage_at: 5, damage_len: 2, move_id: "pounce_bite", move_at: [0, 8], move_len: 2 })), [
+    { text: "撲咬", damage: false, move: "pounce_bite" },
+    { text: "命中 ", damage: false },
+    { text: "31", damage: true },
+    { text: "｜", damage: false },
+    { text: "撲咬", damage: false, move: "pounce_bite" },
+  ]);
+  // 文字裡有招式名稱但伺服器沒有標記時，不自行比對。
+  assert.deepEqual(segments(line({ text })), [{ text, damage: false }]);
+  assert.deepEqual(segments(line({ text, move_id: "x", move_at: [999], move_len: 2 })), [{ text, damage: false }]);
+});

@@ -50,16 +50,25 @@ export function lineClass(line: Line): string {
 export interface Segment {
   text: string;
   damage: boolean;
+  /** 招式名稱片段的招式 ID。 */
+  move?: string;
 }
 
-/** 把文字切出傷害數字；位置以字串索引（UTF-16 碼元）表示。 */
+/** 把文字切出傷害數字與招式名稱；位置由伺服器提供，以字串索引（UTF-16 碼元）表示。超出文字的位置忽略。 */
 export function segments(line: Line): Segment[] {
-  const at = line.damage_at ?? 0;
-  const end = at + (line.damage_len ?? 0);
-  if (end === at || end > line.text.length) return [{ text: line.text, damage: false }];
-  return [
-    { text: line.text.slice(0, at), damage: false },
-    { text: line.text.slice(at, end), damage: true },
-    { text: line.text.slice(end), damage: false },
-  ].filter((s) => s.text !== "");
+  const marks: { at: number; length: number; move?: string }[] = [{ at: line.damage_at ?? 0, length: line.damage_len ?? 0 }];
+  if (line.move_id) {
+    marks.push(...(line.move_at ?? []).map((at) => ({ at, length: line.move_len ?? 0, move: line.move_id })));
+  }
+  const out: Segment[] = [];
+  let done = 0;
+  for (const { at, length, move } of marks.sort((a, b) => a.at - b.at)) {
+    if (length === 0 || at < done || at + length > line.text.length) continue;
+    out.push({ text: line.text.slice(done, at), damage: false });
+    const text = line.text.slice(at, at + length);
+    out.push(move ? { text, damage: false, move } : { text, damage: true });
+    done = at + length;
+  }
+  out.push({ text: line.text.slice(done), damage: false });
+  return out.filter((segment) => segment.text !== "");
 }

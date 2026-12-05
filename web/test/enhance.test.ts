@@ -19,7 +19,7 @@ const rules: EnhanceRules = {
 test("方向加成與成功率減少的說明", () => {
   assert.equal(directionText(sharp), "攻擊 +2");
   assert.equal(directionText(heavy), "攻擊 +3、成功率 −10%");
-  assert.equal(directionText({ ...sharp, attack: 0, defense: 1 }), "防禦 +1");
+  assert.equal(directionText({ ...sharp, attack: 0, defense: 1 }), "防禦力 +1");
 });
 
 test("預估成功率：輔助素材加成、方向減少、上下限與最高等級", () => {

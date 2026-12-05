@@ -52,7 +52,11 @@ type Actor struct {
 	Team        string
 	MaxHP       int
 	BasicMotion string // 普通攻擊的動作描述，沒有普通攻擊時為空
+	BasicMove   string // 普通攻擊的招式 ID（BasicMoveID），沒有說明卡時為空
 }
+
+// BasicMoveID 是武器普通攻擊在招式說明中的 ID。
+func BasicMoveID(weaponID string) string { return "basic:" + weaponID }
 
 // Line 是一行戰報。
 type Line struct {
@@ -65,6 +69,11 @@ type Line struct {
 	// 沒有傷害數字時 DamageLen 為 0。
 	DamageAt  int
 	DamageLen int
+	// MoveID 是這行提到的招式，MoveAt 是招式名稱在 Text 中每次出現的位置、MoveLen 是長度
+	// （UTF-16 碼元）；沒有提到招式名稱時 MoveID 為空。
+	MoveID  string
+	MoveAt  []int
+	MoveLen int
 }
 
 // Narrator 依序把一場戰鬥的事件轉成戰報。切換風格時以新的 Narrator 從第一個事件重播。
@@ -100,13 +109,37 @@ func (n *Narrator) Narrate(events []combat.Event) []Line {
 		n.used[key]++
 		line := Line{Seq: n.seq, Tick: e.Tick, Category: category, Text: fill(text, values), Tags: n.tags(e)}
 		if before, _, ok := strings.Cut(text, "{damage}"); ok && e.Damage > 0 {
-			line.DamageAt = len(utf16.Encode([]rune(fill(before, values))))
+			line.DamageAt = utf16Len(fill(before, values))
 			line.DamageLen = len(values["damage"])
+		}
+		if id := n.moveID(e); id != "" {
+			parts := strings.Split(text, "{skill}")
+			for i := 1; i < len(parts); i++ {
+				before := strings.Join(parts[:i], "{skill}")
+				line.MoveID, line.MoveLen = id, utf16Len(values["skill"])
+				line.MoveAt = append(line.MoveAt, utf16Len(fill(before, values)))
+			}
 		}
 		lines = append(lines, line)
 	}
 	return lines
 }
+
+// moveID 是事件所用招式的 ID；道具不是招式。
+func (n *Narrator) moveID(e combat.Event) string {
+	switch {
+	case e.ItemID != "":
+		return ""
+	case e.SkillID == "":
+		return n.actors[e.ActorID].BasicMove
+	}
+	if _, ok := n.content.Skills[e.SkillID]; !ok {
+		return ""
+	}
+	return e.SkillID
+}
+
+func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
 
 // describe 決定事件使用的模板鍵、分類與代換值；不需要文字時鍵為空。
 // 迴避與招架以防守方為 {actor}、出招方為 {target}。

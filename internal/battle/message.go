@@ -142,6 +142,10 @@ type Line struct {
 	// DamageAt 與 DamageLen 是傷害數字在 Text 中的位置（UTF-16 碼元）。
 	DamageAt  int `json:"damage_at,omitempty"`
 	DamageLen int `json:"damage_len,omitempty"`
+	// MoveID 是這行提到的招式；MoveAt 與 MoveLen 是招式名稱各次出現的位置與長度（UTF-16 碼元）。
+	MoveID  string `json:"move_id,omitempty"`
+	MoveAt  []int  `json:"move_at,omitempty"`
+	MoveLen int    `json:"move_len,omitempty"`
 }
 
 // Intermission 是進入整備點時送給觀看者的內容；Haul 與 Gained 都是觀看者自己的。

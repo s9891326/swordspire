@@ -39,7 +39,7 @@
     sp_reserve: 15 # 施放劍技後保留給防禦的 SP
     agility_chance: 0.005 # 每點敏捷增加的招架與迴避機率
     reaction_cap: 0.75 # 招架與迴避機率各自的上限
-    defend_parry_bonus: 0.15 # 以下三項是自動防禦模式的加成
+    defend_parry_bonus: 0.15 # 以下三項是自動守備模式的加成
     defend_dodge_bonus: 0.15
     defend_block_bonus: 0.2
     defender_target_chance: 0.8 # 怪物單體攻擊指向自動防禦者的機率

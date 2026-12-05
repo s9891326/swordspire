@@ -85,7 +85,11 @@ export interface Character {
   /** 鍛造熟練度；舊資料沒有這個欄位。 */
   forging?: number;
   /** equipped 是已放進劍技欄。 */
-  skills: (Option & { unlock_at: number; unlocked: boolean; equipped: boolean })[];
+  skills: (Option & { unlock_at: number; unlocked: boolean; equipped: boolean; info: MoveInfo })[];
+  /** 目前武器普通攻擊的說明。 */
+  basic_attack: MoveInfo;
+  /** 防禦力與招架、迴避、格擋的說明。 */
+  defense_help: string[];
   /** 劍技欄位數。 */
   skill_slots: number;
   /** 各能力值的效果說明，由伺服器依遊戲數值產生。 */
@@ -95,6 +99,14 @@ export interface Character {
   record: CharacterRecord;
   /** 剛開放、還沒通過任何一關的新層第 1 關（全塔序號）；0 代表沒有。 */
   new_layer_stage: number;
+}
+
+/** 一個招式的說明卡；文字與數值都由伺服器產生。 */
+export interface MoveInfo {
+  id: string;
+  name: string;
+  description: string;
+  lines: string[];
 }
 
 /** 角色累積的戰鬥紀錄。 */
@@ -195,6 +207,10 @@ export interface Line {
   /** 傷害數字在 text 中的起點與長度；沒有傷害時省略（起點為 0 時也省略起點）。 */
   damage_at?: number;
   damage_len?: number;
+  /** 這行提到的招式，以及招式名稱各次出現的起點與長度；沒有提到時省略。 */
+  move_id?: string;
+  move_at?: number[];
+  move_len?: number;
 }
 
 export interface Update {

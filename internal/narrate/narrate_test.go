@@ -287,3 +287,57 @@ func TestLineTagsAndDamage(t *testing.T) {
 		}
 	}
 }
+
+// 四種風格的招式行都要帶招式標記，位置切出來正好是招式名稱。
+func TestMoveMarks(t *testing.T) {
+	c := projectContent(t)
+	actors := testActors()
+	hero := actors["a"]
+	hero.BasicMove = BasicMoveID("sword_shield")
+	actors["a"] = hero
+	skill := combat.Event{ActorID: "w", TargetID: "a", SkillID: "pounce_bite", Damage: 3, TargetHP: 297}
+	with := func(kind combat.EventKind, telegraph string, combo bool) combat.Event {
+		e := skill
+		e.Kind, e.Command, e.Telegraph, e.Combo = kind, combat.CommandSkill, telegraph, combo
+		return e
+	}
+	events := []combat.Event{
+		with(combat.EventActionStarted, "", false), with(combat.EventActionStarted, "蓄力", false),
+		with(combat.EventActionStarted, "", true), with(combat.EventHit, "", false),
+		with(combat.EventMissed, "", false), with(combat.EventDodged, "", false),
+		with(combat.EventParried, "", false), with(combat.EventInterrupted, "", false),
+		{Kind: combat.EventHit, ActorID: "a", TargetID: "w", Damage: 9},
+		{Kind: combat.EventItemUsed, ActorID: "a", TargetID: "a", ItemID: "healing_potion"},
+		{Kind: combat.EventDefeated, ActorID: "a"},
+	}
+	for _, style := range []string{"brief", "mixed", "novel", "live"} {
+		t.Run(style, func(t *testing.T) {
+			n := New(c, style, "players", actors)
+			// 重複幾輪，讓輪用的每個句型都出現。
+			for range 4 {
+				for i, e := range events {
+					for _, line := range n.Narrate([]combat.Event{e}) {
+						wantID, name := "pounce_bite", "撲咬"
+						if i == 8 {
+							wantID, name = hero.BasicMove, c.Template(style, "label_basic_attack", 0)
+						}
+						if i > 8 {
+							wantID = ""
+						}
+						if line.MoveID != wantID || (wantID != "" && len(line.MoveAt) == 0) {
+							// 有些句型只寫動作描述；招式行至少要有一處招名。
+							t.Errorf("事件 %d %q：MoveID = %q、位置 %v", i, line.Text, line.MoveID, line.MoveAt)
+							continue
+						}
+						units := utf16.Encode([]rune(line.Text))
+						for _, at := range line.MoveAt {
+							if got := string(utf16.Decode(units[at : at+line.MoveLen])); got != name {
+								t.Errorf("%q 位置 %d = %q，want %q", line.Text, at, got, name)
+							}
+						}
+					}
+				}
+			}
+		})
+	}
+}

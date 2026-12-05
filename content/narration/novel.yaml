@@ -28,7 +28,7 @@
       - "⚠ 空氣為之凝結——{telegraph}！矛頭指向{target} [{actor} {skill}]"
       - "⚠ 「快躲開！」{telegraph}，{target}命懸一線 [{actor} {skill}]"
     block_start:
-      - "🛡 「想過去，先踏過我！」{actor}架起防禦 [格擋]"
+      - "🛡 「想過去，先踏過我！」{actor}架起格擋架勢 [格擋]"
       - "🛡 {actor}雙腳扎根大地，準備正面承受 [格擋]"
     hit:
       - "⚔ 「喝啊啊！」{actor}{motion}，重重轟在{target}身上 [{skill} {damage}{marks}｜{target} HP {hp}/{max_hp}]"
@@ -61,7 +61,7 @@
       - "🛡 {actor}收起守勢——反擊的時候到了 [解除格擋]"
       - "🛡 {actor}緩緩放下兵器，鬥志卻未曾放下 [解除格擋]"
     guard_broken:
-      - "⚠ 怎麼會！{actor}的防禦被正面擊碎 [破防]"
+      - "⚠ 怎麼會！{actor}的格擋被正面擊碎 [破防]"
       - "⚠ {actor}力竭了，守勢如玻璃般崩裂 [破防]"
     defeated:
       - "⚠ {actor}不甘地伸出手，終究倒了下去 [{actor} 倒地]"

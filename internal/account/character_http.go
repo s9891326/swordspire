@@ -79,6 +79,10 @@ type characterBody struct {
 	SkillSlots    int             `json:"skill_slots"` // 劍技欄位數
 	// AttributeHelp 是各能力值的效果說明。
 	AttributeHelp attributeHelpBody `json:"attribute_help"`
+	// DefenseHelp 是防禦力與招架、迴避、格擋的說明。
+	DefenseHelp []string `json:"defense_help"`
+	// BasicAttack 是目前武器普通攻擊的說明，供與劍技比較。
+	BasicAttack moveBody `json:"basic_attack"`
 	// Proficiencies 是各武器的熟練度，包含沒有練過的武器。
 	Proficiencies []proficiencyBody `json:"proficiencies"`
 	Record        Record            `json:"record"`
@@ -111,9 +115,23 @@ type itemBody struct {
 
 type skillBody struct {
 	namedBody
-	UnlockAt int  `json:"unlock_at"`
-	Unlocked bool `json:"unlocked"`
-	Equipped bool `json:"equipped"` // 已放進劍技欄
+	UnlockAt int      `json:"unlock_at"`
+	Unlocked bool     `json:"unlocked"`
+	Equipped bool     `json:"equipped"` // 已放進劍技欄
+	Info     moveBody `json:"info"`     // 招式說明，未解鎖的也附上
+}
+
+type movesBody struct {
+	Moves []moveBody `json:"moves"`
+}
+
+// moves 回傳戰報招式名稱的說明卡內容。
+func (a *api) moves(w http.ResponseWriter, r *http.Request) {
+	if _, err := a.service.Authenticate(r.Context(), Token(r)); err != nil {
+		writeFailure(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, movesBody{Moves: moveCatalog(a.opts.Characters.content)})
 }
 
 func (a *api) character(w http.ResponseWriter, r *http.Request) {
@@ -223,6 +241,8 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		Equipment:  []equipmentBody{},
 		SkillSlots: s.content.Character.SkillSlots, Record: sheet.Record,
 		AttributeHelp: attributeHelp(s.content.Rules),
+		DefenseHelp:   defenseHelp(s.content.Rules, weapon),
+		BasicAttack:   basicHelp(s.content, weapon),
 	}
 	tower := s.content.Rules.Tower
 	if layer := tower.OpenLayers(sheet.UnlockedStages); layer > 1 && sheet.Record.HighestFloor < tower.At(layer, 1) {
@@ -270,6 +290,7 @@ func (s *Characters) body(sheet Sheet) characterBody {
 			UnlockAt:  weapon.UnlockAt[i],
 			Unlocked:  sheet.Proficiency[sheet.WeaponID] >= weapon.UnlockAt[i],
 			Equipped:  slices.Contains(sheet.SkillIDs, id),
+			Info:      skillHelp(s.content, s.content.Skills[id]),
 		})
 	}
 	return out

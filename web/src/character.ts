@@ -92,7 +92,7 @@ export function profileSections(c: Character): { title: string; lines: string[] 
   return [
     {
       title: "屬性",
-      lines: [levelText(c), `HP ${num(c.hp)}・SP ${num(c.sp)}`, `武器攻擊力 ${c.attack}・防禦 ${c.defense}`, `力量 ${c.strength}・敏捷 ${c.agility}`, `體力 ${c.vitality}・精神 ${c.spirit}・幸運 ${c.luck}`],
+      lines: [levelText(c), `HP ${num(c.hp)}・SP ${num(c.sp)}`, `武器攻擊力 ${c.attack}・防禦力 ${c.defense}`, `力量 ${c.strength}・敏捷 ${c.agility}`, `體力 ${c.vitality}・精神 ${c.spirit}・幸運 ${c.luck}`],
     },
     { title: "裝備", lines: worn.map(equipmentLabel) },
     {
@@ -236,7 +236,7 @@ export function equipmentTitle(e: Equipment): string {
 export function equipmentDetails(e: Equipment): string[] {
   const bonuses = [
     ["攻擊", e.attack],
-    ["防禦", e.defense],
+    ["防禦力", e.defense],
     ["力量", e.strength],
     ["敏捷", e.agility],
   ]

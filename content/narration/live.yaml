@@ -29,7 +29,7 @@
       - "⚠ 大招預兆出現：{telegraph}，{target}要小心了 [{actor} {skill}]"
     block_start:
       - "🛡 {actor}選擇防守，架勢擺出來了 [格擋]"
-      - "🛡 我們看到{actor}舉起防禦，打算穩住 [格擋]"
+      - "🛡 我們看到{actor}擺出格擋架勢，打算穩住 [格擋]"
     hit:
       - "⚔ 打中了！{actor}{motion}，{target}結結實實挨了這下 [{skill} {damage}{marks}｜{target} HP {hp}/{max_hp}]"
       - "⚔ {actor}{motion}——有效命中！看看{target}的血量 [{skill} {damage}{marks}｜{target} HP {hp}/{max_hp}]"
@@ -58,7 +58,7 @@
       - "⚔ 打斷！{target}搶先一步，{actor}的招式沒放出來 [{skill}・打斷]"
       - "⚔ {actor}被{target}中途攔下，蓄力全部白費 [{skill}・打斷]"
     guard_released:
-      - "🛡 {actor}解除防禦，看來要轉換節奏了 [解除格擋]"
+      - "🛡 {actor}解除格擋架勢，看來要轉換節奏了 [解除格擋]"
       - "🛡 {actor}放下架勢 [解除格擋]"
     guard_broken:
       - "⚠ 破防了！{actor}的氣力見底 [破防]"
