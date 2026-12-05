@@ -74,10 +74,10 @@ export function renderFighters(fighters: Fighter[], you: string): void {
     card.parts.hidden = !f.parts?.length;
     card.parts.replaceChildren(
       ...(f.parts ?? []).map((p) => make("li", p.broken ? "part broken" : "part", partText(p))),
-
     );
     card.root.dataset.phase = f.phase;
     card.root.toggleAttribute("data-self", f.id === you);
+    if (f.id === you) card.root.setAttribute("aria-current", "true");
     setBar(card.hp, f.hp, f.max_hp);
     setBar(card.sp, f.sp, f.max_sp);
   }

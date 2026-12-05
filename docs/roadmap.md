@@ -108,7 +108,7 @@
 |---|---|---|---|---|
 | T37 | 城鎮版面重整 | UI-08 | T40、T42、T45 | [#86](https://github.com/s9891326/swordspire/issues/86) ✅ |
 | T38 | 戰鬥與整備點版面、戰報重點篩選 | UI-09 | T45 | [#88](https://github.com/s9891326/swordspire/issues/88) ✅ |
-| T39 | 視覺風格與無障礙 | UI-10 | T37、T38 | |
+| T39 | 視覺風格與無障礙 | UI-10 | T37、T38 | [#90](https://github.com/s9891326/swordspire/issues/90) ✅ |
 
 ## P2（暫不排程）
 

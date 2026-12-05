@@ -4,8 +4,9 @@ import { bindChat, clearChat, receiveChat, showChat } from "./chat.ts";
 import { type Attribute, allocate, createCharacter, dismantle, equip, equipmentName, fetchCharacter, setLoadout, settlementLines, statLines } from "./character.ts";
 import { byId, make, reveal } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
+import { rememberFocus } from "./focus.ts";
 import { appendLines, clearLines, filterLines, replaceLines } from "./log.ts";
-import { createNotifier } from "./notice.ts";
+import { announcement, createNotifier } from "./notice.ts";
 import { isLeader, reasonText } from "./party.ts";
 import { bindParty, renderParty, renderPartyList, renderStartFilter } from "./partyView.ts";
 import { loadFilter, loadGuideOpen, loadRefill, loadStyle, saveFilter, saveGuideOpen, saveRefill, saveStyle } from "./preference.ts";
@@ -66,7 +67,11 @@ function send(type: string, data: object): void {
   socket?.send(JSON.stringify({ type, seq: ++seq, data }));
 }
 
-const notify = createNotifier(({ text, kind, canRetry }) => {
+const notify = createNotifier((next) => {
+  const { text, kind, canRetry } = next;
+  const spoken = announcement(next);
+  byId("announce-status").textContent = spoken.status;
+  byId("announce-alert").textContent = spoken.alert;
   const panel = byId("notice");
   byId("notice-text").textContent = text;
   panel.dataset.kind = kind;
@@ -152,6 +157,8 @@ function showCharacter(next: Character | null): void {
 /** 重畫商店與製作頁；商品與配方還沒讀到時畫空的。 */
 function renderTown(): void {
   if (!character) return;
+  // 請求進行中按鈕暫時停用，焦點等 save 結束再放回。
+  const restore = saving ? () => {} : rememberFocus();
   renderQuests(quests, saving, (questId) => void save(() => claimQuest(questId), "已領取獎勵。"));
   renderCraft(recipes, character, saving, (recipeId, name) => void forgeOrCraft(recipeId, name));
   renderEnhance(enhanceRules, character, saving, (equipmentId, direction, boosters) => void upgrade(equipmentId, direction, boosters));
@@ -165,6 +172,7 @@ function renderTown(): void {
       void trade(`sell:${key}:${quantity}`, request, "已賣出。");
     },
   });
+  restore();
 }
 
 async function loadStock(): Promise<void> {
@@ -248,6 +256,7 @@ async function refreshCharacter(): Promise<void> {
 /** 執行一個會改變角色的請求，成功時顯示 done；回傳是否收到伺服器的明確回應（成功或拒絕）。 */
 async function save(request: () => Promise<Character>, done = ""): Promise<boolean> {
   if (saving) return false;
+  const restore = rememberFocus();
   saving = true;
   notify("");
   updateControls();
@@ -263,6 +272,7 @@ async function save(request: () => Promise<Character>, done = ""): Promise<boole
   saving = false;
   renderTown();
   updateControls();
+  restore();
   return reached;
 }
 
@@ -312,6 +322,7 @@ function receive(message: ServerMessage): void {
     return;
   }
   if (message.type === "party.state") {
+    const restore = rememberFocus();
     // 離開或換隊伍時清掉前一隊的聊天。
     if (message.data.party?.code !== party?.code) clearChat();
     party = message.data.party;
@@ -319,6 +330,7 @@ function receive(message: ServerMessage): void {
     if (party) byId("party-list").replaceChildren();
     notify(reasonText(message.data));
     updateControls();
+    restore();
     return;
   }
   if (message.type === "party.list") {

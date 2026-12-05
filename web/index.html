@@ -16,13 +16,20 @@
         <button id="logout" type="button">登出</button>
       </span>
     </header>
-    <p id="notice" role="alert" hidden>
+    <p id="notice" hidden>
       <span id="notice-text"></span>
       <button id="retry" type="button" hidden>重新連線</button>
       <button id="notice-close" type="button" aria-label="關閉訊息">×</button>
     </p>
+    <!-- 提示訊息另寫進常駐的朗讀區，成功用 status、失敗用 alert。 -->
+    <p id="announce-status" class="sr-only" role="status"></p>
+    <p id="announce-alert" class="sr-only" role="alert"></p>
     <main>
-      <section id="auth" hidden>
+      <section id="auth" aria-labelledby="auth-title" hidden>
+        <div id="auth-intro">
+          <h2 id="auth-title">踏入劍塔</h2>
+          <p>舉起你的劍，一關一關向塔頂攀登。角色依你選的戰鬥模式自動出招與防禦，你決定裝備與劍技，以及何時繼續深入、何時帶著收穫回城。可以單人出戰，也能邀朋友組隊。</p>
+        </div>
         <form id="auth-form">
           <label>帳號 <input id="auth-username" autocomplete="username" required /></label>
           <label>密碼 <input id="auth-password" type="password" autocomplete="current-password" required /></label>
@@ -49,21 +56,21 @@
             <summary>新手引導</summary>
             <ul id="guide-list" class="cards single"></ul>
           </details>
-          <nav id="town-nav" data-nav aria-label="城鎮選單">
-            <button type="button" data-tab="hero" aria-controls="town-hero" aria-selected="true">角色</button>
-            <button type="button" data-tab="shop" aria-controls="town-shop" aria-selected="false">商店</button>
-            <button type="button" data-tab="forge" aria-controls="town-forge" aria-selected="false">工坊</button>
-            <button type="button" data-tab="quests" aria-controls="town-quests" aria-selected="false">任務</button>
-            <button type="button" data-tab="depart" aria-controls="town-depart" aria-selected="false">出發</button>
-          </nav>
-          <div id="town-hero">
-            <nav class="sub-nav" data-nav aria-label="角色分頁">
-              <button type="button" aria-controls="hero-stats" aria-selected="true">能力</button>
-              <button type="button" aria-controls="hero-skills" aria-selected="false">劍技</button>
-              <button type="button" aria-controls="hero-gear" aria-selected="false">裝備</button>
-              <button type="button" aria-controls="hero-pack" aria-selected="false">背包</button>
-            </nav>
-            <div id="hero-stats" class="columns">
+          <div id="town-nav" data-nav role="tablist" aria-label="城鎮選單">
+            <button type="button" id="tab-town-hero" role="tab" data-tab="hero" aria-controls="town-hero" aria-selected="true">角色</button>
+            <button type="button" id="tab-town-shop" role="tab" data-tab="shop" aria-controls="town-shop" aria-selected="false" tabindex="-1">商店</button>
+            <button type="button" id="tab-town-forge" role="tab" data-tab="forge" aria-controls="town-forge" aria-selected="false" tabindex="-1">工坊</button>
+            <button type="button" id="tab-town-quests" role="tab" data-tab="quests" aria-controls="town-quests" aria-selected="false" tabindex="-1">任務</button>
+            <button type="button" id="tab-town-depart" role="tab" data-tab="depart" aria-controls="town-depart" aria-selected="false" tabindex="-1">出發</button>
+          </div>
+          <div id="town-hero" role="tabpanel" aria-labelledby="tab-town-hero">
+            <div class="sub-nav" data-nav role="tablist" aria-label="角色分頁">
+              <button type="button" id="tab-hero-stats" role="tab" aria-controls="hero-stats" aria-selected="true">能力</button>
+              <button type="button" id="tab-hero-skills" role="tab" aria-controls="hero-skills" aria-selected="false" tabindex="-1">劍技</button>
+              <button type="button" id="tab-hero-gear" role="tab" aria-controls="hero-gear" aria-selected="false" tabindex="-1">裝備</button>
+              <button type="button" id="tab-hero-pack" role="tab" aria-controls="hero-pack" aria-selected="false" tabindex="-1">背包</button>
+            </div>
+            <div id="hero-stats" role="tabpanel" aria-labelledby="tab-hero-stats" class="columns">
               <section aria-label="配點">
                 <h3>配點</h3>
                 <div class="attribute">
@@ -90,47 +97,47 @@
               </section>
               <section id="town-profile" aria-label="角色資訊"></section>
             </div>
-            <div id="hero-skills" hidden>
+            <div id="hero-skills" role="tabpanel" aria-labelledby="tab-hero-skills" hidden>
               <p id="sheet-loadout"></p>
               <ul id="sheet-skills" aria-label="劍技"></ul>
             </div>
-            <div id="hero-gear" hidden>
+            <div id="hero-gear" role="tabpanel" aria-labelledby="tab-hero-gear" hidden>
               <ul id="sheet-equipment" class="cards" aria-label="裝備"></ul>
             </div>
-            <div id="hero-pack" hidden>
+            <div id="hero-pack" role="tabpanel" aria-labelledby="tab-hero-pack" hidden>
               <ul id="sheet-items" class="cards" aria-label="道具"></ul>
             </div>
           </div>
-          <div id="town-shop" hidden>
+          <div id="town-shop" role="tabpanel" aria-labelledby="tab-town-shop" hidden>
             <p id="shop-coins"></p>
             <h3>購買</h3>
             <ul id="shop-buy" class="cards" aria-label="商店商品"></ul>
             <h3>賣出</h3>
             <ul id="shop-sell" class="cards" aria-label="可賣的道具"></ul>
           </div>
-          <div id="town-forge" hidden>
+          <div id="town-forge" role="tabpanel" aria-labelledby="tab-town-forge" hidden>
             <p id="craft-status"></p>
-            <nav class="sub-nav" data-nav aria-label="工坊分頁">
-              <button type="button" aria-controls="forge-craft" aria-selected="true">製作</button>
-              <button type="button" aria-controls="forge-named" aria-selected="false">鑄劍</button>
-              <button type="button" aria-controls="forge-enhance" aria-selected="false">強化</button>
-            </nav>
-            <div id="forge-craft">
+            <div class="sub-nav" data-nav role="tablist" aria-label="工坊分頁">
+              <button type="button" id="tab-forge-craft" role="tab" aria-controls="forge-craft" aria-selected="true">製作</button>
+              <button type="button" id="tab-forge-named" role="tab" aria-controls="forge-named" aria-selected="false" tabindex="-1">鑄劍</button>
+              <button type="button" id="tab-forge-enhance" role="tab" aria-controls="forge-enhance" aria-selected="false" tabindex="-1">強化</button>
+            </div>
+            <div id="forge-craft" role="tabpanel" aria-labelledby="tab-forge-craft">
               <ul id="craft-list" class="cards" aria-label="配方"></ul>
             </div>
-            <div id="forge-named" hidden>
+            <div id="forge-named" role="tabpanel" aria-labelledby="tab-forge-named" hidden>
               <p id="craft-naming" class="hint"></p>
               <ul id="named-list" class="cards" aria-label="鑄劍配方"></ul>
             </div>
-            <div id="forge-enhance" hidden>
+            <div id="forge-enhance" role="tabpanel" aria-labelledby="tab-forge-enhance" hidden>
               <p id="enhance-status" class="hint"></p>
               <ul id="enhance-list" class="cards" aria-label="可強化的武器"></ul>
             </div>
           </div>
-          <div id="town-quests" hidden>
+          <div id="town-quests" role="tabpanel" aria-labelledby="tab-town-quests" hidden>
             <ul id="quest-list" class="cards" aria-label="任務"></ul>
           </div>
-          <div id="town-depart" class="columns" hidden>
+          <div id="town-depart" role="tabpanel" aria-labelledby="tab-town-depart" class="columns" hidden>
             <section aria-label="單人出戰">
               <h3>單人出戰</h3>
               <form id="start-form">
@@ -185,8 +192,8 @@
       </section>
       <section id="battle" hidden>
         <div class="teams">
-          <div id="allies" class="team" aria-label="我方"></div>
-          <div id="enemies" class="team" aria-label="敵方"></div>
+          <div id="allies" class="team" role="group" aria-label="我方"></div>
+          <div id="enemies" class="team" role="group" aria-label="敵方"></div>
         </div>
         <div id="telegraphs" aria-live="assertive"></div>
         <div id="rest" hidden>
