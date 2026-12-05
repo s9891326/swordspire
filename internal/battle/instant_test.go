@@ -40,6 +40,35 @@ func awaitRest(t *testing.T, s *Subscriber) (Update, Intermission) {
 	}
 }
 
+// 連續推進開打的更新帶有 advancing，單關繼續與停下後的更新沒有（UI-14）。
+func TestUpdateAdvancing(t *testing.T) {
+	for name, tt := range map[string]struct {
+		proceed func(*Room, context.Context) error
+		want    bool
+	}{
+		"繼續下一關": {(*Room).Continue, false},
+		"連續推進":  {(*Room).Advance, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			room, ticks, sub, _ := instantRoom(t)
+			awaitRest(t, sub)
+			for range room.content.Rules.RestMinTicks {
+				ticks <- time.Time{}
+			}
+			if err := tt.proceed(room, context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			first, ok := receive(t, sub).Data.(Update)
+			if !ok || first.Phase != string(PhaseFight) || first.Advancing != tt.want {
+				t.Fatalf("開打的更新 = %+v", first)
+			}
+			if last, _ := awaitRest(t, sub); last.Advancing {
+				t.Errorf("停下後仍標示連續推進：%+v", last)
+			}
+		})
+	}
+}
+
 // 立即結算：沒有任何 tick 就送出整場戰報與整備點，下一層同樣立即打完。
 func TestInstantStage(t *testing.T) {
 	room, ticks, sub, _ := instantRoom(t)

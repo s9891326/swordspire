@@ -1067,13 +1067,14 @@ func (r *Room) drop(s *Subscriber) {
 func (r *Room) update(player string, fighters []Fighter, lines []narrate.Line) Update {
 	over := r.phase == PhaseOver
 	u := Update{
-		Phase:    string(r.phase),
-		Floor:    r.floor,
-		Tick:     int(r.clock),
-		Ended:    over,
-		Victory:  over && r.returned,
-		Fighters: fighters,
-		Lines:    make([]Line, len(lines)),
+		Phase:     string(r.phase),
+		Floor:     r.floor,
+		Tick:      int(r.clock),
+		Ended:     over,
+		Victory:   over && r.returned,
+		Advancing: r.phase == PhaseFight && r.push != nil,
+		Fighters:  fighters,
+		Lines:     make([]Line, len(lines)),
 	}
 	if over {
 		u.Settlement = r.total[player]

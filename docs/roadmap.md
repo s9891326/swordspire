@@ -149,7 +149,7 @@
 | T55 | 能力值效果說明與任務分區 | CHR-08、UI-12 | T54 | [#110](https://github.com/s9891326/swordspire/issues/110) ✅ |
 | T56 | 沒有隊伍時從好友清單直接邀請 | PTY-19 | T47 | [#111](https://github.com/s9891326/swordspire/issues/111) ✅ |
 | T57 | 圖示背包與道具說明 | UI-13 | T48 | [#112](https://github.com/s9891326/swordspire/issues/112) ✅ |
-| T58 | 音效與音量設定 | UI-14 | T48 | [#113](https://github.com/s9891326/swordspire/issues/113) |
+| T58 | 音效與音量設定 | UI-14 | T48 | [#113](https://github.com/s9891326/swordspire/issues/113) ✅ |
 
 ### M14 試玩回饋三
 

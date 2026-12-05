@@ -206,6 +206,8 @@ export interface Update {
   ended: boolean;
   /** 只在 ended 時有意義：true 是回城，false 是全滅。 */
   victory: boolean;
+  /** 連續推進進行中；只在 phase 是 fight 時出現。 */
+  advancing?: boolean;
   fighters: Fighter[];
   lines: Line[];
   /** 分出勝負後附上。 */

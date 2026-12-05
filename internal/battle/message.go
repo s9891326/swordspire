@@ -30,13 +30,15 @@ type Snapshot struct {
 // Update 是某個 tick 的狀態。在 battle.events 中 Lines 只含這個 tick 新增的戰報。
 type Update struct {
 	// Phase 是房間階段：fight（關卡進行中）、rest（整備點）、over（這趟結束）。
-	Phase    string    `json:"phase"`
-	Floor    int       `json:"floor"` // 目前的關（全塔序號）
-	Tick     int       `json:"tick"`
-	Ended    bool      `json:"ended"`   // 這趟結束（回城或全滅）
-	Victory  bool      `json:"victory"` // 只在 Ended 時有意義：true 是回城，false 是全滅
-	Fighters []Fighter `json:"fighters"`
-	Lines    []Line    `json:"lines"`
+	Phase   string `json:"phase"`
+	Floor   int    `json:"floor"` // 目前的關（全塔序號）
+	Tick    int    `json:"tick"`
+	Ended   bool   `json:"ended"`   // 這趟結束（回城或全滅）
+	Victory bool   `json:"victory"` // 只在 Ended 時有意義：true 是回城，false 是全滅
+	// Advancing 表示連續推進進行中（Phase 是 fight），客戶端不為途中的開打播音效（UI-14）。
+	Advancing bool      `json:"advancing,omitempty"`
+	Fighters  []Fighter `json:"fighters"`
+	Lines     []Line    `json:"lines"`
 	// Settlement 是觀看者自己角色的結算，分出勝負後附上。
 	Settlement *Settlement `json:"settlement,omitempty"`
 	// Stats 是全隊整趟的戰後統計，這趟結束後附上。
