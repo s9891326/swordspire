@@ -397,11 +397,11 @@ func (b *Battle) chooseInterrupt(f *fighter, enemies []*fighter) (Command, bool)
 	return c, true
 }
 
-// priority 依「破綻中 → 召喚出來的小怪 → HP 比例最低 → 進場順序」挑選目標。enemies 不可為空。
+// priority 依「破綻中 → 召喚出來的小怪與會逃跑的怪物 → HP 比例最低 → 進場順序」挑選目標。enemies 不可為空。
 func priority(enemies []*fighter) *fighter {
 	return slices.MinFunc(enemies, func(a, b *fighter) int {
-		if add := a.summoner != ""; add != (b.summoner != "") && a.Phase != PhaseBroken && b.Phase != PhaseBroken {
-			if add {
+		if first := a.urgent(); first != b.urgent() && a.Phase != PhaseBroken && b.Phase != PhaseBroken {
+			if first {
 				return -1
 			}
 			return 1
@@ -417,6 +417,9 @@ func priority(enemies []*fighter) *fighter {
 		return a.HP*b.MaxHP - b.HP*a.MaxHP
 	})
 }
+
+// urgent 回報這個敵人是否要優先處理：召喚出來的小怪，或再不打就會逃跑的怪物。
+func (f *fighter) urgent() bool { return f.summoner != "" || f.FleeAfter > 0 }
 
 // aim 決定怪物單體招式的目標：有自動防禦者與其他敵人時，先擲骰決定打哪一群，
 // 再取該群中仇恨最高者。

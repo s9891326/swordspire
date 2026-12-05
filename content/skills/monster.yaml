@@ -225,3 +225,19 @@
   parryable: true
   blockable: true
   target: area
+
+- id: amber_horn
+  name: 角撞
+  motion: 蹬地一躍，用角頂了過來
+  attack_type: pierce
+  windup: 14
+  hits: 1
+  hit_interval: 1
+  multiplier: 0.6
+  sp_cost: 0
+  recovery: 20
+  cooldown: 40
+  interruptible: true
+  parryable: true
+  blockable: true
+  target: single

@@ -96,6 +96,9 @@
     summoned:
       - "⚠ {actor}仰天長嘯，{target}應召現身 [召喚 {target}]"
       - "⚠ 援軍？{actor}身旁竟又竄出{target} [召喚 {target}]"
+    fled:
+      - "◆ {actor}身形一晃，化作一抹琥珀流光遁入深處 [逃跑]"
+      - "◆ 良機稍縱即逝，{actor}已逃得無影無蹤 [逃跑]"
     last_hit:
       - "◆ 「到此為止了！」{actor}給了{target}最後一擊 [最後一擊]"
       - "◆ 決定勝負的一閃來自{actor}，{target}轟然倒下 [最後一擊]"

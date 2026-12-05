@@ -69,6 +69,12 @@ export function clearFighters(): void {
 
 /** you 是自己角色的 ID。 */
 export function renderFighters(fighters: Fighter[], you: string): void {
+  // 中途離場（逃跑）的參戰者不在清單裡，移除它的卡片。
+  for (const [id, card] of cards) {
+    if (fighters.some((f) => f.id === id)) continue;
+    card.root.remove();
+    cards.delete(id);
+  }
   for (const f of fighters) {
     let card = cards.get(f.id);
     if (!card) {

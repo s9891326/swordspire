@@ -143,6 +143,9 @@ type Fighter struct {
 	Summons map[string]Fighter
 	// LastHit 為 true 時，這隻怪物被擊倒會送出最後一擊事件。
 	LastHit bool
+	// FleeAfter 大於 0 時，這隻怪物到這個 tick 仍存活就逃離戰鬥（MON-06）；
+	// 自動戰鬥角色優先攻擊會逃跑的敵人。
+	FleeAfter Tick
 	// Immune 是不會陷入的狀態異常。
 	Immune []content.Status
 }
@@ -216,6 +219,7 @@ type fighter struct {
 	summoner string
 	summoned int
 	killer   string // 擊倒這位參戰者的 ID
+	fled     bool   // 已逃離戰鬥；Phase 同時是 PhaseDefeated
 	// 以下只用於自動戰鬥。
 	mode    Mode       // 目前生效的戰鬥模式，非自動戰鬥角色為空
 	pending []pending  // 已決定、等待下指令的防禦
@@ -358,6 +362,8 @@ func (f Fighter) validate() error {
 		return errors.New("破綻加成與 SP 回復加成不可為負")
 	case f.ParryBoost != nil && (!(f.ParryBoost.Ratio > 0) || f.ParryBoost.Duration < 1):
 		return errors.New("招架後攻擊提升的比例必須大於 0、持續時間至少 1")
+	case f.FleeAfter < 0 || (f.FleeAfter > 0 && len(f.Moves) == 0):
+		return errors.New("逃跑時間不可為負，且只能用在由 AI 控制的怪物")
 	case f.MaxSP < 0 || f.Attack < 0 || f.Strength < 0 || f.Defense < 0:
 		return errors.New("SP、攻擊力、力量、防禦不可為負")
 	case f.Carry != nil && (f.Carry.HP < 1 || f.Carry.HP > f.MaxHP || f.Carry.SP < 0 || f.Carry.SP > f.MaxSP):

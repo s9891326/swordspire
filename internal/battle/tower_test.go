@@ -13,6 +13,7 @@ import (
 // 第 2 層），最後一關的整備點不能繼續。
 func TestTowerStages(t *testing.T) {
 	c := towerContent(t)
+	c.Rules.Tower.Rare = nil // 下面逐關比對固定的敵人
 	rec := &recorder{}
 	hero := strongHero(c, rec.settle)
 	hero.Attack, hero.Defense, hero.HP = 10_000_000, 10_000_000, 10_000_000

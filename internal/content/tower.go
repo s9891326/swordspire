@@ -13,6 +13,14 @@ type Tower struct {
 	StatsPerStage  float64
 	RewardPerStage float64
 	Layers         []Layer
+	// Rare 非 nil 時，非 BOSS 關開戰時有機率額外出現一隻稀有怪（MON-06）。
+	Rare *Rare
+}
+
+// Rare 是塔的稀有怪設定。
+type Rare struct {
+	MonsterID string
+	Chance    float64 // 0 到 1
 }
 
 // Layer 是塔的一層。各關的敵人由輪替表決定：非 BOSS 關依序輪流取 Monsters，
@@ -145,6 +153,14 @@ func parseTower(parent *object, key string, c *Content) Tower {
 	// 值為 0 表示該欄讀取失敗，已回報過。
 	if t.BossEvery > 0 && t.StagesPerLayer%t.BossEvery != 0 {
 		o.failField("stages_per_layer", "必須是 boss_every（%d）的倍數，每層最後一關才是樓層 BOSS", t.BossEvery)
+	}
+	if ro := o.optionalObject("rare"); ro != nil {
+		rare := &Rare{MonsterID: ro.str("monster"), Chance: ro.chance("chance")}
+		if _, ok := c.Monsters[rare.MonsterID]; rare.MonsterID != "" && !ok {
+			ro.failField("monster", "找不到怪物 %q", rare.MonsterID)
+		}
+		ro.done()
+		t.Rare = rare
 	}
 	list := o.list("layers")
 	if list != nil && len(list) == 0 {

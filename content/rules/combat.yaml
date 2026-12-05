@@ -88,6 +88,8 @@
   # 塔的結構（WLD-11）。每層 stages_per_layer 關，每 boss_every 關是樓層 BOSS；
   # 非 BOSS 關依序輪流取 monsters，BOSS 關依序輪流取 bosses。
   tower:
+    # 非 BOSS 關開戰時有這個機率額外出現一隻稀有怪（MON-06）。
+    rare: {monster: amber_rabbit, chance: 0.05}
     stages_per_layer: 100
     boss_every: 10
     stats_per_stage: 0.03 # 同一層每往上一關，怪物 HP 與攻擊增加的比例

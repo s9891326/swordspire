@@ -96,6 +96,9 @@
     summoned:
       - "⚠ 場上多了新成員，{actor}叫來了{target} [召喚 {target}]"
       - "⚠ {actor}呼叫支援，{target}登場 [召喚 {target}]"
+    fled:
+      - "◆ {actor}跑掉了！下次要再快一點 [逃跑]"
+      - "◆ 啊，{actor}溜了 [逃跑]"
     last_hit:
       - "◆ 終結比賽！{actor}對{target}送出最後一擊 [最後一擊]"
       - "◆ 最後一擊由{actor}拿下，{target}出局 [最後一擊]"

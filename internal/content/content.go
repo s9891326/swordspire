@@ -45,6 +45,8 @@ type Monster struct {
 	Immune []Status
 	// LastHitDrop 非 nil 時，擊倒這隻怪物的角色額外取得一件道具（BOS-08）。
 	LastHitDrop *Drop
+	// FleeAfter 大於 0 時，這隻怪物在戰鬥到這個 tick 仍存活就逃跑（MON-06）。
+	FleeAfter int
 	// Solo 非 nil 時，隊伍人數未滿 PartyScaling.FullParty 的怪物另外削弱（WLD-14）。
 	Solo *Solo
 }
@@ -304,6 +306,9 @@ func parseMonster(o *object, id string, c *Content) Monster {
 		}
 		m.LastHitDrop = &Drop{ItemID: item, Chance: d.chance("chance")}
 		d.done()
+	}
+	if o.has("flee_after") {
+		m.FleeAfter = o.integer("flee_after", 1)
 	}
 	if s := o.optionalObject("solo"); s != nil {
 		m.Solo = &Solo{HP: parseSoloRatio(s, "hp"), Attack: parseSoloRatio(s, "attack")}
