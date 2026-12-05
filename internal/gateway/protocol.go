@@ -28,6 +28,8 @@ const (
 
 	typeChatSend = "chat.send"
 
+	typeFriendInvite = "friend.invite" // 邀請好友加入自己的隊伍
+
 	typeRunMode     = "run.mode"     // 整備點改自己的戰鬥模式
 	typeRunContinue = "run.continue" // 隊長讓全隊繼續下一關
 	typeRunReturn   = "run.return"   // 隊長讓全隊回城
@@ -41,6 +43,10 @@ const (
 	typeError        = "error" // 回報錯誤
 	typePartyState   = "party.state"
 	typeChatMessages = "chat.messages"
+
+	typeFriendInvited    = "friend.invited"    // 邀請已送達
+	typeFriendInvitation = "friend.invitation" // 收到好友的組隊邀請
+	typeFriendChanged    = "friend.changed"    // 好友清單有變動
 )
 
 // 錯誤碼。
@@ -61,6 +67,8 @@ const (
 	codeFullHP           = "full_hp"        // HP 已滿，不需喝藥
 	codeNoPotion         = "no_potion"      // 沒有回復藥水
 	codePotionChanged    = "potion_changed" // 指令依據的藥水數量已過時
+	codeNotFriends       = "not_friends"
+	codeFriendBusy       = "friend_busy" // 好友組隊中或爬塔中
 	codeInternal         = "internal"
 )
 
@@ -123,6 +131,10 @@ type partyFloor struct {
 
 type chatSend struct {
 	Text string `json:"text"`
+}
+
+type friendInvite struct {
+	Name string `json:"name"` // 好友的角色名稱
 }
 
 type partyListData struct {

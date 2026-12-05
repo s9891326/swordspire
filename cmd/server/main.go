@@ -93,7 +93,7 @@ func run(ctx context.Context) error {
 	}
 	characters := account.NewCharacters(store, gameContent).WithForgeSalt(salt)
 	handler, ws := newHandler(gameContent, accounts, characters, handlerOptions{
-		cookieSecure: cfg.CookieSecure, web: web, metrics: stats,
+		friends: account.NewFriends(store), cookieSecure: cfg.CookieSecure, web: web, metrics: stats,
 	})
 	// HTTP 關閉流程不處理 WebSocket 連線；閘道自行中止爬塔、結算後中斷連線。
 	// 資料庫在這之後才關閉。
@@ -141,6 +141,7 @@ func openStore(ctx context.Context, url string) (*storage.Store, error) {
 
 // handlerOptions 是組裝路由時的設定，零值是不提供網頁、不收集指標。
 type handlerOptions struct {
+	friends      *account.Friends // nil 時不提供好友功能
 	cookieSecure bool
 	web          http.Handler
 	metrics      gateway.Recorder
@@ -148,9 +149,14 @@ type handlerOptions struct {
 
 // newHandler 組裝 HTTP 路由與 WebSocket 閘道。
 func newHandler(c *content.Content, accounts *account.Service, characters *account.Characters, opts handlerOptions) (http.Handler, *gateway.Gateway) {
-	ws := gateway.New(c, accounts, characters, gateway.Options{Metrics: opts.metrics})
+	gatewayOpts := gateway.Options{Metrics: opts.metrics}
+	if opts.friends != nil {
+		gatewayOpts.Friends = opts.friends
+	}
+	ws := gateway.New(c, accounts, characters, gatewayOpts)
 	api := account.NewHandler(accounts, account.HandlerOptions{
 		SecureCookie: opts.cookieSecure, OnLogout: ws.Disconnect, Characters: characters, Busy: ws.InRun,
+		Friends: opts.friends, Presence: ws.Presence, OnFriendChange: ws.FriendsChanged,
 	})
 	return server.NewHandler(ws, http.HandlerFunc(ws.ServeCatalog), api, opts.web), ws
 }

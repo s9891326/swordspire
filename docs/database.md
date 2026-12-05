@@ -20,7 +20,7 @@ docker compose up -d --wait db
 
 ## 角色資料
 
-`characters`（每帳號一列，含 `forging` 鍛造熟練度與五項能力的已分配屬性點 `*_points`）、`character_proficiency`、`character_items`（素材與消耗品的堆疊數量）、`character_equipment`（每件裝備一列，`quality` 是品質百分比、預設 100，命名鑄造的武器另存 `custom_name`、三項百分比與鑄造它的 `forge_request`，`slot` 為 NULL 代表在背包，同一欄位唯一）、`character_loadouts`（每把配置過劍技欄的武器一列）、`character_counters`（任務進度用的擊倒與製作累計次數）、`character_quests`（已領過獎的任務）。戰鬥紀錄是 `characters` 的 `record_*` 欄位。塔的解鎖進度是 `characters.unlocked_stages`（第 i 項是第 i 層已解鎖的最高起始關，0 代表該層尚未開放）。`server_secrets` 保存伺服器第一次啟動時產生的機密值（命名鑄劍的鹽值）；遺失或更換會改變同一天同一名字的數值，已鑄出的武器不受影響。能力值不存，由等級、已分配的屬性點與 `content/` 的數值算出。結算與分配屬性點都在單一 transaction 內以 `FOR UPDATE` 鎖定角色列。
+`characters`（每帳號一列，含 `forging` 鍛造熟練度與五項能力的已分配屬性點 `*_points`）、`character_proficiency`、`character_items`（素材與消耗品的堆疊數量）、`character_equipment`（每件裝備一列，`quality` 是品質百分比、預設 100，命名鑄造的武器另存 `custom_name`、三項百分比與鑄造它的 `forge_request`，`slot` 為 NULL 代表在背包，同一欄位唯一）、`character_loadouts`（每把配置過劍技欄的武器一列）、`character_counters`（任務進度用的擊倒與製作累計次數）、`character_quests`（已領過獎的任務）。戰鬥紀錄是 `characters` 的 `record_*` 欄位。好友在 `friendships`：每對角色最多一列，`accepted` 為 false 代表 `requester_id` 送給 `addressee_id`、尚未回覆的邀請；修改時依角色 ID 順序鎖定雙方角色列。塔的解鎖進度是 `characters.unlocked_stages`（第 i 項是第 i 層已解鎖的最高起始關，0 代表該層尚未開放）。`server_secrets` 保存伺服器第一次啟動時產生的機密值（命名鑄劍的鹽值）；遺失或更換會改變同一天同一名字的數值，已鑄出的武器不受影響。能力值不存，由等級、已分配的屬性點與 `content/` 的數值算出。結算與分配屬性點都在單一 transaction 內以 `FOR UPDATE` 鎖定角色列。
 
 ## 備份與還原
 

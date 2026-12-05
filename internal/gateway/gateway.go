@@ -59,6 +59,8 @@ type Options struct {
 	TickInterval time.Duration // 戰鬥 tick 的間隔
 	// Live 為 true 時戰鬥依 tick 逐步進行；預設每一關立即打完，只送出結果。
 	Live bool
+	// Friends 供好友組隊邀請查詢關係，nil 時不接受 friend.invite。
+	Friends Friends
 	// Metrics 接收連線與戰鬥房間的指標，nil 時不收集。
 	Metrics Recorder
 }
@@ -87,7 +89,7 @@ func (o Options) withDefaults() Options {
 	defaults := Options{
 		ReadLimit: 4096, Rate: 5, Burst: 10, MaxDropped: 50,
 		WriteTimeout: 10 * time.Second, PingInterval: 30 * time.Second,
-		TickInterval: battle.TickInterval, Live: o.Live, Metrics: o.Metrics,
+		TickInterval: battle.TickInterval, Live: o.Live, Metrics: o.Metrics, Friends: o.Friends,
 	}
 	if defaults.Metrics == nil {
 		defaults.Metrics = noMetrics{}
@@ -439,6 +441,8 @@ func (s *session) handle(ctx context.Context, req request) error {
 	case typePartyCreate, typePartyJoin, typePartyLeave, typePartyReady, typePartyMode, typePartyKick,
 		typePartyTransfer, typePartyFloor, typePartyDepart, typePartyList, typeChatSend:
 		return s.handleParty(ctx, req)
+	case typeFriendInvite:
+		return s.inviteFriend(ctx, req)
 	default:
 		return s.fail(ctx, req.Seq, codeUnknownType, "未知的訊息種類")
 	}

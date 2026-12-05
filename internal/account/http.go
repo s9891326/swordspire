@@ -1,6 +1,7 @@
 package account
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -24,6 +25,12 @@ type HandlerOptions struct {
 	OnLogout func(sessionID string)
 	// Characters 非 nil 時提供角色 API。
 	Characters *Characters
+	// Friends 非 nil 且有 Characters 時提供好友 API。
+	Friends *Friends
+	// Presence 回傳好友的線上狀態，nil 時一律視為離線。
+	Presence func(accountID int64) Presence
+	// OnFriendChange 在對方的好友清單變動後呼叫。
+	OnFriendChange func(accountID int64)
 	// Busy 非 nil 且回傳 true 時，這個帳號正在爬塔（含整備點），不能分配屬性、換裝、買賣與製作。
 	Busy func(accountID int64) bool
 }
@@ -71,6 +78,15 @@ func NewHandler(service *Service, opts HandlerOptions) http.Handler {
 		mux.HandleFunc("GET /api/enhance", a.enhanceRules)
 		mux.HandleFunc("POST /api/enhance", a.idle(a.enhance))
 		mux.HandleFunc("POST /api/dismantle", a.idle(a.dismantle))
+	}
+	if opts.Characters != nil && opts.Friends != nil {
+		mux.HandleFunc("GET /api/friends", a.friends)
+		for path, act := range map[string]func(context.Context, int64, string) (int64, error){
+			"request": opts.Friends.Request, "accept": opts.Friends.Accept, "decline": opts.Friends.Decline,
+			"cancel": opts.Friends.Cancel, "remove": opts.Friends.Remove,
+		} {
+			mux.HandleFunc("POST /api/friends/"+path, a.friendAction(act))
+		}
 	}
 	return mux
 }

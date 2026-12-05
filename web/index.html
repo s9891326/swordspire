@@ -37,6 +37,9 @@
           <button type="submit" value="register">註冊</button>
         </form>
       </section>
+      <section id="invitations" aria-label="組隊邀請" hidden>
+        <ul id="invitation-list" class="friend-rows"></ul>
+      </section>
       <section id="lobby" hidden>
         <form id="create-form" hidden>
           <label>角色名稱 <input id="create-name" autocomplete="off" required /></label>
@@ -62,6 +65,7 @@
             <button type="button" id="tab-town-forge" role="tab" data-tab="forge" aria-controls="town-forge" aria-selected="false" tabindex="-1">工坊</button>
             <button type="button" id="tab-town-quests" role="tab" data-tab="quests" aria-controls="town-quests" aria-selected="false" tabindex="-1">任務</button>
             <button type="button" id="tab-town-depart" role="tab" data-tab="depart" aria-controls="town-depart" aria-selected="false" tabindex="-1">出發</button>
+            <button type="button" id="tab-town-friends" role="tab" data-tab="friends" aria-controls="town-friends" aria-selected="false" tabindex="-1">好友 <span id="friend-badge" class="badge" hidden></span></button>
           </div>
           <div id="town-hero" role="tabpanel" aria-labelledby="tab-town-hero">
             <div class="sub-nav" data-nav role="tablist" aria-label="角色分頁">
@@ -143,6 +147,24 @@
           </div>
           <div id="town-quests" role="tabpanel" aria-labelledby="tab-town-quests" hidden>
             <ul id="quest-list" class="cards" aria-label="任務"></ul>
+          </div>
+          <div id="town-friends" role="tabpanel" aria-labelledby="tab-town-friends" hidden>
+            <form id="friend-form">
+              <label>角色名稱 <input id="friend-name" autocomplete="off" maxlength="12" required /></label>
+              <button id="friend-add" type="submit">送出好友邀請</button>
+            </form>
+            <section id="friend-incoming-area" aria-label="收到的好友邀請" hidden>
+              <h3>收到的邀請</h3>
+              <ul id="friend-incoming" class="friend-rows"></ul>
+            </section>
+            <section aria-labelledby="friend-count">
+              <h3 id="friend-count">好友</h3>
+              <ul id="friend-list" class="friend-rows"></ul>
+            </section>
+            <section id="friend-outgoing-area" aria-label="送出的好友邀請" hidden>
+              <h3>送出的邀請</h3>
+              <ul id="friend-outgoing" class="friend-rows"></ul>
+            </section>
           </div>
           <div id="town-depart" role="tabpanel" aria-labelledby="tab-town-depart" class="columns" hidden>
             <section aria-label="單人出戰">

@@ -55,6 +55,12 @@ var (
 	ErrNotInBattle = errors.New("隊伍沒有在爬塔")
 	// ErrNoAttacker 表示出發時沒有任何成員使用自動戰鬥。
 	ErrNoAttacker = errors.New("至少要有一人使用自動戰鬥")
+	// ErrOffline 表示邀請的對象沒有連線。
+	ErrOffline = errors.New("好友目前離線")
+	// ErrBusy 表示邀請的對象已在隊伍中。
+	ErrBusy = errors.New("好友組隊中或爬塔中")
+	// ErrTargetKicked 表示邀請的對象曾被移出這個隊伍。
+	ErrTargetKicked = errors.New("這位好友已被移出這個隊伍")
 	// ErrBadMode 表示沒有這種戰鬥模式。
 	ErrBadMode = errors.New("未知的戰鬥模式")
 	// ErrStale 表示這個 Client 已中斷或被同帳號的新連線取代。
@@ -80,12 +86,16 @@ const (
 	ReasonReturned Reason = "returned" // 戰鬥結束，回到城鎮
 )
 
-// State 是送給一位成員的一則訊息：隊伍狀態，或 Chat 非 nil 時的聊天訊息。
+// State 是送給一個連線的一則訊息：隊伍狀態；Chat 非 nil、Invitation 非 nil 或
+// FriendsChanged 為 true 時則是聊天、組隊邀請或好友清單變動通知。
 type State struct {
 	Party  *Party `json:"party"` // null 代表不在隊伍中
 	Reason Reason `json:"reason,omitempty"`
 	// Chat 非 nil 時其他欄位沒有意義。與隊伍狀態共用 channel 以維持先後順序。
 	Chat *Chat `json:"-"`
+	// Invitation 與 FriendsChanged 同樣是獨立的訊息，其他欄位沒有意義。
+	Invitation     *Invitation `json:"-"`
+	FriendsChanged bool        `json:"-"`
 }
 
 // Party 是隊伍目前的內容。
