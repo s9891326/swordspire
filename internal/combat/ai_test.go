@@ -368,7 +368,11 @@ func TestProjectMonsters(t *testing.T) {
 			for range 2000 {
 				events = append(events, battle.Step()...)
 			}
-			if state(t, battle, "a").HP != 0 || state(t, battle, "b").HP != 0 {
+			if m.FleeAfter > 0 { // 稀有怪打不完就逃走
+				if !battle.Fled("m") {
+					t.Errorf("%s 沒有逃走", id)
+				}
+			} else if state(t, battle, "a").HP != 0 || state(t, battle, "b").HP != 0 {
 				t.Errorf("%s 未打倒不還手的隊伍", id)
 			}
 			return events

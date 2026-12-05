@@ -356,7 +356,11 @@ func (r *Room) newStage() error {
 	for _, id := range r.players {
 		actors[id] = r.actors[id]
 	}
-	for i, id := range stage.MonsterIDs {
+	for i, id := range r.stageMonsters(stage) {
+		statScale, rewardScale := stage.StatScale, stage.RewardScale
+		if i >= len(stage.MonsterIDs) { // 稀有怪不隨層與關成長（MON-06）
+			statScale, rewardScale = 1, 1
+		}
 		def, ok := c.Monsters[id]
 		if !ok {
 			return fmt.Errorf("建立戰鬥房間：找不到怪物 %q", id)
@@ -369,10 +373,10 @@ func (r *Room) newStage() error {
 			return fmt.Errorf("建立戰鬥房間: %w", err)
 		}
 		soloHP, soloAttack := combat.SoloFactors(def.Solo, c.Rules.PartyScaling, len(r.players))
-		monster = combat.ScaleStats(monster, stage.StatScale*soloHP, stage.StatScale*soloAttack)
+		monster = combat.ScaleStats(monster, statScale*soloHP, statScale*soloAttack)
 		monster = combat.ScaleForParty(monster, c.Rules.PartyScaling, len(r.players))
-		def.Rewards.Exp = int(math.Round(float64(def.Rewards.Exp) * stage.RewardScale))
-		def.Rewards.Coins = int(math.Round(float64(def.Rewards.Coins) * stage.RewardScale))
+		def.Rewards.Exp = int(math.Round(float64(def.Rewards.Exp) * rewardScale))
+		def.Rewards.Coins = int(math.Round(float64(def.Rewards.Coins) * rewardScale))
 		r.opponents = append(r.opponents, def)
 		r.fighters = append(r.fighters, monster)
 		actors[monsterID(i)] = narrate.Actor{Name: def.Name, Team: monsterTeam, MaxHP: monster.MaxHP}
@@ -393,6 +397,15 @@ func (r *Room) newStage() error {
 	r.strikes = newStrikes()
 	r.last = nil
 	return nil
+}
+
+// stageMonsters 回傳這一關實際出場的敵人：非 BOSS 關依稀有怪的機率在最後多一隻（MON-06）。
+func (r *Room) stageMonsters(stage content.Stage) []string {
+	rare := r.content.Rules.Tower.Rare
+	if stage.Boss || rare == nil || r.rng.Float64() >= rare.Chance {
+		return stage.MonsterIDs
+	}
+	return append(slices.Clip(stage.MonsterIDs), rare.MonsterID)
 }
 
 // Run 推進爬塔：每收到一個 ticks 值推進一個 tick。關卡進行中推進戰鬥，整備點只計時，
@@ -714,6 +727,10 @@ func (r *Room) advance(ctx context.Context) {
 				r.fighters = append(r.fighters, f)
 				r.actors[f.ID] = narrate.Actor{Name: r.content.Monsters[e.MonsterID].Name, Team: monsterTeam, MaxHP: f.MaxHP}
 			}
+		case combat.EventFled:
+			// 逃走的敵人移出狀態列；名稱仍留給戰報。
+			r.fighters = slices.DeleteFunc(r.fighters, func(f combat.Fighter) bool { return f.ID == e.ActorID })
+			delete(r.acts, e.ActorID)
 		case combat.EventItemUsed:
 			if r.used[e.ActorID] == nil {
 				r.used[e.ActorID] = map[string]int{}
@@ -759,6 +776,7 @@ func (r *Room) bossDrops(victory bool) (parts []content.Drop, lastHits map[strin
 // 進入整備點時可能遇到關卡間事件；連續推進中沒有停下的理由時直接開打下一關。
 func (r *Room) endStage(ctx context.Context, victory bool) {
 	results := make([]Result, len(r.players))
+	defeated := r.defeated()
 	partDrops, lastHits := r.bossDrops(victory)
 	tallies := combat.Tallies(r.events[r.stageFrom:])
 	for i, id := range r.players {
@@ -766,7 +784,7 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 		if victory {
 			results[i].Cleared = r.floor
 			results[i].Kills = map[string]int{}
-			for _, def := range r.opponents {
+			for _, def := range defeated {
 				results[i].Kills[def.ID]++
 			}
 		}
@@ -781,7 +799,7 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 			continue
 		}
 		// 擲骰留在房間 goroutine 依角色順序進行，結果可由種子重現。
-		reward := combat.RollReward(r.opponents, r.dropRate[id], r.rng)
+		reward := combat.RollReward(defeated, r.dropRate[id], r.rng)
 		reward.AddItems(combat.RollDrops(partDrops, r.dropRate[id], r.rng))
 		for _, d := range lastHits[id] {
 			if p := d.Chance * r.dropRate[id]; p >= 1 || r.rng.Float64() < p {
@@ -827,6 +845,17 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 		r.resupply()
 		r.afterStage(saved)
 	}
+}
+
+// defeated 回傳過關時算作擊倒的敵人：逃走的沒有獎勵，也不計入擊倒數。
+func (r *Room) defeated() []content.Monster {
+	var out []content.Monster
+	for i, def := range r.opponents {
+		if !r.battle.Fled(monsterID(i)) {
+			out = append(out, def)
+		}
+	}
+	return out
 }
 
 // noteOpened 記下這次解鎖中第一次開放的新層。

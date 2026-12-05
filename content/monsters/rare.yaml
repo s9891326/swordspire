@@ -1,0 +1,19 @@
+# 稀有怪（MON-06）：出現機率寫在 rules/combat.yaml 的 tower.rare。
+- id: amber_rabbit
+  name: 琥珀角兔
+  stats:
+    hp: 200
+    attack: 8
+    defense: 20
+  weaknesses: [pierce]
+  flee_after: 150 # 戰鬥第 150 tick 仍存活就逃跑
+  moves:
+    - skill: amber_horn
+      weight: 1
+      telegraph: 琥珀角兔壓低身子，晶亮的角對準了前方
+  rewards:
+    exp: 30
+    coins: 20
+  drops:
+    - item: amber_rabbit_meat
+      chance: 1

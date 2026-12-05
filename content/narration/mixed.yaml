@@ -128,6 +128,10 @@
       - "⚠ {actor}一聲長嚎，{target}從陰影中竄出 [召喚 {target}]"
       - "⚠ 嚎叫聲未落，{target}已伏在{actor}身旁 [召喚 {target}]"
       - "⚠ {actor}召來了{target}，戰場上多了一個對手 [召喚 {target}]"
+    fled:
+      - "◆ {actor}後腿一蹬，轉眼消失在草叢深處 [逃跑]"
+      - "◆ {actor}抖了抖耳朵，頭也不回地溜走了 [逃跑]"
+      - "◆ 只見琥珀色的光一閃，{actor}已不見蹤影 [逃跑]"
     last_hit:
       - "◆ {actor}搶下最後一擊，{target}轟然倒地！ [最後一擊]"
       - "◆ {actor}一擊定音，{target}再也站不起來 [最後一擊]"

@@ -45,6 +45,7 @@ const (
 	EventMissed          EventKind = "missed"           // 判定時目標已被擊敗
 	EventInterrupted     EventKind = "interrupted"      // ActorID 的前搖被 TargetID 打斷
 	EventDefeated        EventKind = "defeated"         // ActorID 的 HP 歸零
+	EventFled            EventKind = "fled"             // ActorID 逃離戰鬥
 	EventReady           EventKind = "ready"            // 硬直或破綻結束，可行動
 	EventDodged          EventKind = "dodged"           // ActorID 的判定被 TargetID 迴避
 	EventParried         EventKind = "parried"          // ActorID 的判定被 TargetID 招架
@@ -139,7 +140,7 @@ type Event struct {
 //     接著依進場順序讓到期的道具生效；同一 tick 倒地者的道具不生效。
 //     招架者的隊友命中先前 tick 起破綻的敵人時享有切換加成。
 //     本 tick 擲中的狀態異常在判定與道具之後才生效。
-//  4. HP 降到門檻的怪物進入下一階段。某隊未倒地者只剩自動防禦時，改為自動戰鬥。
+//  4. 到達逃跑時間仍存活的怪物逃離戰鬥。HP 降到門檻的怪物進入下一階段。某隊未倒地者只剩自動防禦時，改為自動戰鬥。
 //  5. 依各人此時的階段回復 SP；格擋中改為消耗 SP，歸零即破防。
 //  6. 有人倒地且存活的隊伍不超過一個時戰鬥結束：勝方倒地的角色起身，送出結束事件。
 //
@@ -205,6 +206,7 @@ func (b *Battle) Step(commands ...Command) []Event {
 
 	events = append(events, b.afflict()...)
 	events = append(events, b.dismiss()...)
+	events = append(events, b.flee()...)
 	events = append(events, b.advancePhases()...)
 	events = append(events, b.switchModes()...)
 

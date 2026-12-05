@@ -21,6 +21,7 @@ func MonsterFromContent(m content.Monster, skills map[string]content.Skill, id, 
 		ID: id, Team: team,
 		MaxHP: m.Stats.HP, Attack: m.Stats.Attack, Defense: m.Stats.Defense,
 		Weaknesses: m.Weaknesses, Immune: m.Immune,
+		FleeAfter: Tick(m.FleeAfter),
 	}
 	// 所有階段用到的招式都要進劍技清單；同一招式在各階段共用一份預兆。
 	groups := [][]content.Move{m.Moves}

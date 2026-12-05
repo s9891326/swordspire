@@ -38,3 +38,8 @@
   name: 犬王心核
   sell_price: 160
   kind: material
+
+- id: amber_rabbit_meat
+  name: 琥珀兔肉
+  sell_price: 150 # 高價食材，商店只收購
+  kind: material

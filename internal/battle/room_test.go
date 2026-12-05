@@ -28,11 +28,12 @@ func projectContent(t *testing.T) *content.Content {
 	return c
 }
 
-// flatContent 載入專案內容並拿掉層與關的成長倍率，怪物維持資料檔的原始數值。
+// flatContent 載入專案內容並拿掉層與關的成長倍率與稀有怪，怪物維持資料檔的原始數值。
 func flatContent(t *testing.T) *content.Content {
 	t.Helper()
 	c := towerContent(t)
 	c.Rules.Tower.StatsPerStage, c.Rules.Tower.RewardPerStage = 0, 0
+	c.Rules.Tower.Rare = nil
 	for i := range c.Rules.Tower.Layers {
 		l := &c.Rules.Tower.Layers[i]
 		l.Multiplier, l.StatMultiplier, l.StatsPerStage = 1, 1, 0
