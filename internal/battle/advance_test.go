@@ -239,7 +239,7 @@ func TestAdvanceInstantReplay(t *testing.T) {
 	for _, l := range replay {
 		all.WriteString(l.Text)
 	}
-	for _, name := range []string{"灰脊狼", "岩甲蟲", "荊棘野豬"} {
+	for _, name := range []string{"灰脊狼", "噬人花苞", "狂鬃山豬"} {
 		if !strings.Contains(all.String(), name) {
 			t.Errorf("戰報沒有 %s", name)
 		}

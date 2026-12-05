@@ -1,6 +1,6 @@
 # 第 2～5 層的怪物。灰脊狼（第 1 層）在 gray_wolf.yaml。
 - id: rock_beetle
-  name: 岩甲蟲
+  name: 噬人花苞
   stats:
     hp: 260
     attack: 14
@@ -9,10 +9,10 @@
   moves:
     - skill: shell_ram
       weight: 3
-      telegraph: 岩甲蟲縮起身子，硬殼微微顫動
+      telegraph: 噬人花苞的藤蔓向後繃緊
     - skill: stone_stomp
       weight: 2
-      telegraph: 岩甲蟲高高抬起前肢
+      telegraph: 噬人花苞的花瓣鼓脹起來
   rewards:
     exp: 28
     coins: 16
@@ -29,7 +29,7 @@
       chance: 0.04
 
 - id: thorn_boar
-  name: 荊棘野豬
+  name: 狂鬃山豬
   stats:
     hp: 300
     attack: 20
@@ -38,10 +38,10 @@
   moves:
     - skill: tusk_charge
       weight: 3
-      telegraph: 荊棘野豬低下頭，前蹄刨著地面
+      telegraph: 狂鬃山豬低下頭，前蹄刨著地面
     - skill: thorn_shake
       weight: 2
-      telegraph: 荊棘野豬背上的刺根根豎起
+      telegraph: 狂鬃山豬的鬃毛根根豎起
   rewards:
     exp: 36
     coins: 20
@@ -58,7 +58,7 @@
       chance: 0.04
 
 - id: fang_king
-  name: 裂牙獸王
+  name: 赤斧犬人王
   solo: {hp: 0.35, attack: 0.4} # 單人倍率（WLD-14）
   stats:
     hp: 26000
@@ -69,17 +69,17 @@
   moves:
     - skill: rending_claw
       weight: 3
-      telegraph: 右爪泛起紅光
+      telegraph: 赤斧泛起紅光
     - skill: king_pounce
       weight: 2
-      telegraph: 後腿蓄力，盯住某人
+      telegraph: 屈膝蓄力，盯住某人
   phases:
     - hp_below: 0.6
-      line: 獸王仰天長嚎，渾身的毛髮根根倒豎
+      line: 犬人王仰天長嚎，渾身的毛髮根根倒豎
       moves:
         - skill: rending_claw
           weight: 3
-          telegraph: 右爪泛起紅光
+          telegraph: 赤斧泛起紅光
         - skill: ground_roar
           weight: 2
           telegraph: 深吸一口氣，胸口鼓起
@@ -90,43 +90,43 @@
           heavy: true
     - hp_below: 0.25
 
-      line: 獸王雙眼轉為血紅，發出嘶啞的低吼
+      line: 犬人王雙眼轉為血紅，伸手探向腰間太刀
       moves:
         - skill: rending_claw
           weight: 2
-          telegraph: 右爪泛起紅光
+          telegraph: 赤斧泛起紅光
         - skill: ground_roar
           weight: 1
           telegraph: 深吸一口氣，胸口鼓起
           heavy: true
         - skill: frenzied_claws
           weight: 3
-          telegraph: 雙眼轉為血紅
+          telegraph: 太刀緩緩舉過頭頂
           heavy: true
   enrage:
     after: 6000
     attack_multiplier: 1.8
-    line: 獸王徹底發狂
+    line: 犬人王徹底發狂
   parts:
     - id: left_claw
-      name: 左前爪
+      name: 腰間太刀
       hp: 1800
       types: [slash]
-      seals: [frenzied_claws] # 破壞後封鎖狂亂連爪
+      seals: [frenzied_claws] # 破壞後封鎖狂亂太刀
       drops:
         - item: king_claw
           chance: 1
     - id: tusk
-      name: 獠牙
+      name: 赤斧
       hp: 2200
       types: [pierce, blunt]
-      weaken: # 破壞後獸王撲咬的傷害降低
+      weaken: # 破壞後躍身劈斬的傷害降低
         - skill: king_pounce
           multiplier: 0.6
       drops:
         - item: king_tusk
           chance: 1
-  last_hit_drop: # 擊倒獸王的角色額外取得
+  last_hit_drop: # 擊倒犬人王的角色額外取得
     item: king_heart
     chance: 1
   rewards:
@@ -144,21 +144,21 @@
     - item: riposte_badge
       chance: 0.25
 
-# 裂牙獸王召喚的幼獸：不在任何樓層的敵人清單中，沒有獎勵，獸王倒地時一併消失。
+# 赤斧犬人王召喚的衛兵：不在任何樓層的敵人清單中，沒有獎勵，犬人王倒地時一併消失。
 - id: fang_cub
-  name: 裂牙幼獸
+  name: 犬人衛兵
   stats:
     hp: 140
     attack: 12
     defense: 2
   weaknesses: [slash]
   moves:
-    - skill: pounce_bite
+    - skill: guard_thrust
       weight: 3
-      telegraph: 幼獸壓低身子，齜牙盯著獵物
-    - skill: sweeping_claw
+      telegraph: 衛兵壓低矛尖，緊盯著獵物
+    - skill: guard_sweep
       weight: 2
-      telegraph: 幼獸揚起前爪，來回撥動
+      telegraph: 衛兵橫握短矛，扭腰蓄力
   rewards:
     exp: 0
     coins: 0

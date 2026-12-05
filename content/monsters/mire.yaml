@@ -42,37 +42,37 @@
     - {item: revive_crystal, chance: 0.04}
 
 - id: mire_queen
-  name: 蝕沼蜈后
+  name: 骸鐮蜈王
   solo: {hp: 0.3, attack: 0.26} # 單人倍率（WLD-14）
   stats: {hp: 46000, attack: 76, defense: 14}
   weaknesses: [slash]
   immune: [stun, paralysis, poison]
   moves:
-    - {skill: scythe_legs, weight: 3, telegraph: 成排鐮足泛起寒光}
-    - {skill: queen_bite, weight: 2, telegraph: 毒顎張開，盯住某人}
+    - {skill: scythe_legs, weight: 3, telegraph: 雙鐮泛起寒光}
+    - {skill: queen_bite, weight: 2, telegraph: 淬毒骨鐮高舉，盯住某人}
   phases:
     - hp_below: 0.6
-      line: 蜈后撐起半身嘶鳴，沼面翻起無數氣泡
+      line: 蜈王撐起半身嘶鳴，沼面翻起無數氣泡
       moves:
-        - {skill: scythe_legs, weight: 3, telegraph: 成排鐮足泛起寒光}
+        - {skill: scythe_legs, weight: 3, telegraph: 雙鐮泛起寒光}
         - {skill: acid_rain, weight: 2, telegraph: 腹節由下而上漲成墨綠, heavy: true}
-        - {skill: brood_call, weight: 2, telegraph: 腹節規律地鼓動, heavy: true}
+        - {skill: brood_call, weight: 2, telegraph: 骨節規律地鼓動, heavy: true}
     - hp_below: 0.25
-      line: 蜈后甲殼迸裂，長軀瘋狂扭動
+      line: 蜈王骨甲迸裂，長軀瘋狂扭動
       moves:
-        - {skill: scythe_legs, weight: 2, telegraph: 成排鐮足泛起寒光}
+        - {skill: scythe_legs, weight: 2, telegraph: 雙鐮泛起寒光}
         - {skill: acid_rain, weight: 1, telegraph: 腹節由下而上漲成墨綠, heavy: true}
-        - {skill: coil_crush, weight: 3, telegraph: 長軀緩緩盤成一圈, heavy: true}
-  enrage: {after: 6000, attack_multiplier: 1.8, line: 蜈后複眼全數轉紅}
+        - {skill: coil_crush, weight: 3, telegraph: 尾端骨槍高高揚起, heavy: true}
+  enrage: {after: 6000, attack_multiplier: 1.8, line: 蜈王眼窩燃起紅光}
   parts:
     - id: mandible
-      name: 毒顎
+      name: 巨鐮
       hp: 3600
       types: [pierce, blunt]
       weaken: [{skill: queen_bite, multiplier: 0.6}]
       drops: [{item: queen_mandible, chance: 1}]
     - id: tail
-      name: 尾節
+      name: 尾槍
       hp: 3200
       types: [slash]
       seals: [coil_crush]
@@ -85,13 +85,13 @@
     - {item: revive_crystal, chance: 0.4}
     - {item: venom_brooch, chance: 0.2}
 
-# 蜈后召喚的幼蟲：不在任何樓層的敵人清單中。
+# 蜈王召喚的幼體：不在任何樓層的敵人清單中。
 - id: mire_larva
-  name: 沼蜈幼蟲
+  name: 骸蜈幼體
   stats: {hp: 240, attack: 22, defense: 4}
   weaknesses: [slash]
   moves:
-    - {skill: venom_spit, weight: 1, telegraph: 幼蟲弓起身子}
-    - {skill: tail_lash, weight: 2, telegraph: 幼蟲扭動尾端}
+    - {skill: venom_spit, weight: 1, telegraph: 幼體弓起身子}
+    - {skill: tail_lash, weight: 2, telegraph: 幼體扭動尾端}
   rewards: {exp: 0, coins: 0}
   drops: []

@@ -6,19 +6,19 @@
 - {id: marsh_scale, name: 沼蜥鱗片, sell_price: 22, kind: material}
 - {id: mist_membrane, name: 霧蝠翼膜, sell_price: 24, kind: material}
 - {id: rust_plate, name: 鏽鎧鐵片, sell_price: 28, kind: material}
-- {id: queen_carapace, name: 蜈后背甲, sell_price: 140, kind: material}
-- {id: queen_mandible, name: 蜈后毒顎, sell_price: 90, kind: material}
-- {id: queen_tail, name: 蜈后尾刺, sell_price: 90, kind: material}
-- {id: queen_venom_sac, name: 蜈后毒囊, sell_price: 240, kind: material}
+- {id: queen_carapace, name: 蜈王骨甲, sell_price: 140, kind: material}
+- {id: queen_mandible, name: 蜈王巨鐮, sell_price: 90, kind: material}
+- {id: queen_tail, name: 蜈王尾槍, sell_price: 90, kind: material}
+- {id: queen_venom_sac, name: 蜈王毒髓, sell_price: 240, kind: material}
 
 # 素材：第 11～15 層
 - {id: ember_gland, name: 蠑螈火腺, sell_price: 36, kind: material}
 - {id: obsidian_shard, name: 黑曜碎塊, sell_price: 40, kind: material}
 - {id: ash_pelt, name: 燼犬焦皮, sell_price: 38, kind: material}
-- {id: colossus_core, name: 巨像爐心, sell_price: 220, kind: material}
-- {id: colossus_crown, name: 燼冠殘片, sell_price: 150, kind: material}
-- {id: colossus_arm, name: 巨像臂岩, sell_price: 150, kind: material}
-- {id: colossus_ember, name: 不滅餘燼, sell_price: 380, kind: material}
+- {id: colossus_core, name: 羊角魔核, sell_price: 220, kind: material}
+- {id: colossus_crown, name: 彎角殘片, sell_price: 150, kind: material}
+- {id: colossus_arm, name: 魔臂堅皮, sell_price: 150, kind: material}
+- {id: colossus_ember, name: 不滅蒼焰, sell_price: 380, kind: material}
 
 # 鱗鋼裝備（第 6～9 層素材製作）
 - {id: scale_sword, name: 鱗鋼單手劍, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: sword_shield, attack: 14, defense: 0, strength: 0, agility: 0}}
@@ -40,4 +40,4 @@
 
 # 樓層 BOSS 飾品（只靠掉落）
 - {id: venom_brooch, name: 毒后胸針, sell_price: 320, rarity: rare, kind: equipment, equipment: {slot: accessory, attack: 0, defense: 0, strength: 0, agility: 3, effects: {dodge_chance: 0.06, sp_regen: 2}}}
-- {id: ember_signet, name: 燼冠印戒, sell_price: 480, rarity: rare, kind: equipment, equipment: {slot: accessory, attack: 0, defense: 0, strength: 4, agility: 0, effects: {parry_attack: {ratio: 0.3, duration: 30}}}}
+- {id: ember_signet, name: 羊角印戒, sell_price: 480, rarity: rare, kind: equipment, equipment: {slot: accessory, attack: 0, defense: 0, strength: 4, agility: 0, effects: {parry_attack: {ratio: 0.3, duration: 30}}}}

@@ -53,24 +53,24 @@
   reward: {exp: 80, coins: 60}
 
 - id: hunt_beetles
-  name: 敲碎硬殼
+  name: 剪除花苞
   category: hunt
-  description: 擊倒岩甲蟲。
+  description: 擊倒噬人花苞。
   goal: {type: kill, target: rock_beetle, count: 5}
   reward: {exp: 100, coins: 80}
 
 - id: hunt_boars
   name: 驅逐野豬
   category: hunt
-  description: 擊倒荊棘野豬。
+  description: 擊倒狂鬃山豬。
   goal: {type: kill, target: thorn_boar, count: 5}
   reward: {exp: 120, coins: 90}
 
 - id: hunt_king
-  name: 裂牙獸王
+  name: 赤斧犬人王
   category: hunt
   requires: [hunt_wolves]
-  description: 擊倒第 1 層第 10 關的裂牙獸王。
+  description: 擊倒第 1 層第 10 關的赤斧犬人王。
   goal: {type: kill, target: fang_king, count: 1}
   reward:
     exp: 200
@@ -86,16 +86,16 @@
   reward: {exp: 40, coins: 60}
 
 - id: gather_shells
-  name: 甲殼收購
+  name: 花萼收購
   category: gather
-  description: 繳交岩甲蟲殼。
+  description: 繳交花苞硬萼。
   goal: {type: deliver, target: beetle_shell, count: 5}
   reward: {exp: 60, coins: 100}
 
 - id: gather_tusks
-  name: 野豬牙收購
+  name: 山豬牙收購
   category: gather
-  description: 繳交荊棘野豬獠牙。
+  description: 繳交狂鬃獠牙。
   goal: {type: deliver, target: boar_tusk, count: 5}
   reward: {exp: 80, coins: 120}
 
@@ -120,10 +120,10 @@
   reward: {exp: 100, coins: 80}
 
 - id: hunt_queen
-  name: 蝕沼蜈后
+  name: 骸鐮蜈王
   category: hunt
   requires: [hunt_king]
-  description: 擊倒第 1 層第 20 關的蝕沼蜈后。
+  description: 擊倒第 1 層第 20 關的骸鐮蜈王。
   goal: {type: kill, target: mire_queen, count: 1}
   reward:
     exp: 500
@@ -132,10 +132,10 @@
       - {item: revive_crystal, quantity: 2}
 
 - id: hunt_colossus
-  name: 燼冠巨像
+  name: 蒼焰羊角魔
   category: hunt
   requires: [hunt_queen]
-  description: 擊倒第 2 層第 10 關的燼冠巨像。
+  description: 擊倒第 2 層第 10 關的蒼焰羊角魔。
   goal: {type: kill, target: cinder_colossus, count: 1}
   reward:
     exp: 1000

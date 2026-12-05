@@ -48,7 +48,7 @@ func (l loadout) party(c *content.Content) []Hero {
 	return heroes
 }
 
-// recommendedParty 是裂牙獸王的推薦配置。
+// recommendedParty 是赤斧犬人王的推薦配置。
 func recommendedParty(c *content.Content) []Hero { return recommended[0].party(c) }
 
 // bossLength 讓推薦隊伍在 seed 下打該層 BOSS，回傳戰鬥長度（tick）與是否獲勝。
