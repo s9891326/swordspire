@@ -88,6 +88,8 @@ export interface Character {
   skills: (Option & { unlock_at: number; unlocked: boolean; equipped: boolean })[];
   /** 劍技欄位數。 */
   skill_slots: number;
+  /** 各能力值的效果說明，由伺服器依遊戲數值產生。 */
+  attribute_help: Record<"strength" | "agility" | "vitality" | "spirit" | "luck", string>;
   /** 各武器的熟練度，包含沒有練過的武器。 */
   proficiencies: { weapon: Option; points: number }[];
   record: CharacterRecord;

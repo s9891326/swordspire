@@ -369,6 +369,15 @@ main,
   margin: var(--space-xs) 0;
 }
 
+#sheet p.attribute-help {
+  margin: 0 0 var(--space-md);
+  font-size: var(--font-sm);
+}
+
+.quest-done {
+  border-top: 1px solid var(--border);
+}
+
 #sheet-skills,
 .profile,
 .cards,
