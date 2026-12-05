@@ -1,0 +1,54 @@
+// 好友 API 與顯示規則：不碰 DOM，供單元測試。關係與能否邀請一律由伺服器判定。
+import type { Friend, FriendList, Invitation, Party } from "./protocol.ts";
+import { stageName } from "./tower.ts";
+
+export type FriendAction = "request" | "accept" | "decline" | "cancel" | "remove";
+
+/** 隊伍人數上限，與伺服器相同；只用來停用邀請按鈕。 */
+const PARTY_SIZE = 6;
+
+async function read(response: Response): Promise<FriendList> {
+  // 代理或伺服器故障時內文可能不是 JSON。
+  const body = (await response.json().catch(() => ({}))) as Partial<FriendList> & { message?: string };
+  if (!response.ok || !body.friends) throw new Error(body.message ?? "無法連到伺服器");
+  return body as FriendList;
+}
+
+export async function fetchFriends(): Promise<FriendList> {
+  return read(await fetch("/api/friends"));
+}
+
+export async function changeFriend(action: FriendAction, name: string): Promise<FriendList> {
+  const response = await fetch(`/api/friends/${action}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  return read(response);
+}
+
+const statusNames = { offline: "離線", town: "在城鎮", party: "組隊中", run: "爬塔中" } as const;
+
+export function friendText(f: Friend): string {
+  const text = `${f.name}・等級 ${f.level}・${f.weapon}`;
+  return f.status ? `${text}（${statusNames[f.status]}）` : text;
+}
+
+/** 不能邀請好友加入隊伍的原因；空字串代表可以邀請。 */
+export function inviteBlock(f: Friend, party: Party | null, connected: boolean): string {
+  if (!connected) return "尚未連線到伺服器";
+  if (!party) return "先在「出發」分頁建立或加入隊伍";
+  if (party.in_battle) return "隊伍戰鬥中";
+  if (party.members.length >= PARTY_SIZE) return "隊伍已滿";
+  if (f.status !== "town") return "好友不在城鎮";
+  return "";
+}
+
+export function invitationText(i: Invitation): string {
+  return `${i.name} 邀請你組隊（起始${stageName(i.floor)}）`;
+}
+
+/** 加入新的組隊邀請；同一位好友的舊邀請被取代。 */
+export function addInvitation(list: Invitation[], next: Invitation): Invitation[] {
+  return [...list.filter((i) => i.name !== next.name), next];
+}

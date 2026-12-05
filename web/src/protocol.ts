@@ -279,7 +279,34 @@ export interface ChatMessage {
   text: string;
 }
 
+/** /api/friends 的一個角色，欄位定義以 internal/account/friend_http.go 為準。 */
+export interface Friend {
+  name: string;
+  level: number;
+  /** 武器名稱。 */
+  weapon: string;
+  /** 只有好友才有線上狀態。 */
+  status?: "offline" | "town" | "party" | "run";
+}
+
+export interface FriendList {
+  friends: Friend[];
+  incoming: Friend[];
+  outgoing: Friend[];
+  max_friends: number;
+}
+
+/** friend.invitation，欄位定義以 internal/party/invite.go 為準。 */
+export interface Invitation {
+  name: string;
+  code: string;
+  floor: number;
+}
+
 export type ServerMessage =
+  | { type: "friend.invitation"; data: Invitation }
+  | { type: "friend.invited"; data: { name: string } }
+  | { type: "friend.changed"; data: Record<string, never> }
   | { type: "chat.messages"; data: Chat }
   | { type: "party.state"; data: PartyState }
   | { type: "party.list"; data: { floor: number; parties: PartySummary[] } }

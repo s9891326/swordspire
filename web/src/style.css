@@ -689,6 +689,7 @@ main,
   font-size: var(--font-lg);
 }
 
+#friend-form,
 #party form,
 #party .actions {
   display: flex;
@@ -698,12 +699,14 @@ main,
   margin: var(--space-md) 0;
 }
 
+.friend-rows,
 #party ul {
   margin: var(--space-md) 0;
   padding: 0;
   list-style: none;
 }
 
+.friend-rows li,
 #party li {
   display: flex;
   flex-wrap: wrap;
@@ -875,7 +878,7 @@ main,
     inset: auto 0 0;
     z-index: 2;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     margin: 0;
     padding: var(--space-md) var(--space-lg) calc(var(--space-md) + env(safe-area-inset-bottom));
     background: var(--bg);

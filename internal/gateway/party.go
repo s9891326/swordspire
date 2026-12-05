@@ -30,6 +30,9 @@ var partyCodes = []struct {
 	{party.ErrNoAttacker, codeNoAttacker},
 	{party.ErrBadMode, codeInvalidData},
 	{party.ErrBadChat, codeInvalidData},
+	{party.ErrOffline, "friend_offline"},
+	{party.ErrBusy, codeFriendBusy},
+	{party.ErrTargetKicked, "party_kicked"},
 }
 
 // handleParty 執行一則 party.* 或 chat.send 訊息；回傳錯誤代表連線應中斷。
@@ -188,12 +191,17 @@ func (s *session) partyResult(ctx context.Context, req request, err error) error
 	return s.fail(ctx, req.Seq, codeInternal, "無法執行組隊操作")
 }
 
-// forwardParty 把隊伍狀態與聊天訊息寫給客戶端。寫入失敗或跟不上進度時中斷連線。
+// forwardParty 把隊伍狀態、聊天訊息與好友通知寫給客戶端。寫入失敗或跟不上進度時中斷連線。
 func (s *session) forwardParty(ctx context.Context) {
 	for state := range s.party.States() {
 		message := response{Type: typePartyState, Data: state}
-		if state.Chat != nil {
+		switch {
+		case state.Chat != nil:
 			message = response{Type: typeChatMessages, Data: state.Chat}
+		case state.Invitation != nil:
+			message = response{Type: typeFriendInvitation, Data: state.Invitation}
+		case state.FriendsChanged:
+			message = response{Type: typeFriendChanged, Data: struct{}{}}
 		}
 		if err := s.write(ctx, message); err != nil {
 			slog.Debug("寫入失敗", "error", err)

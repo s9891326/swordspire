@@ -5,6 +5,7 @@ import { type Attribute, allocate, createCharacter, dismantle, equip, equipmentN
 import { byId, make, reveal } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
 import { rememberFocus } from "./focus.ts";
+import { bindFriends } from "./friendView.ts";
 import { appendLines, clearEarlierStages, clearLines, filterLines, replaceLines } from "./log.ts";
 import { announcement, createNotifier } from "./notice.ts";
 import { isLeader, reasonText } from "./party.ts";
@@ -81,6 +82,8 @@ const notify = createNotifier((next) => {
   byId("notice-close").hidden = canRetry;
 });
 
+const friends = bindFriends({ send, notify, party: () => party, connected });
+
 function fill(select: HTMLSelectElement, choices: Choice[]): void {
   select.replaceChildren(...choices.map((c) => new Option(c.name, c.id)));
 }
@@ -97,6 +100,7 @@ function updateControls(): void {
   for (const select of refillSelects) select.disabled = !catalog || starting;
   renderParty(party, connected(), send);
   showChat(party !== null, connected());
+  friends.render();
   renderDepart();
   if (battle) renderRestPoint(battle);
 }
@@ -317,6 +321,18 @@ function receive(message: ServerMessage): void {
     updateControls();
     return;
   }
+  if (message.type === "friend.invitation") {
+    friends.invited(message.data);
+    return;
+  }
+  if (message.type === "friend.invited") {
+    notify(`已邀請 ${message.data.name}。`, "success");
+    return;
+  }
+  if (message.type === "friend.changed") {
+    friends.refresh(true);
+    return;
+  }
   if (message.type === "chat.messages") {
     receiveChat(message.data);
     return;
@@ -326,6 +342,8 @@ function receive(message: ServerMessage): void {
     // 離開或換隊伍時清掉前一隊的聊天。
     if (message.data.party?.code !== party?.code) clearChat();
     party = message.data.party;
+    // 加入任何隊伍後，手上的組隊邀請作廢。
+    if (party) friends.clearInvitations();
     // 離開隊伍後舊的公開列表可能已過期。
     if (party) byId("party-list").replaceChildren();
     notify(reasonText(message.data));
@@ -383,6 +401,7 @@ function showLogin(): void {
   battle = null;
   party = null;
   clearChat();
+  friends.clear();
   byId("party-list").replaceChildren();
   showCharacter(null);
   byId<HTMLInputElement>("create-name").value = "";
@@ -403,6 +422,8 @@ function connect(): void {
     notify("");
     // 伺服器只記在記憶體，每次連線都送一次偏好。
     sendRefill();
+    // 有待回覆的好友邀請時，分頁按鈕要標示。
+    if (character) friends.refresh(true);
     updateControls();
   });
   ws.addEventListener("message", (event) => {
@@ -420,6 +441,7 @@ function connect(): void {
     battle = null;
     party = null;
     clearChat();
+    friends.clearInvitations();
     byId("party-list").replaceChildren();
     starting = false;
     renderTelegraphs([]);
@@ -558,6 +580,7 @@ bindTownNav((tab) => {
     void loadEnhance();
   }
   if (tab === "quests") void loadQuests();
+  if (tab === "friends") friends.refresh();
 });
 const guide = byId<HTMLDetailsElement>("guide");
 guide.open = loadGuideOpen(storage);
