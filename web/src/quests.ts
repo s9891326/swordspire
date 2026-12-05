@@ -60,13 +60,13 @@ export function questRow(q: Quest): QuestRow {
   };
 }
 
-/** 任務列表：未解鎖的不顯示；可領獎的在前，已完成的在後。 */
-export function questRows(quests: Quest[]): QuestRow[] {
-  const rank = (r: QuestRow) => (r.ready ? 0 : r.done ? 2 : 1);
-  return quests
-    .filter((q) => q.state !== "locked")
-    .map(questRow)
-    .sort((a, b) => rank(a) - rank(b));
+/** 任務分區：未解鎖的不顯示；pending 是進行中與可領獎（可領獎在前），done 是已領獎。 */
+export function questSections(quests: Quest[]): { pending: QuestRow[]; done: QuestRow[] } {
+  const rows = quests.filter((q) => q.state !== "locked").map(questRow);
+  return {
+    pending: rows.filter((r) => !r.done).sort((a, b) => Number(b.ready) - Number(a.ready)),
+    done: rows.filter((r) => r.done),
+  };
 }
 
 /** 目前的新手引導步驟；全部完成時是 null。 */

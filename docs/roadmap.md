@@ -16,6 +16,7 @@
 | M7 玩法改版 | 命名鑄劍、新能力值、百關多層塔 | 單人能在第 1 層穩定推進並開放第 2 層 |
 | M8 介面重整 | 城鎮好找功能、戰鬥結果好讀 | UI-08～10 完成，桌面與手機皆可操作 |
 | M10 社交 | 找得到朋友一起打 | 加好友後能看到對方狀態並邀進隊伍 |
+| M13 試玩回饋二 | 看得懂能力值、背包好找、有聲音 | CHR-08、UI-12～14、PTY-19 完成 |
 
 ## Issue 清單
 
@@ -139,6 +140,15 @@
 | T52 | 稀有怪琥珀角兔 | MON-06 | T50 | [#104](https://github.com/s9891326/swordspire/issues/104) ✅ |
 | T53 | 限時活動魔王霜夜背誓者 | MON-07 | T50 | [#106](https://github.com/s9891326/swordspire/issues/106) ✅ |
 | T54 | 修正閘道測試受稀有怪影響而偶發失敗 | NFR-04 | T52 | [#108](https://github.com/s9891326/swordspire/issues/108) ✅ |
+
+### M13 試玩回饋二
+
+| 代號 | 標題 | 需求 | 相依 | Issue |
+|---|---|---|---|---|
+| T55 | 能力值效果說明與任務分區 | CHR-08、UI-12 | T54 | [#110](https://github.com/s9891326/swordspire/issues/110) ✅ |
+| T56 | 沒有隊伍時從好友清單直接邀請 | PTY-19 | T47 | [#111](https://github.com/s9891326/swordspire/issues/111) |
+| T57 | 圖示背包與道具說明 | UI-13 | T48 | [#112](https://github.com/s9891326/swordspire/issues/112) |
+| T58 | 音效與音量設定 | UI-14 | T48 | [#113](https://github.com/s9891326/swordspire/issues/113) |
 
 ## P2（暫不排程）
 

@@ -2,8 +2,8 @@ package combat
 
 import "math"
 
-// strengthWeight 是傷害公式中每點力量提供的攻擊力。
-const strengthWeight = 2
+// StrengthWeight 是傷害公式中每點力量提供的攻擊力。
+const StrengthWeight = 2
 
 // DamageInput 是傷害公式的各項因子。倍率類欄位不適用時填 1。
 type DamageInput struct {
@@ -19,7 +19,7 @@ type DamageInput struct {
 
 // Damage 依需求的傷害公式計算：乘算結果扣除防禦後四捨五入，最低為 1。
 func Damage(in DamageInput) int {
-	base := float64(in.WeaponAttack + in.Strength*strengthWeight)
+	base := float64(in.WeaponAttack + in.Strength*StrengthWeight)
 	// float64() 強制先捨入乘積，避免部分架構合併乘減而讓結果不同。
 	raw := float64(base * in.Multiplier * in.Affinity * in.Break * in.Critical * in.Variance)
 	return max(1, int(math.Round(raw-float64(in.Defense))))

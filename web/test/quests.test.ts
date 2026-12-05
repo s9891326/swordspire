@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { eventLine } from "../src/character.ts";
 import type { Quest } from "../src/protocol.ts";
-import { currentGuide, questRows } from "../src/quests.ts";
+import { currentGuide, questSections } from "../src/quests.ts";
 
 function quest(id: string, category: Quest["category"], state: Quest["state"]): Quest {
   return {
@@ -16,10 +16,11 @@ function quest(id: string, category: Quest["category"], state: Quest["state"]): 
   };
 }
 
-test("任務列表隱藏未解鎖的，可領獎的在前、已完成的在後", () => {
-  const rows = questRows([quest("a", "guide", "done"), quest("b", "guide", "active"), quest("c", "hunt", "ready"), quest("d", "hunt", "locked")]);
-  assert.deepEqual(rows.map((r) => r.key), ["c", "b", "a"]);
-  assert.equal(rows[1].detail, "擊倒灰脊狼 3/10・獎勵：經驗 40・灰狼獠牙 ×2");
+test("任務分成未完成與已完成，隱藏未解鎖的，可領獎的排最前", () => {
+  const { pending, done } = questSections([quest("a", "guide", "done"), quest("b", "guide", "active"), quest("c", "hunt", "ready"), quest("d", "hunt", "locked")]);
+  assert.deepEqual(pending.map((r) => r.key), ["c", "b"]);
+  assert.deepEqual(done.map((r) => r.key), ["a"]);
+  assert.equal(pending[1].detail, "擊倒灰脊狼 3/10・獎勵：經驗 40・灰狼獠牙 ×2");
 });
 
 test("新手引導指向第一個未完成的引導任務", () => {

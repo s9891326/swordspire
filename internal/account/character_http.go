@@ -77,6 +77,8 @@ type characterBody struct {
 	Forging       int             `json:"forging"`     // 鍛造熟練度
 	Skills        []skillBody     `json:"skills"`      // 目前武器的所有劍技
 	SkillSlots    int             `json:"skill_slots"` // 劍技欄位數
+	// AttributeHelp 是各能力值的效果說明。
+	AttributeHelp attributeHelpBody `json:"attribute_help"`
 	// Proficiencies 是各武器的熟練度，包含沒有練過的武器。
 	Proficiencies []proficiencyBody `json:"proficiencies"`
 	Record        Record            `json:"record"`
@@ -219,6 +221,7 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		Skills:     []skillBody{},
 		Equipment:  []equipmentBody{},
 		SkillSlots: s.content.Character.SkillSlots, Record: sheet.Record,
+		AttributeHelp: attributeHelp(s.content.Rules),
 	}
 	tower := s.content.Rules.Tower
 	if layer := tower.OpenLayers(sheet.UnlockedStages); layer > 1 && sheet.Record.HighestFloor < tower.At(layer, 1) {

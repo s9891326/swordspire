@@ -81,24 +81,29 @@
                 <h3>配點</h3>
                 <div class="attribute">
                   <span id="sheet-strength"></span>
-                  <button type="button" data-attribute="strength" aria-label="力量加一點">＋</button>
+                  <button type="button" data-attribute="strength" aria-label="力量加一點" aria-describedby="help-strength">＋</button>
                 </div>
+                <p id="help-strength" class="attribute-help hint"></p>
                 <div class="attribute">
                   <span id="sheet-agility"></span>
-                  <button type="button" data-attribute="agility" aria-label="敏捷加一點">＋</button>
+                  <button type="button" data-attribute="agility" aria-label="敏捷加一點" aria-describedby="help-agility">＋</button>
                 </div>
+                <p id="help-agility" class="attribute-help hint"></p>
                 <div class="attribute">
                   <span id="sheet-vitality"></span>
-                  <button type="button" data-attribute="vitality" aria-label="體力加一點">＋</button>
+                  <button type="button" data-attribute="vitality" aria-label="體力加一點" aria-describedby="help-vitality">＋</button>
                 </div>
+                <p id="help-vitality" class="attribute-help hint"></p>
                 <div class="attribute">
                   <span id="sheet-spirit"></span>
-                  <button type="button" data-attribute="spirit" aria-label="精神加一點">＋</button>
+                  <button type="button" data-attribute="spirit" aria-label="精神加一點" aria-describedby="help-spirit">＋</button>
                 </div>
+                <p id="help-spirit" class="attribute-help hint"></p>
                 <div class="attribute">
                   <span id="sheet-luck"></span>
-                  <button type="button" data-attribute="luck" aria-label="幸運加一點">＋</button>
+                  <button type="button" data-attribute="luck" aria-label="幸運加一點" aria-describedby="help-luck">＋</button>
                 </div>
+                <p id="help-luck" class="attribute-help hint"></p>
                 <p id="sheet-points"></p>
               </section>
               <section id="town-profile" aria-label="角色資訊"></section>
@@ -148,7 +153,14 @@
             </div>
           </div>
           <div id="town-quests" role="tabpanel" aria-labelledby="tab-town-quests" hidden>
-            <ul id="quest-list" class="cards" aria-label="任務"></ul>
+            <section aria-labelledby="quest-pending-title">
+              <h3 id="quest-pending-title">未完成</h3>
+              <ul id="quest-pending" class="cards" aria-labelledby="quest-pending-title"></ul>
+            </section>
+            <section class="quest-done" aria-labelledby="quest-done-title">
+              <h3 id="quest-done-title">已完成</h3>
+              <ul id="quest-done" class="cards" aria-labelledby="quest-done-title"></ul>
+            </section>
           </div>
           <div id="town-friends" role="tabpanel" aria-labelledby="tab-town-friends" hidden>
             <form id="friend-form">

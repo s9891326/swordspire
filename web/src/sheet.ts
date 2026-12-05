@@ -17,6 +17,9 @@ export function renderSheet(c: Character, actions: SheetActions): void {
   byId("sheet-vitality").textContent = `體力 ${c.vitality}`;
   byId("sheet-spirit").textContent = `精神 ${c.spirit}`;
   byId("sheet-luck").textContent = `幸運 ${c.luck}`;
+  for (const attribute of ["strength", "agility", "vitality", "spirit", "luck"] as const) {
+    byId(`help-${attribute}`).textContent = c.attribute_help[attribute];
+  }
   byId("sheet-points").textContent =
     c.unspent_points > 0 ? `未分配屬性點 ${c.unspent_points}` : "沒有未分配的屬性點，升級後可再分配。";
   byId("sheet-loadout").textContent = loadoutTitle(c);
