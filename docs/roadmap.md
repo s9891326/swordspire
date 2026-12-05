@@ -128,6 +128,7 @@
 | 代號 | 標題 | 需求 | 相依 | Issue |
 |---|---|---|---|---|
 | T48 | 介面改版：緊湊版面與戰鬥上下排 | UI-11 | T47 | [#96](https://github.com/s9891326/swordspire/issues/96) ✅ |
+| T49 | 修正配點時畫面閃爍 | UI-07 | T48 | [#98](https://github.com/s9891326/swordspire/issues/98) ✅ |
 
 ## P2（暫不排程）
 
