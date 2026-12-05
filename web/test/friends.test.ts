@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addInvitation, friendText, inviteBlock } from "../src/friends.ts";
+import { addInvitation, friendText, invitedText, inviteBlock } from "../src/friends.ts";
 import type { Friend, Party } from "../src/protocol.ts";
 
 const friend: Friend = { name: "小雪", level: 3, weapon: "細劍", status: "town" };
@@ -15,15 +15,21 @@ test("好友列顯示狀態，邀請中的對象沒有狀態", () => {
   assert.equal(friendText({ name: "小雪", level: 3, weapon: "細劍" }), "小雪・等級 3・細劍");
 });
 
-test("只有在隊伍中、隊伍可加入且好友在城鎮時能邀請", () => {
+test("隊伍可加入或沒有隊伍，且好友在城鎮時能邀請", () => {
   assert.equal(inviteBlock(friend, party(5), true), "");
   assert.notEqual(inviteBlock(friend, party(1), false), "");
-  assert.notEqual(inviteBlock(friend, null, true), "");
+  assert.equal(inviteBlock(friend, null, true), "");
+  assert.equal(inviteBlock({ ...friend, status: "run" }, null, true), "好友不在城鎮");
   assert.equal(inviteBlock(friend, party(1, true), true), "隊伍戰鬥中");
   assert.equal(inviteBlock(friend, party(6), true), "隊伍已滿");
   for (const status of ["offline", "party", "run"] as const) {
     assert.equal(inviteBlock({ ...friend, status }, party(1), true), "好友不在城鎮");
   }
+});
+
+test("邀請提示說明是否建立了隊伍", () => {
+  assert.equal(invitedText("小雪"), "已邀請 小雪。");
+  assert.equal(invitedText("小雪", true), "已建立私人隊伍並邀請 小雪。");
 });
 
 test("同一位好友的新邀請取代舊的", () => {

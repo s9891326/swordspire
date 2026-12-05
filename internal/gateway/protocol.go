@@ -139,6 +139,11 @@ type friendInvite struct {
 	Name string `json:"name"` // 好友的角色名稱
 }
 
+type friendInvited struct {
+	Name    string `json:"name"`              // 好友的角色名稱
+	Created bool   `json:"created,omitempty"` // 這次邀請同時建立了隊伍
+}
+
 type partyListData struct {
 	Floor   int             `json:"floor"`
 	Parties []party.Summary `json:"parties"`

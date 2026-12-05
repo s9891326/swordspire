@@ -37,11 +37,15 @@ export function friendText(f: Friend): string {
 /** 不能邀請好友加入隊伍的原因；空字串代表可以邀請。 */
 export function inviteBlock(f: Friend, party: Party | null, connected: boolean): string {
   if (!connected) return "尚未連線到伺服器";
-  if (!party) return "先在「出發」分頁建立或加入隊伍";
-  if (party.in_battle) return "隊伍戰鬥中";
-  if (party.members.length >= PARTY_SIZE) return "隊伍已滿";
+  if (party?.in_battle) return "隊伍戰鬥中";
+  if (party && party.members.length >= PARTY_SIZE) return "隊伍已滿";
   if (f.status !== "town") return "好友不在城鎮";
   return "";
+}
+
+/** 邀請送出後的提示；created 代表這次邀請同時建立了隊伍。 */
+export function invitedText(name: string, created = false): string {
+  return created ? `已建立私人隊伍並邀請 ${name}。` : `已邀請 ${name}。`;
 }
 
 export function invitationText(i: Invitation): string {

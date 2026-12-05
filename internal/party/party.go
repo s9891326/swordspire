@@ -96,9 +96,10 @@ type State struct {
 	Reason Reason `json:"reason,omitempty"`
 	// Chat 非 nil 時其他欄位沒有意義。與隊伍狀態共用 channel 以維持先後順序。
 	Chat *Chat `json:"-"`
-	// Invitation 與 FriendsChanged 同樣是獨立的訊息，其他欄位沒有意義。
+	// Invitation、FriendsChanged 與 Invited 同樣是獨立的訊息，其他欄位沒有意義。
 	Invitation     *Invitation `json:"-"`
 	FriendsChanged bool        `json:"-"`
+	Invited        string      `json:"-"` // 建立隊伍時一併邀請成功的好友名稱
 }
 
 // Party 是隊伍目前的內容。
@@ -281,14 +282,7 @@ func (s *Service) Create(c *Client, p Profile, public bool) error {
 	if err := s.canEnter(c); err != nil {
 		return err
 	}
-	code := s.newCode()
-	for s.teams[code] != nil {
-		code = s.newCode()
-	}
-	s.created++
-	t := &team{order: s.created, code: code, public: public, floor: firstFloor, kicked: map[int64]bool{}}
-	s.teams[code] = t
-	s.add(t, c, p)
+	s.add(s.newTeam(public, firstFloor), c, p)
 	return nil
 }
 
@@ -545,6 +539,18 @@ func (s *Service) List(floor int) []Summary {
 }
 
 // 以下方法需持有 s.mu。
+
+// newTeam 登記一支還沒有成員的隊伍。
+func (s *Service) newTeam(public bool, floor int) *team {
+	code := s.newCode()
+	for s.teams[code] != nil {
+		code = s.newCode()
+	}
+	s.created++
+	t := &team{order: s.created, code: code, public: public, floor: floor, kicked: map[int64]bool{}}
+	s.teams[code] = t
+	return t
+}
 
 func (s *Service) canEnter(c *Client) error {
 	if s.clients[c.account] != c {

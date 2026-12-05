@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/s9891326/swordspire/internal/account"
+	"github.com/s9891326/swordspire/internal/party"
 )
 
 // Friends 查詢好友關係。
@@ -36,7 +37,7 @@ func (g *Gateway) FriendsChanged(accountID int64) {
 	g.parties.FriendsChanged(accountID)
 }
 
-// inviteFriend 邀請好友加入自己的隊伍（PTY-18）。
+// inviteFriend 邀請好友加入自己的隊伍（PTY-18）；沒有隊伍時先建立一支（PTY-19）。
 func (s *session) inviteFriend(ctx context.Context, req request) error {
 	friends := s.gateway.opts.Friends
 	if friends == nil {
@@ -56,12 +57,22 @@ func (s *session) inviteFriend(ctx context.Context, req request) error {
 		slog.Error("讀取好友失敗", "account", s.accountID, "error", err)
 		return s.fail(ctx, req.Seq, codeInternal, "無法邀請好友")
 	}
-	// 不在隊伍中時由 Invite 回報；先擋掉爬塔中的好友，組隊系統看不到單人爬塔。
-	if s.gateway.parties.Joined(s.party) && s.gateway.Presence(target) == account.PresenceRun {
+	joined := s.gateway.parties.Joined(s.party)
+	if !joined && (s.fighting() || s.gateway.InRun(s.accountID)) {
+		return s.fail(ctx, req.Seq, codeBattleInProgress, "戰鬥進行中")
+	}
+	// 組隊系統看不到單人爬塔，爬塔中的好友在這裡擋掉。
+	if s.gateway.Presence(target) == account.PresenceRun {
 		return s.fail(ctx, req.Seq, codeFriendBusy, "好友組隊中或爬塔中")
+	}
+	if !joined {
+		// 成功的回應跟在 party.state 之後，由 forwardParty 送出。
+		return s.enterParty(ctx, req, func(p party.Profile) error {
+			return s.gateway.parties.CreateAndInvite(s.party, p, target, data.Name)
+		})
 	}
 	if err := s.gateway.parties.Invite(s.party, target); err != nil {
 		return s.partyResult(ctx, req, err)
 	}
-	return s.write(ctx, response{Type: typeFriendInvited, Data: friendInvite{Name: data.Name}})
+	return s.write(ctx, response{Type: typeFriendInvited, Data: friendInvited{Name: data.Name}})
 }

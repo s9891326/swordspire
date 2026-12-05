@@ -48,8 +48,6 @@ func TestFriendInvite(t *testing.T) {
 	}
 	leader, friend := dial(t, url), dialAs(t, url, friendToken)
 
-	leader.send(`{"type":"friend.invite","seq":1,"data":{"name":"好友"}}`)
-	leader.wantError(1, "not_in_party")
 	leader.send(`{"type":"party.create","seq":2,"data":{}}`)
 	code := leader.partyState().Party.Code
 	leader.send(`{"type":"friend.invite","seq":3,"data":{"name":"路人"}}`)
@@ -93,6 +91,69 @@ func TestFriendInvite(t *testing.T) {
 	}
 	leader.send(`{"type":"friend.invite","seq":8,"data":{"name":"好友"}}`)
 	leader.wantError(8, codeFriendBusy)
+}
+
+func TestFriendInviteWithoutParty(t *testing.T) {
+	friendToken := newToken()
+	friendID, _, _ := strings.Cut(friendToken, ":")
+	var id int64
+	if _, err := fmt.Sscan(friendID, &id); err != nil {
+		t.Fatal(err)
+	}
+	opts := slowTicks
+	opts.Friends = fakeFriends{"好友": id, "離線": 1 << 40}
+	g, url := serve(t, opts)
+	inviterToken := newToken()
+	inviterID, _, _ := strings.Cut(inviterToken, ":")
+	var self int64
+	if _, err := fmt.Sscan(inviterID, &self); err != nil {
+		t.Fatal(err)
+	}
+	inviter, friend := dialAs(t, url, inviterToken), dialAs(t, url, friendToken)
+
+	// 條件不符時不建立隊伍。
+	inviter.send(`{"type":"friend.invite","seq":1,"data":{"name":"路人"}}`)
+	inviter.wantError(1, codeNotFriends)
+	inviter.send(`{"type":"friend.invite","seq":2,"data":{"name":"離線"}}`)
+	inviter.wantError(2, "friend_offline")
+	friend.send(`{"type":"party.create","seq":1,"data":{}}`)
+	friend.partyState()
+	inviter.send(`{"type":"friend.invite","seq":3,"data":{"name":"好友"}}`)
+	inviter.wantError(3, codeFriendBusy)
+	friend.send(`{"type":"party.leave","seq":2,"data":{}}`)
+	friend.partyState()
+
+	inviter.send(`{"type":"friend.invite","seq":4,"data":{"name":"好友"}}`)
+	created := inviter.partyState().Party
+	if created == nil || created.Public || len(created.Members) != 1 || !created.Members[0].Leader {
+		t.Fatalf("隊伍 = %+v", created)
+	}
+	var ack friendInvited
+	inviter.wantType(typeFriendInvited, &ack)
+	var invitation party.Invitation
+	friend.wantType(typeFriendInvitation, &invitation)
+	if ack != (friendInvited{Name: "好友", Created: true}) || invitation.Code != created.Code {
+		t.Fatalf("回應 = %+v，邀請 = %+v", ack, invitation)
+	}
+	friend.send(fmt.Sprintf(`{"type":"party.join","seq":3,"data":{"code":%q}}`, invitation.Code))
+	if got := friend.partyState().Party; got == nil || len(got.Members) != 2 {
+		t.Fatalf("加入後 = %+v", got)
+	}
+	inviter.partyState()
+
+	// 單人爬塔中不能邀請。
+	friend.send(`{"type":"party.leave","seq":4,"data":{}}`)
+	friend.partyState()
+	inviter.partyState()
+	inviter.send(`{"type":"party.leave","seq":5,"data":{}}`)
+	inviter.partyState()
+	inviter.send(`{"type":"battle.start","seq":6,"data":{}}`)
+	inviter.snapshot()
+	inviter.send(`{"type":"friend.invite","seq":7,"data":{"name":"好友"}}`)
+	inviter.wantError(7, codeBattleInProgress)
+	if g.parties.InParty(self) {
+		t.Error("爬塔中不應建立隊伍")
+	}
 }
 
 func TestFriendInviteDisabled(t *testing.T) {
