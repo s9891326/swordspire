@@ -138,6 +138,7 @@
 | T51 | 噬人花苞的果實與部位召喚 | MON-05 | T50 | [#102](https://github.com/s9891326/swordspire/issues/102) ✅ |
 | T52 | 稀有怪琥珀角兔 | MON-06 | T50 | [#104](https://github.com/s9891326/swordspire/issues/104) ✅ |
 | T53 | 限時活動魔王霜夜背誓者 | MON-07 | T50 | [#106](https://github.com/s9891326/swordspire/issues/106) ✅ |
+| T54 | 修正閘道測試受稀有怪影響而偶發失敗 | NFR-04 | T52 | [#108](https://github.com/s9891326/swordspire/issues/108) ✅ |
 
 ## P2（暫不排程）
 
