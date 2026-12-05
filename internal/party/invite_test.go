@@ -46,6 +46,39 @@ func TestInvite(t *testing.T) {
 	}
 }
 
+func TestCreateAndInvite(t *testing.T) {
+	s := NewService(sequence("AAAAAA", "BBBBBB"))
+	c, friend, busy := s.Connect(1), s.Connect(2), s.Connect(3)
+	must(t, s.Create(busy, profile("別隊"), false))
+	p := profile("隊長")
+	p.Floors = []int{11, 21}
+
+	for target, want := range map[int64]error{9: ErrOffline, 3: ErrBusy} {
+		if err := s.CreateAndInvite(c, p, target, "好友"); !errors.Is(err, want) {
+			t.Errorf("target %d err = %v，want %v", target, err, want)
+		}
+		if s.InParty(1) {
+			t.Fatal("條件不符時不應建立隊伍")
+		}
+	}
+
+	must(t, s.CreateAndInvite(c, p, 2, "好友"))
+	created := (<-c.States()).Party
+	if created == nil || created.Public || created.Floor != 21 || created.Members[0].Name != "隊長" || !created.Members[0].Leader {
+		t.Fatalf("隊伍 = %+v", created)
+	}
+	if got := latest(t, c).Invited; got != "好友" {
+		t.Errorf("Invited = %q", got)
+	}
+	got := latest(t, friend).Invitation
+	if got == nil || *got != (Invitation{Name: "隊長", Code: created.Code, Floor: 21}) {
+		t.Fatalf("邀請 = %+v", got)
+	}
+	if err := s.CreateAndInvite(c, p, 2, "好友"); !errors.Is(err, ErrInParty) {
+		t.Errorf("已在隊伍 err = %v", err)
+	}
+}
+
 func TestInviteFullParty(t *testing.T) {
 	s := NewService(nil)
 	clients, _ := group(t, s, MaxMembers, false)

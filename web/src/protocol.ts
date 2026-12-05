@@ -321,7 +321,7 @@ export interface Invitation {
 
 export type ServerMessage =
   | { type: "friend.invitation"; data: Invitation }
-  | { type: "friend.invited"; data: { name: string } }
+  | { type: "friend.invited"; data: { name: string; created?: boolean } }
   | { type: "friend.changed"; data: Record<string, never> }
   | { type: "chat.messages"; data: Chat }
   | { type: "party.state"; data: PartyState }

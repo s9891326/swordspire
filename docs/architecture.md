@@ -96,7 +96,7 @@ migrations/          資料庫 migration
 | C→S | `party.mode` | 在城鎮改自己的戰鬥模式（`mode`：`attack`、`defend`） |
 | C→S | `party.kick` / `party.transfer` / `party.floor` / `party.depart` | 隊長操作：踢人與轉移（`member_id`）、選起始關（`floor`，全塔序號；-1 是限時活動挑戰）、出發 |
 | C→S | `friend.invite` | 邀請好友加入自己的隊伍（`name`） |
-| S→C | `friend.invited` | 邀請已送達（`name`） |
+| S→C | `friend.invited` | 邀請已送達（`name`；同時建立了隊伍時帶 `created`） |
 | S→C | `friend.invitation` | 收到好友的組隊邀請（`name`、`code`、`floor`） |
 | S→C | `friend.changed` | 好友清單有變動，客戶端重新讀取（`data` 是空物件） |
 | C→S / S→C | `party.list` | 查詢公開隊伍（可省略的 `floor` 篩選）；回應用同一個 type |

@@ -200,6 +200,8 @@ func (s *session) forwardParty(ctx context.Context) {
 		switch {
 		case state.Chat != nil:
 			message = response{Type: typeChatMessages, Data: state.Chat}
+		case state.Invited != "":
+			message = response{Type: typeFriendInvited, Data: friendInvited{Name: state.Invited, Created: true}}
 		case state.Invitation != nil:
 			message = response{Type: typeFriendInvitation, Data: state.Invitation}
 		case state.FriendsChanged:

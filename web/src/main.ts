@@ -6,6 +6,7 @@ import { byId, make, reveal } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
 import { rememberFocus } from "./focus.ts";
 import { bindMenu } from "./menu.ts";
+import { invitedText } from "./friends.ts";
 import { bindFriends } from "./friendView.ts";
 import { appendLines, clearEarlierStages, clearLines, filterLines, replaceLines, stayAtBottom } from "./log.ts";
 import { announcement, createNotifier } from "./notice.ts";
@@ -335,7 +336,7 @@ function receive(message: ServerMessage): void {
     return;
   }
   if (message.type === "friend.invited") {
-    notify(`已邀請 ${message.data.name}。`, "success");
+    notify(invitedText(message.data.name, message.data.created), "success");
     return;
   }
   if (message.type === "friend.changed") {

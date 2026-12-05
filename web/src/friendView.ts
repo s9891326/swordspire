@@ -129,6 +129,7 @@ export function bindFriends(host: FriendHost): FriendPanel {
     drawn = key;
     const restore = rememberFocus();
     renderInvitations();
+    byId("friend-invite-hint").hidden = party !== null;
     const incoming = list?.incoming ?? [];
     byId("friend-badge").textContent = String(incoming.length);
     byId("friend-badge").hidden = incoming.length === 0;
