@@ -8,6 +8,7 @@ package narrate
 import (
 	"strconv"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/s9891326/swordspire/internal/combat"
 	"github.com/s9891326/swordspire/internal/content"
@@ -24,6 +25,27 @@ const (
 	System  Category = "system"  // 系統
 )
 
+// Tag 是戰報行的結構化標記，供畫面篩選重點與加強樣式；一行可以有多個。
+type Tag string
+
+// 戰報標記。
+const (
+	TagTelegraph Tag = "telegraph" // 預兆
+	TagParry     Tag = "parry"     // 招架
+	TagDodge     Tag = "dodge"     // 迴避
+	TagInterrupt Tag = "interrupt" // 打斷
+	TagBroken    Tag = "broken"    // 破綻與破防
+	TagSwitch    Tag = "switch"    // 切換
+	TagCritical  Tag = "critical"  // 暴擊
+	TagDefeated  Tag = "defeated"  // 倒地
+	TagRevived   Tag = "revived"   // 起身與復活
+	TagPhase     Tag = "phase"     // BOSS 階段轉換
+	TagEnrage    Tag = "enrage"    // 狂暴
+	TagClear     Tag = "clear"     // 過關
+	TagWipe      Tag = "wipe"      // 全滅
+	TagStage     Tag = "stage"     // 開始新的一關，畫面顯示成分隔標題
+)
+
 // Actor 是戰報需要的參戰者資料。
 type Actor struct {
 	Name        string
@@ -38,6 +60,11 @@ type Line struct {
 	Tick     combat.Tick
 	Category Category
 	Text     string
+	Tags     []Tag
+	// DamageAt 與 DamageLen 是傷害數字在 Text 中的位置，以 UTF-16 碼元計（與瀏覽器字串一致）；
+	// 沒有傷害數字時 DamageLen 為 0。
+	DamageAt  int
+	DamageLen int
 }
 
 // Narrator 依序把一場戰鬥的事件轉成戰報。切換風格時以新的 Narrator 從第一個事件重播。
@@ -71,7 +98,12 @@ func (n *Narrator) Narrate(events []combat.Event) []Line {
 		}
 		text := n.content.Template(n.style, key, n.used[key])
 		n.used[key]++
-		lines = append(lines, Line{Seq: n.seq, Tick: e.Tick, Category: category, Text: fill(text, values)})
+		line := Line{Seq: n.seq, Tick: e.Tick, Category: category, Text: fill(text, values), Tags: n.tags(e)}
+		if before, _, ok := strings.Cut(text, "{damage}"); ok && e.Damage > 0 {
+			line.DamageAt = len(utf16.Encode([]rune(fill(before, values))))
+			line.DamageLen = len(values["damage"])
+		}
+		lines = append(lines, line)
 	}
 	return lines
 }
@@ -214,6 +246,55 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 
 		"marks": marks,
 	}
+}
+
+// tags 回傳事件的戰報標記；只用於會產生文字的事件。
+func (n *Narrator) tags(e combat.Event) []Tag {
+	switch e.Kind {
+	case combat.EventActionStarted:
+		if e.Telegraph != "" {
+			return []Tag{TagTelegraph}
+		}
+	case combat.EventHit:
+		var tags []Tag
+		if e.Critical {
+			tags = append(tags, TagCritical)
+		}
+		if e.Switch {
+			tags = append(tags, TagSwitch)
+		}
+		return tags
+	case combat.EventParried:
+		return []Tag{TagParry}
+	case combat.EventDodged:
+		return []Tag{TagDodge}
+	case combat.EventInterrupted:
+		return []Tag{TagInterrupt}
+	case combat.EventBroken, combat.EventGuardBroken:
+		return []Tag{TagBroken}
+	case combat.EventSwitched:
+		return []Tag{TagSwitch}
+	case combat.EventDefeated:
+		return []Tag{TagDefeated}
+	case combat.EventRevived:
+		return []Tag{TagRevived}
+	case combat.EventItemUsed:
+		if item := n.content.Items[e.ItemID]; item.Consumable != nil && item.Consumable.Effect == content.EffectRevive {
+			return []Tag{TagRevived}
+		}
+	case combat.EventPhaseChanged:
+		return []Tag{TagPhase}
+	case combat.EventEnraged:
+		return []Tag{TagEnrage}
+	case combat.EventStageStarted:
+		return []Tag{TagStage}
+	case combat.EventBattleEnded:
+		if e.Team == n.team {
+			return []Tag{TagClear}
+		}
+		return []Tag{TagWipe}
+	}
+	return nil
 }
 
 func (n *Narrator) statusName(s content.Status) string {

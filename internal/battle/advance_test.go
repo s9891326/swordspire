@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"math/rand/v2"
-	"slices"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -232,7 +232,7 @@ func TestAdvanceInstantReplay(t *testing.T) {
 		t.Fatalf("整備點 = %d %+v", im.Cleared, im.Advance)
 	}
 	replay := snapshot(t, join(t, r, content.StyleMixed)).Lines
-	if !slices.Equal(replay, lines) {
+	if !reflect.DeepEqual(replay, lines) {
 		t.Fatalf("重播不同：\n%+v\n%+v", replay, lines)
 	}
 	var all strings.Builder

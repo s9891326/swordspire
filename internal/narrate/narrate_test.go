@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf16"
 
 	"github.com/s9891326/swordspire/internal/combat"
 	"github.com/s9891326/swordspire/internal/content"
@@ -127,7 +128,7 @@ func TestStyleFallback(t *testing.T) {
 	events := []combat.Event{{Kind: combat.EventBattleEnded, Team: "players"}, {Kind: combat.EventDefeated, ActorID: "a"}}
 	got := New(c, "partial", "players", testActors()).Narrate(events)
 	mixed := New(c, content.StyleMixed, "players", testActors()).Narrate(events)
-	if got[0].Text != "贏了" || got[1] != mixed[1] {
+	if got[0].Text != "贏了" || !reflect.DeepEqual(got[1], mixed[1]) {
 		t.Errorf("got = %+v", got)
 	}
 }
@@ -236,6 +237,53 @@ func TestItemLines(t *testing.T) {
 			if strings.Contains(lines[i].Text, "{") {
 				t.Errorf("未代換：%q", lines[i].Text)
 			}
+		}
+	}
+}
+
+// 標記與傷害數字位置供畫面篩選重點與加強樣式，各風格一致。
+func TestLineTagsAndDamage(t *testing.T) {
+	c := projectContent(t)
+	tests := []struct {
+		name   string
+		event  combat.Event
+		tags   []Tag
+		damage string // 依傷害位置切出的文字
+	}{
+		{"預兆", combat.Event{Kind: combat.EventActionStarted, Command: combat.CommandSkill, ActorID: "w", TargetID: "a", SkillID: "pounce_bite", Telegraph: "後腿蓄力"}, []Tag{TagTelegraph}, ""},
+		{"一般出招", combat.Event{Kind: combat.EventActionStarted, Command: combat.CommandBasicAttack, ActorID: "a", TargetID: "w"}, nil, ""},
+		{"一般命中", combat.Event{Kind: combat.EventHit, ActorID: "a", TargetID: "w", Damage: 31, TargetHP: 31}, nil, "31"},
+		{"暴擊切換", combat.Event{Kind: combat.EventHit, ActorID: "a", TargetID: "w", Damage: 44, Critical: true, Switch: true}, []Tag{TagCritical, TagSwitch}, "44"},
+		{"招架", combat.Event{Kind: combat.EventParried, ActorID: "w", TargetID: "a", SkillID: "sweeping_claw"}, []Tag{TagParry}, ""},
+		{"迴避", combat.Event{Kind: combat.EventDodged, ActorID: "w", TargetID: "a", SkillID: "pounce_bite"}, []Tag{TagDodge}, ""},
+		{"打斷", combat.Event{Kind: combat.EventInterrupted, ActorID: "w", TargetID: "a", SkillID: "pounce_bite"}, []Tag{TagInterrupt}, ""},
+		{"破綻", combat.Event{Kind: combat.EventBroken, ActorID: "w", TargetID: "a"}, []Tag{TagBroken}, ""},
+		{"破防", combat.Event{Kind: combat.EventGuardBroken, ActorID: "a"}, []Tag{TagBroken}, ""},
+		{"切換", combat.Event{Kind: combat.EventSwitched, ActorID: "a", TargetID: "w"}, []Tag{TagSwitch}, ""},
+		{"倒地", combat.Event{Kind: combat.EventDefeated, ActorID: "a"}, []Tag{TagDefeated}, ""},
+		{"起身", combat.Event{Kind: combat.EventRevived, ActorID: "a", TargetHP: 90}, []Tag{TagRevived}, ""},
+		{"階段轉換", combat.Event{Kind: combat.EventPhaseChanged, ActorID: "w", Phase: 2, Line: "長嚎"}, []Tag{TagPhase}, ""},
+		{"狂暴", combat.Event{Kind: combat.EventEnraged, ActorID: "w", Line: "赤紅"}, []Tag{TagEnrage}, ""},
+		{"新的一關", combat.Event{Kind: combat.EventStageStarted, Floor: 2}, []Tag{TagStage}, ""},
+		{"過關", combat.Event{Kind: combat.EventBattleEnded, Team: "players"}, []Tag{TagClear}, ""},
+		{"全滅", combat.Event{Kind: combat.EventBattleEnded, Team: "monsters"}, []Tag{TagWipe}, ""},
+	}
+	for _, tt := range tests {
+		for _, style := range []string{content.StyleBrief, content.StyleMixed, "novel", "live"} {
+			t.Run(tt.name+"/"+style, func(t *testing.T) {
+				lines := New(c, style, "players", testActors()).Narrate([]combat.Event{tt.event})
+				if len(lines) != 1 {
+					t.Fatalf("行數 = %d", len(lines))
+				}
+				got := lines[0]
+				if !slices.Equal(got.Tags, tt.tags) {
+					t.Errorf("標記 = %v，預期 %v", got.Tags, tt.tags)
+				}
+				units := utf16.Encode([]rune(got.Text))
+				if cut := string(utf16.Decode(units[got.DamageAt : got.DamageAt+got.DamageLen])); cut != tt.damage {
+					t.Errorf("傷害位置 = %q，預期 %q（%s）", cut, tt.damage, got.Text)
+				}
+			})
 		}
 	}
 }

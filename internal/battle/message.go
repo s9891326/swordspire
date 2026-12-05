@@ -124,6 +124,11 @@ type Line struct {
 	Tick     int              `json:"tick"`
 	Category narrate.Category `json:"category"`
 	Text     string           `json:"text"`
+	// Tags 是結構化標記，客戶端據此篩選重點與分隔關卡。
+	Tags []narrate.Tag `json:"tags,omitempty"`
+	// DamageAt 與 DamageLen 是傷害數字在 Text 中的位置（UTF-16 碼元）。
+	DamageAt  int `json:"damage_at,omitempty"`
+	DamageLen int `json:"damage_len,omitempty"`
 }
 
 // Intermission 是進入整備點時送給觀看者的內容；Haul 與 Gained 都是觀看者自己的。

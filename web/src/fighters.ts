@@ -37,12 +37,12 @@ function makeCard(): Card {
   const head = make("div", "head");
   const name = make("strong", "name");
   const mode = make("span", "mode");
-  head.append(name, mode);
-  const status = make("div", "status");
+  const status = make("span", "status");
+  head.append(name, status, mode);
   const parts = make("ul", "parts");
   const hp = makeBar("hp", "HP");
   const sp = makeBar("sp", "SP");
-  root.append(head, hp.root, sp.root, parts, status);
+  root.append(head, hp.root, sp.root, parts);
   return { root, name, mode, status, parts, hp, sp };
 }
 
