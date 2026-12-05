@@ -51,7 +51,10 @@ func serve(t *testing.T, opts Options) (*Gateway, string) {
 
 func serveWith(t *testing.T, c *content.Content, characters Characters, opts Options) (*Gateway, string) {
 	t.Helper()
-	g := New(c, newFakeAuth(), characters, opts)
+	// 閘道以隨機種子建房：拿掉稀有怪，參戰者與收穫才固定。改副本，不動呼叫端的內容。
+	quiet := *c
+	quiet.Rules.Tower.Rare = nil
+	g := New(&quiet, newFakeAuth(), characters, opts)
 	srv := httptest.NewServer(g)
 	t.Cleanup(func() {
 		g.Close()
