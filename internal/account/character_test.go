@@ -168,8 +168,8 @@ func TestSettle(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if p.Level != tt.level || p.LevelsGained != tt.gains || p.PointsGained != 4*tt.gains ||
-				sheet.Exp != tt.rest || sheet.UnspentPoints != 4*tt.gains ||
+			if p.Level != tt.level || p.LevelsGained != tt.gains || p.PointsGained != 3*tt.gains ||
+				sheet.Exp != tt.rest || sheet.UnspentPoints != 3*tt.gains ||
 				sheet.Stats.HP != 200+12*(tt.level-1) || sheet.Stats.SP != 100+2*(tt.level-1) {
 				t.Errorf("progress = %+v，sheet = %+v", p, sheet)
 			}

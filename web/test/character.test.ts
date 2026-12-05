@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { equipmentRows, itemCards, levelText, loadoutTitle, profileSections, restLines, settlementLines, skillRows, skillText, statLines } from "../src/character.ts";
+import { equipmentGroups, equipmentRows, itemCards, levelText, loadoutTitle, profileSections, restLines, settlementLines, skillRows, skillText, statLines } from "../src/character.ts";
 import type { Character, Settlement } from "../src/protocol.ts";
 
 const settlement: Settlement = {
@@ -102,6 +102,8 @@ test("裝備卡片與可用操作，停用的按鈕附原因", () => {
       reason: "沒有可拆回的素材，不能分解",
     },
   ]);
+  const gear = equipmentGroups(c);
+  assert.deepEqual([gear.worn.map((r) => r.id), gear.stored.map((r) => r.id)], [[3, 2], [1]]);
 });
 
 test("背包道具卡片列出分類、效果與收購價", () => {

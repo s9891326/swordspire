@@ -110,6 +110,12 @@
 | T38 | 戰鬥與整備點版面、戰報重點篩選 | UI-09 | T45 | [#88](https://github.com/s9891326/swordspire/issues/88) ✅ |
 | T39 | 視覺風格與無障礙 | UI-10 | T37、T38 | [#90](https://github.com/s9891326/swordspire/issues/90) ✅ |
 
+### M9 試玩回饋
+
+| 代號 | 標題 | 需求 | 相依 | Issue |
+|---|---|---|---|---|
+| T46 | 戰報清除先前關卡、每級屬性點調為 3、裝備分區 | CHR-03、CHR-07、UI-09、WLD-14 | T39 | [#92](https://github.com/s9891326/swordspire/issues/92) ✅ |
+
 ## P2（暫不排程）
 
 PTY-13、PTY-14、BOS-09、ITM-07、CRF-07、WLD-08

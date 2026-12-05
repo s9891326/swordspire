@@ -90,7 +90,7 @@
   tower:
     stages_per_layer: 100
     boss_every: 10
-    stats_per_stage: 0.04 # 同一層每往上一關，怪物 HP 與攻擊增加的比例
+    stats_per_stage: 0.03 # 同一層每往上一關，怪物 HP 與攻擊增加的比例
     reward_per_stage: 0.03 # 同一層每往上一關，經驗與晶幣增加的比例
     layers:
       - multiplier: 1 # 整層的基礎倍率；層可另外用 stat_multiplier、stats_per_stage 覆寫怪物的部分
@@ -110,8 +110,8 @@
           - monsters: [fang_king]
           - monsters: [mire_queen]
       - multiplier: 3 # 經驗與晶幣
-        stat_multiplier: 2 # 怪物 HP 與攻擊
-        stats_per_stage: 0.01 # 本層每往上一關怪物 HP 與攻擊增加的比例
+        stat_multiplier: 1.7 # 怪物 HP 與攻擊
+        stats_per_stage: 0.009 # 本層每往上一關怪物 HP 與攻擊增加的比例
         monsters:
           - monsters: [ember_newt]
           - monsters: [obsidian_golem]
@@ -136,7 +136,7 @@
   per_level:
     hp: 12
     sp: 2
-    attribute_points: 4
+    attribute_points: 3
   # 等級 L 升到 L+1 需要 exp_base + exp_step × (L − 1) 經驗。
   level:
     max: 50

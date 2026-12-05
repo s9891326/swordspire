@@ -102,7 +102,14 @@
               <ul id="sheet-skills" aria-label="劍技"></ul>
             </div>
             <div id="hero-gear" role="tabpanel" aria-labelledby="tab-hero-gear" hidden>
-              <ul id="sheet-equipment" class="cards" aria-label="裝備"></ul>
+              <section class="gear-group" aria-labelledby="gear-worn-title">
+                <h3 id="gear-worn-title">身上裝備</h3>
+                <ul id="sheet-equipment" class="cards" aria-labelledby="gear-worn-title"></ul>
+              </section>
+              <section class="gear-group" aria-labelledby="gear-stored-title">
+                <h3 id="gear-stored-title">背包裡的裝備</h3>
+                <ul id="sheet-stored" class="cards" aria-labelledby="gear-stored-title"></ul>
+              </section>
             </div>
             <div id="hero-pack" role="tabpanel" aria-labelledby="tab-hero-pack" hidden>
               <ul id="sheet-items" class="cards" aria-label="道具"></ul>
@@ -231,6 +238,7 @@
         <div id="log-filter" role="group" aria-label="戰報篩選">
           <button type="button" data-log-filter="all" aria-pressed="true">全部</button>
           <button type="button" data-log-filter="key" aria-pressed="false">重點</button>
+          <button type="button" id="log-clear" disabled>清除先前關卡</button>
         </div>
         <div id="log" role="log" aria-label="戰報" tabindex="0" data-filter="all"></div>
       </section>

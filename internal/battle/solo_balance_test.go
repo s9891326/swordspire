@@ -30,18 +30,18 @@ var soloBosses = []soloLoadout{
 	{160, 43, 38, 12, 6}, {170, 45, 40, 12, 6}, {180, 47, 40, 12, 6}, {190, 49, 42, 12, 6}, {200, 50, 42, 12, 6},
 }
 
-// hero 依配置組出全自動戰鬥的單人角色：每升一級的 4 屬性點分給力量 2、敏捷 1、體力 1，
-// 帶起始道具。
+// hero 依配置組出全自動戰鬥的單人角色：每升一級的 3 屬性點約以力量 2、敏捷 1、體力 1 的
+// 比例分配（敏捷與體力各得每級 0.75 點、無條件捨去，其餘給力量），帶起始道具。
 func (l soloLoadout) hero(c *content.Content, weapon string) Hero {
 	h := testHero(c, weapon)
 	n := l.level - 1
 	attrs := c.Rules.Attributes
-	h.HP = c.Character.Base.HP + c.Character.PerLevel.HP*n + n*attrs.VitalityHP
+	h.HP = c.Character.Base.HP + c.Character.PerLevel.HP*n + (n*3/4)*attrs.VitalityHP
 	h.SP = c.Character.Base.SP + c.Character.PerLevel.SP*n
-	h.Strength += 2 * n
-	h.Agility += n
+	h.Strength += 3*n - 2*(n*3/4)
+	h.Agility += n * 3 / 4
 	h.Attack = l.weapon
-	h.Defense = l.armor + n/attrs.VitalityPerDefense
+	h.Defense = l.armor + (n*3/4)/attrs.VitalityPerDefense
 	if weapon == "sword_shield" {
 		h.Defense += l.shield
 		if l.stage < 10 {
