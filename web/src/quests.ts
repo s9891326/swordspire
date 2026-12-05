@@ -1,4 +1,5 @@
 // 任務 API 與顯示文字：不碰 DOM，供單元測試。進度與可否領獎一律由伺服器判定。
+import { num } from "./format.ts";
 import { post } from "./character.ts";
 import type { Character, Quest } from "./protocol.ts";
 
@@ -30,8 +31,8 @@ export function goalText(goal: Quest["goal"]): string {
 
 export function rewardText(reward: Quest["reward"]): string {
   const parts = [
-    ...(reward.exp ? [`經驗 ${reward.exp}`] : []),
-    ...(reward.coins ? [`晶幣 ${reward.coins}`] : []),
+    ...(reward.exp ? [`經驗 ${num(reward.exp)}`] : []),
+    ...(reward.coins ? [`晶幣 ${num(reward.coins)}`] : []),
     ...reward.items.map((s) => `${s.item.name} ×${s.quantity}`),
   ];
   return `獎勵：${parts.join("・")}`;

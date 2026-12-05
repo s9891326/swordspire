@@ -1,5 +1,6 @@
 // 捲動戰報：停在最底端時跟著新訊息捲動，往回捲看時維持原位。
 import { byId, make } from "./dom.ts";
+import { num } from "./format.ts";
 import type { Line } from "./protocol.ts";
 import { isDivider, lineClass, linesFrom, type LogFilter, segments } from "./report.ts";
 
@@ -27,9 +28,20 @@ function updateClear(): void {
 
 function row(line: Line): HTMLElement {
   const element = make(isDivider(line) ? "h4" : "p", lineClass(line));
-  element.append(...segments(line).map((s) => (s.damage ? make("strong", "damage", s.text) : document.createTextNode(s.text))));
+  element.append(...segments(line).map((s) => (s.damage ? make("strong", "damage", num(Number(s.text))) : document.createTextNode(s.text))));
   element.dataset.seq = String(line.seq);
   return element;
+}
+
+/**
+ * 戰報填滿剩餘高度，敵人卡、預兆與整備點一變動它的高度就跟著變。
+ * 變動前停在最底端的話，change 之後仍停在最底端。
+ */
+export function stayAtBottom(change: () => void): void {
+  const log = byId("log");
+  const follow = atBottom(log);
+  change();
+  if (follow) log.scrollTop = log.scrollHeight;
 }
 
 export function appendLines(lines: Line[]): void {

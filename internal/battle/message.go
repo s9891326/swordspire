@@ -98,6 +98,17 @@ type Fighter struct {
 	Act      *Act     `json:"action,omitempty"` // 只在攻擊的前搖與判定中
 	// Parts 是怪物可破壞的部位；沒有部位時省略。
 	Parts []Part `json:"parts,omitempty"`
+	// Strike 是怪物在這一關最近一次有判定結果的攻擊；玩家角色與還沒出手的怪物省略。
+	Strike *Strike `json:"strike,omitempty"`
+}
+
+// Strike 是一次攻擊到目前為止的判定結果。
+type Strike struct {
+	Name     string `json:"name"`
+	TargetID string `json:"target_id,omitempty"` // 打到多名目標時為空
+	Damage   int    `json:"damage"`              // 各段、各目標的傷害合計
+	// Outcome 是 hit、parried 或 dodged；只要有一段命中就是 hit。
+	Outcome string `json:"outcome"`
 }
 
 // Part 是怪物部位的耐久。

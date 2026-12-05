@@ -5,8 +5,9 @@ import { type Attribute, allocate, createCharacter, dismantle, equip, equipmentN
 import { byId, make, reveal } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
 import { rememberFocus } from "./focus.ts";
+import { bindMenu } from "./menu.ts";
 import { bindFriends } from "./friendView.ts";
-import { appendLines, clearEarlierStages, clearLines, filterLines, replaceLines } from "./log.ts";
+import { appendLines, clearEarlierStages, clearLines, filterLines, replaceLines, stayAtBottom } from "./log.ts";
 import { announcement, createNotifier } from "./notice.ts";
 import { isLeader, reasonText } from "./party.ts";
 import { bindParty, renderParty, renderPartyList, renderStartFilter } from "./partyView.ts";
@@ -22,7 +23,7 @@ import { enhance, fetchEnhanceRules, outcomeText } from "./enhance.ts";
 import { renderEnhance } from "./enhanceView.ts";
 import { buy, fetchShop, RequestIds, sellEquipment, sellItem } from "./shop.ts";
 import { renderShop } from "./shopView.ts";
-import { type Anchor, applyMessage, type Battle, cardFighters, continueDelayMs, DEFAULT_STYLE, telegraphs } from "./state.ts";
+import { type Anchor, applyMessage, type Battle, cardFighters, continueDelayMs, DEFAULT_STYLE, monstersText, telegraphs } from "./state.ts";
 import { renderTelegraphs, updateCountdowns } from "./telegraph.ts";
 import { departLines, progressName, setTower } from "./tower.ts";
 import { departNote } from "./town.ts";
@@ -118,7 +119,6 @@ function show(screen: "auth" | "lobby" | "battle"): void {
   byId("auth").hidden = screen !== "auth";
   byId("lobby").hidden = screen !== "lobby";
   byId("battle").hidden = screen !== "battle";
-  byId("floor").hidden = screen !== "battle";
 }
 
 /** 有角色後才需要選戰報風格；登入與建立角色畫面不顯示。 */
@@ -282,6 +282,7 @@ async function save(request: () => Promise<Character>, done = ""): Promise<boole
 
 function renderBattle(current: Battle): void {
   byId("floor").textContent = progressName(current.floor);
+  byId("stage-monsters").textContent = monstersText(current.fighters);
   renderFighters(cardFighters(current), current.you);
   renderTelegraphs(telegraphs(current));
   tickCountdowns();
@@ -362,12 +363,16 @@ function receive(message: ServerMessage): void {
   if (!battle) return;
   anchor = { tick: battle.tick, at: performance.now() };
   if (message.type === "run.intermission") {
-    renderBattle(battle);
+    const current = battle;
+    stayAtBottom(() => renderBattle(current));
     return;
   }
   if (message.type === "battle.events") {
-    renderBattle(battle);
-    appendLines(message.data.lines);
+    const current = battle;
+    stayAtBottom(() => {
+      renderBattle(current);
+      appendLines(message.data.lines);
+    });
     return;
   }
   starting = false;
@@ -390,7 +395,8 @@ function receive(message: ServerMessage): void {
 
 function showUser(name: string): void {
   byId("username").textContent = name;
-  byId("user").hidden = name === "";
+  byId("settings").hidden = name === "";
+  if (name === "") byId<HTMLDetailsElement>("settings").open = false;
 }
 
 /** 放棄目前的連線與戰鬥，回到登入畫面。 */
@@ -596,6 +602,7 @@ filterLines(loadFilter(storage));
 byId("log-clear").addEventListener("click", clearEarlierStages);
 bindParty(send, () => party, () => styleSelect.value);
 bindRest(send);
+bindMenu(byId<HTMLDetailsElement>("settings"));
 bindChat(send);
 
 // 倒數的更新頻率與伺服器 tick 相同。

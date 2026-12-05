@@ -1,8 +1,8 @@
 // 參戰者卡片。卡片只建立一次，之後更新內容，血條的過場動畫才不會中斷。
 import { byId, make } from "./dom.ts";
+import { num } from "./format.ts";
 import type { Fighter } from "./protocol.ts";
-import { modeName, partText, percent, PLAYER_TEAM, statusText } from "./state.ts";
-
+import { lockText, modeName, partText, percent, PLAYER_TEAM, statusText, strikeText } from "./state.ts";
 
 interface Card {
   root: HTMLElement;
@@ -10,6 +10,8 @@ interface Card {
   mode: HTMLElement;
   status: HTMLElement;
   parts: HTMLElement;
+  lock: HTMLElement;
+  strike: HTMLElement;
   hp: Bar;
   sp: Bar;
 }
@@ -42,14 +44,21 @@ function makeCard(): Card {
   const parts = make("ul", "parts");
   const hp = makeBar("hp", "HP");
   const sp = makeBar("sp", "SP");
-  root.append(head, hp.root, sp.root, parts);
-  return { root, name, mode, status, parts, hp, sp };
+  const lock = make("p", "lock");
+  const strike = make("p", "strike");
+  root.append(head, hp.root, sp.root, parts, lock, strike);
+  return { root, name, mode, status, parts, lock, strike, hp, sp };
 }
 
 function setBar(bar: Bar, value: number, max: number): void {
   bar.root.hidden = max <= 0;
   bar.fill.style.width = `${percent(value, max)}%`;
-  bar.value.textContent = `${value}/${max}`;
+  bar.value.textContent = `${num(value)}/${num(max)}`;
+}
+
+function setLine(line: HTMLElement, text: string): void {
+  line.textContent = text;
+  line.hidden = text === "";
 }
 
 export function clearFighters(): void {
@@ -75,6 +84,11 @@ export function renderFighters(fighters: Fighter[], you: string): void {
     card.parts.replaceChildren(
       ...(f.parts ?? []).map((p) => make("li", p.broken ? "part broken" : "part", partText(p))),
     );
+    const enemy = f.team !== PLAYER_TEAM;
+    // 沒在出招時鎖定行留白但佔位，戰報才不會跟著上下跳。
+    card.lock.textContent = lockText(f, fighters);
+    card.lock.hidden = !enemy || f.phase === "defeated" || f.phase === "";
+    setLine(card.strike, enemy ? strikeText(f, fighters) : "");
     card.root.dataset.phase = f.phase;
     card.root.toggleAttribute("data-self", f.id === you);
     if (f.id === you) card.root.setAttribute("aria-current", "true");

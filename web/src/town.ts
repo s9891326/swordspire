@@ -1,4 +1,5 @@
 // 城鎮版面的顯示規則：不碰 DOM，供單元測試。
+import { num } from "./format.ts";
 import type { Character } from "./protocol.ts";
 
 export interface RoleBar {
@@ -19,10 +20,11 @@ export function roleBar(c: Character): RoleBar {
   return {
     title: `${c.name}（${c.weapon.name}）`,
     level: `等級 ${c.level}`,
-    exp: full ? "已滿級" : `經驗 ${c.exp}/${c.exp_next}`,
+    // 無條件捨去，沒升級前不會顯示 100%。
+    exp: full ? "已滿級" : `經驗 ${Math.floor((c.exp / c.exp_next) * 100)}%`,
     expValue: full ? 1 : c.exp,
     expMax: full ? 1 : c.exp_next,
-    coins: `晶幣 ${c.coins}`,
+    coins: `晶幣 ${num(c.coins)}`,
     badge: c.unspent_points > 0 ? `可分配 ${c.unspent_points} 點` : "",
   };
 }

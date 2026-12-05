@@ -53,7 +53,10 @@ export function renderRest(view: RestView): void {
   const potion = byId<HTMLButtonElement>("rest-potion");
   const full = Boolean(view.me && view.me.hp >= view.me.max_hp);
   potion.dataset.have = String(rest.potions);
-  potion.textContent = rest.potions === 0 ? "沒有回復藥水" : `${full ? "HP 已滿" : "喝回復藥水"}（剩 ${rest.potions}）`;
+  const icon = make("span", "icon", "🧪");
+  icon.setAttribute("aria-hidden", "true");
+  const label = rest.potions === 0 ? "沒有回復藥水" : full ? "HP 已滿" : "喝回復藥水";
+  potion.replaceChildren(icon, `${label}（剩 ${rest.potions}）`);
   potion.disabled = !view.connected || full || rest.potions === 0;
   byId("rest-wait").hidden = view.leader;
   byId("rest-actions").hidden = !view.leader;

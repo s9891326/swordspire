@@ -124,6 +124,16 @@ export interface Act {
   impact_tick: number;
 }
 
+/** 怪物最近一次有判定結果的攻擊。 */
+export interface Strike {
+  name: string;
+  /** 打到多名目標時省略。 */
+  target_id?: string;
+  damage: number;
+  /** 只要有一段命中就是 hit。 */
+  outcome: "hit" | "parried" | "dodged";
+}
+
 export interface Fighter {
   id: string;
   name: string;
@@ -139,6 +149,8 @@ export interface Fighter {
   action?: Act;
   /** 怪物可破壞的部位；沒有部位時省略。 */
   parts?: Part[];
+  /** 怪物在這一關最近一次攻擊的結果；還沒出手時省略。 */
+  strike?: Strike;
 }
 
 export interface Part {
