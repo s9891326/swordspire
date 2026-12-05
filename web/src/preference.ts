@@ -1,9 +1,12 @@
 // 記在瀏覽器的偏好。儲存空間無法使用時（隱私模式、封鎖網站資料）改用預設值。
 
 import type { LogFilter } from "./report.ts";
+import type { SoundSettings } from "./sound.ts";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 
+const SOUND_KEY = "swordspire.sound-on";
+const VOLUME_KEY = "swordspire.sound-volume";
 const STYLE_KEY = "swordspire.report-style";
 const REFILL_KEY = "swordspire.auto-refill";
 const GUIDE_KEY = "swordspire.guide-open";
@@ -38,6 +41,27 @@ export function loadRefill(store: () => Store, choices: number[]): number {
 export function saveRefill(store: () => Store, percent: number): void {
   try {
     store().setItem(REFILL_KEY, String(percent));
+  } catch {
+    // 只影響下次開啟時的預設值。
+  }
+}
+
+/** 音效開關與音量（0～100）；沒有記錄或內容不合時是開、50。 */
+export function loadSound(store: () => Store): SoundSettings {
+  try {
+    const saved = store().getItem(VOLUME_KEY);
+    const volume = Number(saved);
+    const valid = saved !== null && saved !== "" && Number.isInteger(volume) && volume >= 0 && volume <= 100;
+    return { on: store().getItem(SOUND_KEY) !== "false", volume: valid ? volume : 50 };
+  } catch {
+    return { on: true, volume: 50 };
+  }
+}
+
+export function saveSound(store: () => Store, sound: SoundSettings): void {
+  try {
+    store().setItem(SOUND_KEY, String(sound.on));
+    store().setItem(VOLUME_KEY, String(sound.volume));
   } catch {
     // 只影響下次開啟時的預設值。
   }

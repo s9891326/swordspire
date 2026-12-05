@@ -25,6 +25,8 @@ import { enhance, fetchEnhanceRules, outcomeText } from "./enhance.ts";
 import { renderEnhance } from "./enhanceView.ts";
 import { buy, fetchShop, RequestIds, sellEquipment, sellItem } from "./shop.ts";
 import { renderShop } from "./shopView.ts";
+import { battleSound } from "./sound.ts";
+import { bindSound } from "./soundView.ts";
 import { type Anchor, applyMessage, type Battle, cardFighters, continueDelayMs, DEFAULT_STYLE, monstersText, telegraphs } from "./state.ts";
 import { renderTelegraphs, updateCountdowns } from "./telegraph.ts";
 import { departLines, EVENT_FLOOR, previewLines, progressName, setTower } from "./tower.ts";
@@ -57,6 +59,7 @@ let recipes: Recipes | null = null;
 let enhanceRules: EnhanceRules | null = null;
 let quests: Quest[] = [];
 const requestIds = new RequestIds();
+const sound = bindSound(storage);
 /** 已送出 battle.start、還沒收到回應。 */
 let starting = false;
 let seq = 0;
@@ -227,13 +230,16 @@ async function loadEnhance(): Promise<void> {
 /** 製作或鑄造；鑄造的結果以訊息列出能力值。 */
 async function forgeOrCraft(recipeId: string, name: string): Promise<void> {
   let done = "";
+  let sword = false;
   await trade(`craft:${recipeId}:${name}`, async (id) => {
     const next = await craft(recipeId, id, name);
     const forged = next.equipment.find((e) => e.id === next.forged_id);
+    sword = forged !== undefined;
     done = forged ? forgedText(forged) : "製作完成。";
     return next;
   });
   if (done) notify(done, "success");
+  if (sword) sound.play(styleSelect.value, "forge");
   await loadRecipes();
 }
 
@@ -247,7 +253,10 @@ async function upgrade(equipmentId: number, direction: string, boosters: number)
     outcome = next.result;
     return next;
   });
-  if (outcome) notify(outcomeText(name, outcome), outcome.success ? "success" : "error");
+  if (outcome) {
+    notify(outcomeText(name, outcome), outcome.success ? "success" : "error");
+    sound.play(styleSelect.value, outcome.success ? "enhanced" : "enhance_failed");
+  }
   await loadEnhance();
 }
 
@@ -369,8 +378,10 @@ function receive(message: ServerMessage): void {
   const started = starting;
   // 重新連線接回戰鬥時，伺服器直接送快照。
   const resumed = battle === null;
+  const cue = battleSound(battle, message);
   battle = applyMessage(battle, message);
   if (!battle) return;
+  if (cue) sound.play(styleSelect.value, cue);
   anchor = { tick: battle.tick, at: performance.now() };
   if (message.type === "run.intermission") {
     const current = battle;
@@ -414,6 +425,7 @@ function showLogin(): void {
   const old = socket;
   socket = null;
   old?.close();
+  sound.stop();
   battle = null;
   party = null;
   clearChat();
