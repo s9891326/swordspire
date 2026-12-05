@@ -1,6 +1,7 @@
 // 城鎮的角色列與「角色」分頁。
 import { equipmentGroups, type EquipmentRow, itemTiles, loadoutTitle, profileSections, skillRows } from "./character.ts";
 import { actionButton, byId, card, fillCards, make } from "./dom.ts";
+import { moveDetail } from "./moveView.ts";
 import { renderPack } from "./packView.ts";
 import type { Character, Slot } from "./protocol.ts";
 import { roleBar } from "./town.ts";
@@ -24,14 +25,20 @@ export function renderSheet(c: Character, actions: SheetActions): void {
   byId("sheet-points").textContent =
     c.unspent_points > 0 ? `未分配屬性點 ${c.unspent_points}` : "沒有未分配的屬性點，升級後可再分配。";
   byId("sheet-loadout").textContent = loadoutTitle(c);
+  byId("sheet-defense").replaceChildren(...c.defense_help.map((line) => make("li", "", line)));
+  const basic = make("li", "skill");
+  basic.append(make("span", "", c.basic_attack.name), moveDetail(c.basic_attack));
   byId("sheet-skills").replaceChildren(
-    ...skillRows(c).map((row) => {
+    basic,
+    ...skillRows(c).map((row, index) => {
       const item = make("li", row.locked ? "skill locked" : "skill");
       const label = make("span", "", row.text);
       if (row.reason) label.append(make("small", "card-reason", row.reason));
       item.append(label);
       const action = row.action;
       if (action) item.append(actionButton(action.label, () => actions.loadout(action.skills), action.disabled));
+      const info = c.skills[index]?.info;
+      if (info) item.append(moveDetail(info));
       return item;
     }),
   );

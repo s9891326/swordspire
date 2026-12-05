@@ -29,7 +29,7 @@ export function enhance(
 export function directionText(d: EnhanceDirection): string {
   const parts = [
     d.attack && `攻擊 +${d.attack}`,
-    d.defense && `防禦 +${d.defense}`,
+    d.defense && `防禦力 +${d.defense}`,
     d.strength && `力量 +${d.strength}`,
     d.agility && `敏捷 +${d.agility}`,
     d.success_penalty && `成功率 −${Math.round(d.success_penalty * 100)}%`,

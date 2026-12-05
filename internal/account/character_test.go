@@ -316,7 +316,9 @@ func TestCharacterHandler(t *testing.T) {
 	check(token, "POST", "/api/character", create, 201, `"name":"小雪"`)
 	check(token, "POST", "/api/character", create, 409, "character_exists")
 	check(token, "GET", "/api/character", "", 200,
-		`"skills":[{"id":"meteor_thrust","name":"流星刺","unlock_at":0,"unlocked":true,"equipped":true},`)
+		`"skills":[{"id":"meteor_thrust","name":"流星刺","unlock_at":0,"unlocked":true,"equipped":true,"info":{"id":"meteor_thrust"`)
+	check("", "GET", "/api/moves", "", 401, "unauthorized")
+	check(token, "GET", "/api/moves", "", 200, `"id":"basic:rapier"`)
 	check(token, "POST", "/api/character/attributes", `{"strength":1}`, 400, "屬性點不足")
 	check(token, "POST", "/api/character/attributes", `{"strength":1.5}`, 400, "invalid_input")
 	c := store[a.ID]

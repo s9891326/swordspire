@@ -56,7 +56,7 @@ func (i Item) Describe() []string {
 		for _, v := range []struct {
 			name  string
 			value int
-		}{{"攻擊", e.Attack}, {"防禦", e.Defense}, {"力量", e.Strength}, {"敏捷", e.Agility}} {
+		}{{"攻擊", e.Attack}, {"防禦力", e.Defense}, {"力量", e.Strength}, {"敏捷", e.Agility}} {
 			if v.value != 0 {
 				out = append(out, fmt.Sprintf("%s %+d", v.name, v.value))
 			}

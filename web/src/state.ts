@@ -109,7 +109,7 @@ const phaseNames: Record<string, string> = {
 
 const modeNames: Record<string, string> = {
   attack: "自動戰鬥",
-  defend: "自動防禦",
+  defend: "自動守備",
 };
 
 export function phaseName(phase: string): string {

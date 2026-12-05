@@ -22,7 +22,7 @@ func attributeHelp(r content.CombatRules) attributeHelpBody {
 	a := r.Attributes
 	vitality := fmt.Sprintf("每 1 點：最大 HP +%d", a.VitalityHP)
 	if a.VitalityPerDefense > 0 {
-		vitality += fmt.Sprintf("；每滿 %d 點防禦 +1", a.VitalityPerDefense)
+		vitality += fmt.Sprintf("；每滿 %d 點防禦力 +1", a.VitalityPerDefense)
 	}
 	return attributeHelpBody{
 		Strength: fmt.Sprintf("每 1 點：傷害公式的攻擊力 +%d。超過 %d 的部分，每點對部位的傷害 +%s%%（無上限）、招架成功後的破綻 +%s 秒（最多 +%s 秒）。",

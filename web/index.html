@@ -107,6 +107,8 @@
                 </div>
                 <p id="help-luck" class="attribute-help hint"></p>
                 <p id="sheet-points"></p>
+                <h3 id="defense-title">防禦力與防禦動作</h3>
+                <ul id="sheet-defense" class="hint" aria-labelledby="defense-title"></ul>
               </section>
               <section id="town-profile" aria-label="角色資訊"></section>
             </div>
@@ -226,7 +228,7 @@
               <label>戰鬥模式
                 <select id="party-mode">
                   <option value="attack">自動戰鬥</option>
-                  <option value="defend">自動防禦</option>
+                  <option value="defend">自動守備</option>
                 </select>
               </label>
               <label>自動補給
@@ -266,7 +268,7 @@
             <label>我的戰鬥模式
               <select id="rest-mode">
                 <option value="attack">自動戰鬥</option>
-                <option value="defend">自動防禦</option>
+                <option value="defend">自動守備</option>
               </select>
             </label>
             <label>自動補給
@@ -299,6 +301,13 @@
         </form>
       </section>
     </main>
+    <div id="move-card" role="dialog" aria-labelledby="move-card-title" hidden>
+      <div class="move-card-head">
+        <strong id="move-card-title"></strong>
+        <button id="move-card-close" type="button">關閉</button>
+      </div>
+      <div id="move-card-body"></div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
