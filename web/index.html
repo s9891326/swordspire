@@ -189,37 +189,43 @@
           <div id="enemies" class="team" aria-label="敵方"></div>
         </div>
         <div id="telegraphs" aria-live="assertive"></div>
-        <div id="log" role="log" aria-label="戰報" tabindex="0"></div>
         <div id="rest" hidden>
           <h3 id="rest-title"></h3>
-          <ul id="rest-haul" aria-label="本趟收穫"></ul>
-          <ul id="rest-next" aria-label="下一關資訊"></ul>
-          <label>我的戰鬥模式
-            <select id="rest-mode">
-              <option value="attack">自動戰鬥</option>
-              <option value="defend">自動防禦</option>
-            </select>
-          </label>
-          <label>自動補給
-            <select id="rest-refill" data-refill></select>
-          </label>
-          <button id="rest-potion" type="button">喝回復藥水</button>
-          <p id="rest-wait" hidden>等待隊長決定繼續或回城。</p>
           <div id="rest-actions">
             <button id="rest-continue" type="button">繼續下一關</button>
             <button id="rest-advance" type="button">連續推進</button>
             <button id="rest-return" type="button">回城</button>
           </div>
+          <p id="rest-wait" hidden>等待隊長決定繼續或回城。</p>
+          <ul id="rest-haul" aria-label="本趟收穫"></ul>
+          <ul id="rest-next" aria-label="下一關資訊"></ul>
+          <div class="rest-options">
+            <label>我的戰鬥模式
+              <select id="rest-mode">
+                <option value="attack">自動戰鬥</option>
+                <option value="defend">自動防禦</option>
+              </select>
+            </label>
+            <label>自動補給
+              <select id="rest-refill" data-refill></select>
+            </label>
+            <button id="rest-potion" type="button">喝回復藥水</button>
+          </div>
         </div>
         <div id="result" hidden>
           <strong id="result-text"></strong>
+          <button id="again" type="button">回到大廳</button>
           <div>
             <ul id="settlement" aria-label="結算"></ul>
             <p id="stats-title" hidden>戰後統計</p>
             <ul id="stats" aria-label="戰後統計"></ul>
           </div>
-          <button id="again" type="button">回到大廳</button>
         </div>
+        <div id="log-filter" role="group" aria-label="戰報篩選">
+          <button type="button" data-log-filter="all" aria-pressed="true">全部</button>
+          <button type="button" data-log-filter="key" aria-pressed="false">重點</button>
+        </div>
+        <div id="log" role="log" aria-label="戰報" tabindex="0" data-filter="all"></div>
       </section>
       <section id="chat" aria-label="隊伍聊天" hidden>
         <div id="chat-log" role="log" aria-label="聊天訊息" tabindex="0"></div>

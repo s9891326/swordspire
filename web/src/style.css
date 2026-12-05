@@ -344,14 +344,15 @@ main,
 .team {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.35rem;
 }
 
 .fighter {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 0.5rem 0.75rem;
+  padding: 0.25rem 0.6rem;
+  line-height: 1.3;
 }
 
 #allies .name {
@@ -377,8 +378,13 @@ main,
 
 .head {
   display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5rem;
+}
+
+.head .mode {
+  margin-left: auto;
 }
 
 .mode,
@@ -386,7 +392,7 @@ main,
 .bar .label,
 .bar .value {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
 }
 
 .bar {
@@ -402,7 +408,7 @@ main,
 }
 
 .track {
-  height: 0.6rem;
+  height: 0.45rem;
   background: var(--bg);
   border-radius: 999px;
   overflow: hidden;
@@ -461,9 +467,26 @@ main,
   font-variant-numeric: tabular-nums;
 }
 
+#log-filter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  margin-bottom: -0.4rem;
+}
+
+#log-filter button {
+  border-radius: 999px;
+}
+
+#log-filter button[aria-pressed="true"] {
+  border-color: var(--ally);
+  color: var(--ally);
+  font-weight: bold;
+}
+
 #log {
-  flex: 1;
-  min-height: 10rem;
+  flex: 1 0 14rem;
+  min-height: 14rem;
   overflow-y: auto;
   overflow-anchor: none;
   background: var(--panel);
@@ -490,6 +513,57 @@ main,
 
 .line.system {
   color: var(--system);
+}
+
+#log[data-filter="key"] .line:not(.key, .divider) {
+  display: none;
+}
+
+/* 關卡分隔標題：兩側橫線。 */
+.line.divider {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.6rem 0 0.35rem;
+  font-size: 0.95rem;
+}
+
+.line.divider::before,
+.line.divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+
+.damage {
+  font-size: 1.15em;
+  font-weight: 800;
+}
+
+/* 招架與破綻以粗體與左側線條（實線／雙線）區分，不只靠顏色。 */
+.line.tag-parry,
+.line.tag-broken {
+  padding-left: 0.5rem;
+  font-weight: bold;
+}
+
+.line.tag-parry {
+  border-left: 4px solid;
+}
+
+.line.tag-broken {
+  border-left: 6px double;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* 內容比畫面高時整個戰鬥畫面捲動，面板不壓縮戰報。 */
+#battle {
+  overflow-y: auto;
+}
+
+#battle > * {
+  flex-shrink: 0;
 }
 
 #result {
@@ -559,14 +633,22 @@ main,
 
 #rest {
   display: grid;
-  gap: 0.6rem;
-  padding: 0.8rem 1rem;
+  gap: 0.4rem;
+  padding: 0.6rem 0.8rem;
   border: 1px solid var(--system);
   border-radius: 0.5rem;
 }
 
-#rest h3 {
+#rest h3,
+#rest p {
   margin: 0;
+}
+
+.rest-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
 }
 
 #rest-haul,
@@ -638,6 +720,10 @@ main,
     flex: 1 0 auto;
   }
 
+  #battle {
+    overflow: visible;
+  }
+
   #auth-form,
   #create-form {
     flex-direction: column;
@@ -683,7 +769,7 @@ main,
   /* 人數多時隊伍卡片在區塊內捲動，預兆與戰報才留在畫面上。 */
   .teams {
     flex: none;
-    max-height: 40dvh;
+    max-height: 30dvh;
     overflow-y: auto;
     align-items: start;
     gap: 0.5rem;
@@ -695,11 +781,10 @@ main,
   }
 
   .fighter {
-    padding: 0.35rem 0.5rem;
+    padding: 0.25rem 0.4rem;
   }
 
   .head {
-    flex-wrap: wrap;
     column-gap: 0.35rem;
   }
 
@@ -715,19 +800,50 @@ main,
 
   #log {
     flex: none;
-    height: max(12rem, 30dvh);
+    height: max(14rem, 40dvh);
   }
 
   #chat-log {
     height: 5rem;
   }
 
-  #rest-mode {
-    display: block;
-    width: 100%;
+  .rest-options,
+  .rest-options label {
+    display: grid;
   }
 
-  #rest-actions button {
-    flex: 1 1 9rem;
+  /* 整備點與結算的操作固定在畫面底部；頁面底部留出同樣的空間。 */
+  body:has(#battle:not([hidden]) #rest:not([hidden]) #rest-actions:not([hidden])) {
+    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
+  }
+
+  body:has(#battle:not([hidden]) #result:not([hidden])) {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+
+  #rest-actions,
+  #again {
+    position: fixed;
+    z-index: 2;
+  }
+
+  #rest-actions {
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+  }
+
+  #rest-continue {
+    grid-column: 1 / -1;
+  }
+
+  #again {
+    inset: auto 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+    background: var(--panel);
+    border-color: var(--ally);
   }
 }

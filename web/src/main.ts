@@ -4,11 +4,11 @@ import { bindChat, clearChat, receiveChat, showChat } from "./chat.ts";
 import { type Attribute, allocate, createCharacter, dismantle, equip, equipmentName, fetchCharacter, setLoadout, settlementLines, statLines } from "./character.ts";
 import { byId, make, reveal } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
-import { appendLines, clearLines, replaceLines } from "./log.ts";
+import { appendLines, clearLines, filterLines, replaceLines } from "./log.ts";
 import { createNotifier } from "./notice.ts";
 import { isLeader, reasonText } from "./party.ts";
 import { bindParty, renderParty, renderPartyList, renderStartFilter } from "./partyView.ts";
-import { loadGuideOpen, loadRefill, loadStyle, saveGuideOpen, saveRefill, saveStyle } from "./preference.ts";
+import { loadFilter, loadGuideOpen, loadRefill, loadStyle, saveFilter, saveGuideOpen, saveRefill, saveStyle } from "./preference.ts";
 import type { Catalog, Character, EnhanceOutcome, EnhanceRules, Option as Choice, Party, Quest, Recipes, ServerMessage, Settlement, ShopItem } from "./protocol.ts";
 import { bindRest, renderRest } from "./restView.ts";
 import { claimQuest, fetchQuests } from "./quests.ts";
@@ -550,6 +550,14 @@ bindTownNav((tab) => {
 const guide = byId<HTMLDetailsElement>("guide");
 guide.open = loadGuideOpen(storage);
 guide.addEventListener("toggle", () => saveGuideOpen(storage, guide.open));
+for (const button of document.querySelectorAll<HTMLButtonElement>("[data-log-filter]")) {
+  button.addEventListener("click", () => {
+    const filter = button.dataset.logFilter === "key" ? "key" : "all";
+    saveFilter(storage, filter);
+    filterLines(filter);
+  });
+}
+filterLines(loadFilter(storage));
 bindParty(send, () => party, () => styleSelect.value);
 bindRest(send);
 bindChat(send);

@@ -153,11 +153,32 @@ export interface Part {
 
 export type Category = "ally" | "enemy" | "warning" | "system";
 
+export type LineTag =
+  | "telegraph"
+  | "parry"
+  | "dodge"
+  | "interrupt"
+  | "broken"
+  | "switch"
+  | "critical"
+  | "defeated"
+  | "revived"
+  | "phase"
+  | "enrage"
+  | "clear"
+  | "wipe"
+  | "stage";
+
 export interface Line {
   seq: number;
   tick: number;
   category: Category;
   text: string;
+  /** 結構化標記；沒有時省略。 */
+  tags?: LineTag[];
+  /** 傷害數字在 text 中的起點與長度；沒有傷害時省略（起點為 0 時也省略起點）。 */
+  damage_at?: number;
+  damage_len?: number;
 }
 
 export interface Update {

@@ -1017,7 +1017,8 @@ func (r *Room) update(player string, fighters []Fighter, lines []narrate.Line) U
 		u.Stats = r.runStats()
 	}
 	for i, l := range lines {
-		u.Lines[i] = Line{Seq: l.Seq, Tick: int(l.Tick), Category: l.Category, Text: l.Text}
+		u.Lines[i] = Line{Seq: l.Seq, Tick: int(l.Tick), Category: l.Category, Text: l.Text,
+			Tags: l.Tags, DamageAt: l.DamageAt, DamageLen: l.DamageLen}
 	}
 	return u
 }

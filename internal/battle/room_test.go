@@ -235,7 +235,8 @@ func TestSetStyle(t *testing.T) {
 		b := brief.Lines[i]
 		different = different || a.Text != b.Text
 		a.Text, b.Text = "", ""
-		if a != b {
+		a.DamageAt, b.DamageAt = 0, 0 // 傷害位置隨句子而不同
+		if !reflect.DeepEqual(a, b) {
 			t.Fatalf("第 %d 行順序或分類不同：%+v %+v", i, a, b)
 		}
 	}
