@@ -121,16 +121,32 @@ export function statLines(stats: Stat[], you: string): string[] {
 
 export const kindNames = { material: "素材", consumable: "消耗品", equipment: "裝備" } as const;
 
-export interface ItemCard {
-  title: string;
-  details: string[];
+export interface ItemTile {
+  id: string;
+  kind: Character["items"][number]["kind"];
+  name: string;
+  /** 格子右下角的持有個數。 */
+  count: string;
+  /** 格子的朗讀名稱。 */
+  label: string;
+  /** 提示框內名稱以下的各行：類別、說明、效果與收購價。 */
+  lines: string[];
 }
 
-/** 背包裡的素材與消耗品，一種一張卡片。 */
-export function itemCards(c: Character): ItemCard[] {
+/** 背包裡的素材與消耗品，一種一格。 */
+export function itemTiles(c: Character): ItemTile[] {
   return c.items.map((i) => ({
-    title: `${i.name} ×${i.quantity}`,
-    details: [kindNames[i.kind], ...(i.stats?.length ? [i.stats.join("・")] : []), i.sell_price > 0 ? `收購價 每個 ${num(i.sell_price)} 晶幣` : "商店不收購"],
+    id: i.id,
+    kind: i.kind,
+    name: i.name,
+    count: num(i.quantity),
+    label: `${i.name} ×${num(i.quantity)}`,
+    lines: [
+      kindNames[i.kind],
+      ...(i.description ? [i.description] : []),
+      ...(i.stats?.length ? [i.stats.join("・")] : []),
+      i.sell_price > 0 ? `收購價 每個 ${num(i.sell_price)} 晶幣` : "商店不收購",
+    ],
   }));
 }
 

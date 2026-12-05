@@ -102,10 +102,11 @@ type namedBody struct {
 
 type itemBody struct {
 	namedBody
-	Kind      content.ItemKind `json:"kind"`
-	Quantity  int              `json:"quantity"`
-	SellPrice int              `json:"sell_price"`      // 商店收購價，0 代表不收購
-	Stats     []string         `json:"stats,omitempty"` // 屬性說明
+	Description string           `json:"description,omitempty"`
+	Kind        content.ItemKind `json:"kind"`
+	Quantity    int              `json:"quantity"`
+	SellPrice   int              `json:"sell_price"`      // 商店收購價，0 代表不收購
+	Stats       []string         `json:"stats,omitempty"` // 屬性說明
 }
 
 type skillBody struct {
@@ -261,7 +262,7 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		if item, ok := s.content.Items[id]; ok {
 			name, kind = item.Name, item.Kind
 		}
-		out.Items = append(out.Items, itemBody{namedBody: namedBody{ID: id, Name: name}, Kind: kind, Quantity: sheet.Items[id], SellPrice: s.content.Items[id].SellPrice, Stats: s.itemStats(id)})
+		out.Items = append(out.Items, itemBody{namedBody: namedBody{ID: id, Name: name}, Description: s.content.Items[id].Description, Kind: kind, Quantity: sheet.Items[id], SellPrice: s.content.Items[id].SellPrice, Stats: s.itemStats(id)})
 	}
 	for i, id := range weapon.SkillIDs {
 		out.Skills = append(out.Skills, skillBody{

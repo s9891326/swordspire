@@ -208,6 +208,7 @@ func TestShopHandler(t *testing.T) {
 	}
 	check("", "GET", "/api/shop", "", 401, "unauthorized")
 	check("", "POST", "/api/shop/buy", `{}`, 401, "unauthorized")
+	check(token, "GET", "/api/character", "", 200, `"description":"`+s.content.Items["healing_potion"].Description+`"`)
 	check(token, "GET", "/api/shop", "", 200, `{"id":"healing_potion","name":"回復藥水","kind":"consumable","price":30,"stats":["回復 HP 40%","解除出血"]}`)
 	check(token, "GET", "/api/shop", "", 200, `"kind":"equipment","slot":"main_hand","price":120`)
 	check(token, "POST", "/api/shop/buy", `{"request_id":"req-00000001","item_id":"healing_potion","quantity":1}`, 400, "晶幣不足")

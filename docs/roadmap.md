@@ -17,6 +17,7 @@
 | M8 介面重整 | 城鎮好找功能、戰鬥結果好讀 | UI-08～10 完成，桌面與手機皆可操作 |
 | M10 社交 | 找得到朋友一起打 | 加好友後能看到對方狀態並邀進隊伍 |
 | M13 試玩回饋二 | 看得懂能力值、背包好找、有聲音 | CHR-08、UI-12～14、PTY-19 完成 |
+| M14 試玩回饋三 | 看得懂招式、武器有取捨、劍技更多 | CHR-09、UI-15、16、CRF-10、CBT-23、24、WLD-15 完成 |
 
 ## Issue 清單
 
@@ -147,8 +148,16 @@
 |---|---|---|---|---|
 | T55 | 能力值效果說明與任務分區 | CHR-08、UI-12 | T54 | [#110](https://github.com/s9891326/swordspire/issues/110) ✅ |
 | T56 | 沒有隊伍時從好友清單直接邀請 | PTY-19 | T47 | [#111](https://github.com/s9891326/swordspire/issues/111) ✅ |
-| T57 | 圖示背包與道具說明 | UI-13 | T48 | [#112](https://github.com/s9891326/swordspire/issues/112) |
+| T57 | 圖示背包與道具說明 | UI-13 | T48 | [#112](https://github.com/s9891326/swordspire/issues/112) ✅ |
 | T58 | 音效與音量設定 | UI-14 | T48 | [#113](https://github.com/s9891326/swordspire/issues/113) |
+
+### M14 試玩回饋三
+
+| 代號 | 標題 | 需求 | 相依 | Issue |
+|---|---|---|---|---|
+| T59 | 劍技說明、戰報招式說明與防禦用詞 | CHR-09、UI-15、UI-16 | T55 | [#116](https://github.com/s9891326/swordspire/issues/116) |
+| T60 | 武器耐久與碎裂、拳頭、整備點換武器 | CRF-10、CBT-23、WLD-15 | T45 | [#117](https://github.com/s9891326/swordspire/issues/117) |
+| T61 | 追加劍技與範圍劍技 | CBT-24 | T59、T60 | [#118](https://github.com/s9891326/swordspire/issues/118) |
 
 ## P2（暫不排程）
 

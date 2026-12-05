@@ -6,6 +6,7 @@ import { byId, make, reveal } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
 import { rememberFocus } from "./focus.ts";
 import { bindMenu } from "./menu.ts";
+import { bindPack } from "./packView.ts";
 import { invitedText } from "./friends.ts";
 import { bindFriends } from "./friendView.ts";
 import { appendLines, clearEarlierStages, clearLines, filterLines, replaceLines, stayAtBottom } from "./log.ts";
@@ -633,6 +634,7 @@ byId("log-clear").addEventListener("click", clearEarlierStages);
 bindParty(send, () => party, () => styleSelect.value);
 bindRest(send);
 bindMenu(byId<HTMLDetailsElement>("settings"));
+bindPack();
 bindChat(send);
 
 // 倒數的更新頻率與伺服器 tick 相同。

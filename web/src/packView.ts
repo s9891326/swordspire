@@ -1,0 +1,91 @@
+// 圖示背包（UI-13）：一種道具一格，滑鼠移上、鍵盤聚焦或點選時顯示說明。
+import type { ItemTile } from "./character.ts";
+import { byId, make } from "./dom.ts";
+import { itemIcon } from "./itemIcon.ts";
+import { placeTip } from "./tooltip.ts";
+
+const svgNS = "http://www.w3.org/2000/svg";
+
+export function renderPack(tiles: ItemTile[]): void {
+  byId("sheet-items").replaceChildren(
+    ...(tiles.length > 0 ? tiles.map(tileElement) : [make("li", "empty", "背包裡沒有素材與消耗品")]),
+  );
+}
+
+function tileElement(tile: ItemTile): HTMLElement {
+  const item = make("li", "item-tile");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.setAttribute("aria-label", tile.label);
+  const icon = itemIcon(tile.id, tile.kind);
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", `item-icon tone-${icon.tone}`);
+  const path = document.createElementNS(svgNS, "path");
+  path.setAttribute("d", icon.path);
+  svg.append(path);
+  const count = make("span", "item-count", tile.count);
+  button.append(svg, count);
+
+  const tip = make("div", "item-tip");
+  tip.id = `item-tip-${tile.id}`;
+  tip.setAttribute("role", "tooltip");
+  tip.hidden = true;
+  tip.append(make("strong", "", tile.name), ...tile.lines.map((line) => make("span", "", line)));
+  button.setAttribute("aria-describedby", tip.id);
+
+  const show = () => {
+    hideTips();
+    tip.hidden = false;
+    position(button, tip);
+  };
+  const hide = () => {
+    tip.hidden = true;
+  };
+  // 觸控放開時也會送出 pointerleave，只讓滑鼠與筆靠移入移出開關。
+  button.addEventListener("pointerenter", (event) => {
+    if (event.pointerType !== "touch") show();
+  });
+  button.addEventListener("pointerleave", (event) => {
+    if (event.pointerType !== "touch") hide();
+  });
+  button.addEventListener("focus", show);
+  button.addEventListener("blur", hide);
+  button.addEventListener("click", show);
+  item.append(button, tip);
+  return item;
+}
+
+function position(anchor: HTMLElement, tip: HTMLElement): void {
+  const view = document.documentElement;
+  const at = placeTip(
+    anchor.getBoundingClientRect(),
+    { width: tip.offsetWidth, height: tip.offsetHeight },
+    { width: view.clientWidth, height: view.clientHeight },
+  );
+  tip.style.left = `${at.left}px`;
+  tip.style.top = `${at.top}px`;
+}
+
+function hideTips(): void {
+  for (const tip of document.querySelectorAll<HTMLElement>(".item-tip:not([hidden])")) tip.hidden = true;
+}
+
+/** 按 Escape 或點格子外收合；捲動與改變視窗大小時跟著格子移動。只需呼叫一次。 */
+export function bindPack(): void {
+  document.addEventListener("click", (event) => {
+    if (!(event.target as Element).closest(".item-tile")) hideTips();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") hideTips();
+  });
+  const follow = () => {
+    for (const tip of document.querySelectorAll<HTMLElement>(".item-tip:not([hidden])")) {
+      const anchor = tip.previousElementSibling;
+      if (anchor instanceof HTMLElement) position(anchor, tip);
+    }
+  };
+  document.addEventListener("scroll", follow, { capture: true, passive: true });
+  window.addEventListener("resize", follow);
+}

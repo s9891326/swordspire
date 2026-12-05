@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { equipmentGroups, equipmentRows, itemCards, levelText, loadoutTitle, profileSections, restLines, settlementLines, skillRows, skillText, statLines } from "../src/character.ts";
+import { equipmentGroups, equipmentRows, itemTiles, levelText, loadoutTitle, profileSections, restLines, settlementLines, skillRows, skillText, statLines } from "../src/character.ts";
 import type { Character, Settlement } from "../src/protocol.ts";
 
 const settlement: Settlement = {
@@ -67,7 +67,7 @@ test("角色狀態文字", () => {
   const c = { level: 3, exp: 5, exp_next: 140, coins: 24, items: [] } as unknown as Character;
   assert.equal(levelText(c), "等級 3・經驗 5/140");
   assert.equal(levelText({ ...c, exp_next: 0 }), "等級 3・已滿級");
-  assert.deepEqual(itemCards(c), []);
+  assert.deepEqual(itemTiles(c), []);
   const skill = { id: "triple_thrust", name: "三連突刺", unlock_at: 20, unlocked: false };
   assert.equal(skillText(skill, 15), "三連突刺（熟練度 15/20）");
   assert.equal(skillText({ ...skill, unlocked: true }, 25), "三連突刺");
@@ -106,16 +106,16 @@ test("裝備卡片與可用操作，停用的按鈕附原因", () => {
   assert.deepEqual([gear.worn.map((r) => r.id), gear.stored.map((r) => r.id)], [[3, 2], [1]]);
 });
 
-test("背包道具卡片列出分類、效果與收購價", () => {
+test("背包格列出個數、朗讀名稱與提示內容", () => {
   const c = {
     items: [
-      { id: "p", name: "回復藥水", kind: "consumable", quantity: 3, sell_price: 10, stats: ["回復 HP 40%"] },
+      { id: "p", name: "回復藥水", kind: "consumable", description: "紅色藥水。", quantity: 3, sell_price: 10, stats: ["回復 HP 40%"] },
       { id: "j", name: "雜物", kind: "material", quantity: 1, sell_price: 0 },
     ],
   } as unknown as Character;
-  assert.deepEqual(itemCards(c), [
-    { title: "回復藥水 ×3", details: ["消耗品", "回復 HP 40%", "收購價 每個 10 晶幣"] },
-    { title: "雜物 ×1", details: ["素材", "商店不收購"] },
+  assert.deepEqual(itemTiles(c), [
+    { id: "p", kind: "consumable", name: "回復藥水", count: "3", label: "回復藥水 ×3", lines: ["消耗品", "紅色藥水。", "回復 HP 40%", "收購價 每個 10 晶幣"] },
+    { id: "j", kind: "material", name: "雜物", count: "1", label: "雜物 ×1", lines: ["素材", "商店不收購"] },
   ]);
 });
 

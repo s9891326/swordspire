@@ -1,6 +1,7 @@
 // 城鎮的角色列與「角色」分頁。
-import { equipmentGroups, type EquipmentRow, itemCards, loadoutTitle, profileSections, skillRows } from "./character.ts";
+import { equipmentGroups, type EquipmentRow, itemTiles, loadoutTitle, profileSections, skillRows } from "./character.ts";
 import { actionButton, byId, card, fillCards, make } from "./dom.ts";
+import { renderPack } from "./packView.ts";
 import type { Character, Slot } from "./protocol.ts";
 import { roleBar } from "./town.ts";
 
@@ -42,7 +43,7 @@ export function renderSheet(c: Character, actions: SheetActions): void {
       return [make("h3", "", section.title), list];
     }),
   );
-  fillCards("sheet-items", itemCards(c).map((item) => card(item.title, item.details)), "背包裡沒有素材與消耗品");
+  renderPack(itemTiles(c));
   const gear = equipmentGroups(c);
   const gearCard = (row: EquipmentRow) => {
     const buttons = row.actions.map((action) => {
