@@ -5,7 +5,7 @@ import { type Attribute, allocate, createCharacter, dismantle, equip, equipmentN
 import { byId, make, reveal } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
 import { rememberFocus } from "./focus.ts";
-import { appendLines, clearLines, filterLines, replaceLines } from "./log.ts";
+import { appendLines, clearEarlierStages, clearLines, filterLines, replaceLines } from "./log.ts";
 import { announcement, createNotifier } from "./notice.ts";
 import { isLeader, reasonText } from "./party.ts";
 import { bindParty, renderParty, renderPartyList, renderStartFilter } from "./partyView.ts";
@@ -570,6 +570,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-log-fil
   });
 }
 filterLines(loadFilter(storage));
+byId("log-clear").addEventListener("click", clearEarlierStages);
 bindParty(send, () => party, () => styleSelect.value);
 bindRest(send);
 bindChat(send);

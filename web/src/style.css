@@ -360,6 +360,19 @@ main,
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* 裝備分頁：身上與背包各自一區，背包用虛線框區分。 */
+.gear-group {
+  border: 1px solid var(--accent-dim);
+  border-radius: var(--radius-md);
+  padding: 0 var(--space-lg);
+  margin: var(--space-lg) 0;
+}
+
+.gear-group + .gear-group {
+  border-style: dashed;
+  border-color: var(--control-border);
+}
+
 .cards .empty,
 .hint {
   color: var(--muted);

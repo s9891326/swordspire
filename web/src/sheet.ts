@@ -1,5 +1,5 @@
 // 城鎮的角色列與「角色」分頁。
-import { equipmentRows, itemCards, loadoutTitle, profileSections, skillRows } from "./character.ts";
+import { equipmentGroups, type EquipmentRow, itemCards, loadoutTitle, profileSections, skillRows } from "./character.ts";
 import { actionButton, byId, card, fillCards, make } from "./dom.ts";
 import type { Character, Slot } from "./protocol.ts";
 import { roleBar } from "./town.ts";
@@ -40,18 +40,17 @@ export function renderSheet(c: Character, actions: SheetActions): void {
     }),
   );
   fillCards("sheet-items", itemCards(c).map((item) => card(item.title, item.details)), "背包裡沒有素材與消耗品");
-  fillCards(
-    "sheet-equipment",
-    equipmentRows(c).map((row) => {
-      const buttons = row.actions.map((action) => {
-        const slot = action.slot;
-        const run = slot === undefined ? () => actions.dismantle(row.id) : () => actions.equip(row.id, slot);
-        return actionButton(action.label, run, action.disabled);
-      });
-      return card(row.title, row.details, buttons, row.reason);
-    }),
-    "沒有裝備",
-  );
+  const gear = equipmentGroups(c);
+  const gearCard = (row: EquipmentRow) => {
+    const buttons = row.actions.map((action) => {
+      const slot = action.slot;
+      const run = slot === undefined ? () => actions.dismantle(row.id) : () => actions.equip(row.id, slot);
+      return actionButton(action.label, run, action.disabled);
+    });
+    return card(row.title, row.details, buttons, row.reason);
+  };
+  fillCards("sheet-equipment", gear.worn.map(gearCard), "身上沒有裝備");
+  fillCards("sheet-stored", gear.stored.map(gearCard), "背包裡沒有裝備");
 }
 
 function renderRoleBar(c: Character): void {

@@ -43,7 +43,7 @@
 
 - id: mire_queen
   name: 蝕沼蜈后
-  solo: {hp: 0.3, attack: 0.28} # 單人倍率（WLD-14）
+  solo: {hp: 0.3, attack: 0.26} # 單人倍率（WLD-14）
   stats: {hp: 46000, attack: 76, defense: 14}
   weaknesses: [slash]
   immune: [stun, paralysis, poison]

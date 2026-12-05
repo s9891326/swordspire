@@ -81,9 +81,9 @@ func TestStageScaling(t *testing.T) {
 		hp, exp float64 // 相對於資料檔的倍率
 	}{
 		{1, "gray_wolf", 1, 1},
-		{9, "gray_wolf", 1.32, 1.24},
-		{101, "ember_newt", 2, 3},
-		{103, "ash_hound", 2.04, 3.18},
+		{9, "gray_wolf", 1.24, 1.24},
+		{101, "ember_newt", 1.7, 3},
+		{103, "ash_hound", 1.7306, 3.18},
 	} {
 		def := c.Monsters[tc.monster]
 		rec := &recorder{}

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadFilter, saveFilter } from "../src/preference.ts";
 import type { Line, LineTag } from "../src/protocol.ts";
-import { isDivider, isKey, lineClass, segments } from "../src/report.ts";
+import { isDivider, isKey, lineClass, linesFrom, segments, stageStart } from "../src/report.ts";
 
 function line(over: Partial<Line> = {}): Line {
   return { seq: 1, tick: 0, category: "ally", text: "阿凱 → 灰脊狼｜31｜HP 31/180", ...over };
@@ -53,4 +53,12 @@ test("戰報篩選預設全部並記住選擇", () => {
   };
   assert.equal(loadFilter(broken), "all");
   saveFilter(broken, "key");
+});
+
+test("清除後只留目前這一關", () => {
+  const lines = [line({ seq: 1, tags: ["stage"] }), line({ seq: 2 }), line({ seq: 3, tags: ["stage"] }), line({ seq: 4 })];
+  assert.equal(stageStart(lines), 3);
+  assert.equal(stageStart([line()]), 0);
+  assert.deepEqual(linesFrom(lines, stageStart(lines)).map((l) => l.seq), [3, 4]);
+  assert.equal(linesFrom(lines, 0).length, 4);
 });

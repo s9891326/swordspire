@@ -25,6 +25,16 @@ export function isDivider(line: Line): boolean {
   return line.tags?.includes("stage") ?? false;
 }
 
+/** 目前這一關從哪一行開始（最後一個分隔標題的序號）；還沒有分隔標題時是 0。 */
+export function stageStart(lines: Line[]): number {
+  return lines.findLast(isDivider)?.seq ?? 0;
+}
+
+/** 清除之後仍要顯示的行。 */
+export function linesFrom(lines: Line[], from: number): Line[] {
+  return lines.filter((line) => line.seq >= from);
+}
+
 export function isKey(line: Line): boolean {
   return line.tags?.some((tag) => KEY_TAGS.has(tag)) ?? false;
 }

@@ -1,13 +1,28 @@
 // 捲動戰報：停在最底端時跟著新訊息捲動，往回捲看時維持原位。
 import { byId, make } from "./dom.ts";
 import type { Line } from "./protocol.ts";
-import { isDivider, lineClass, type LogFilter, segments } from "./report.ts";
+import { isDivider, lineClass, linesFrom, type LogFilter, segments } from "./report.ts";
 
 /** 距離底端在此範圍內視為停在底端（像素）。 */
 const BOTTOM_SLACK = 8;
 
 function atBottom(log: HTMLElement): boolean {
   return log.scrollHeight - log.scrollTop - log.clientHeight <= BOTTOM_SLACK;
+}
+
+/** 玩家清除後，序號小於它的行不再顯示；新的一趟歸零。 */
+let from = 0;
+
+/** 目前這一關的分隔標題。 */
+function currentStage(log: HTMLElement): HTMLElement | undefined {
+  return Array.from(log.querySelectorAll<HTMLElement>(".divider")).at(-1);
+}
+
+/** 目前這一關之前沒有可清除的行時停用清除鈕。 */
+function updateClear(): void {
+  const log = byId("log");
+  const stage = currentStage(log);
+  byId<HTMLButtonElement>("log-clear").disabled = !stage || stage === log.firstElementChild;
 }
 
 function row(line: Line): HTMLElement {
@@ -21,8 +36,9 @@ export function appendLines(lines: Line[]): void {
   if (lines.length === 0) return;
   const log = byId("log");
   const follow = atBottom(log);
-  log.append(...lines.map(row));
+  log.append(...linesFrom(lines, from).map(row));
   if (follow) log.scrollTop = log.scrollHeight;
+  updateClear();
 }
 
 /** 改變戰報內容。往回捲看時讓畫面最上方的那一行（被濾掉時是它之後的第一行）留在原處。 */
@@ -46,7 +62,8 @@ function keepPosition(change: (log: HTMLElement) => void): void {
 
 /** 整批換掉戰報（進場與換風格）。 */
 export function replaceLines(lines: Line[]): void {
-  keepPosition((log) => log.replaceChildren(...lines.map(row)));
+  keepPosition((log) => log.replaceChildren(...linesFrom(lines, from).map(row)));
+  updateClear();
 }
 
 /** 切換「全部」與「重點」；被濾掉的行留在畫面結構中，由樣式隱藏。 */
@@ -58,5 +75,18 @@ export function filterLines(filter: LogFilter): void {
 }
 
 export function clearLines(): void {
+  from = 0;
   byId("log").replaceChildren();
+  updateClear();
+}
+
+/** 清掉目前這一關之前的戰報，只留這一關。換風格重送時同樣不顯示。 */
+export function clearEarlierStages(): void {
+  const stage = currentStage(byId("log"));
+  if (!stage) return;
+  from = Number(stage.dataset.seq);
+  keepPosition((log) => {
+    while (log.firstElementChild && log.firstElementChild !== stage) log.firstElementChild.remove();
+  });
+  updateClear();
 }

@@ -170,6 +170,15 @@ export function equipmentRows(c: Character): EquipmentRow[] {
   return sortedEquipment(c).map(equipmentRow);
 }
 
+/** 裝備分頁分成身上與背包兩區，各自維持 equipmentRows 的順序。 */
+export function equipmentGroups(c: Character): { worn: EquipmentRow[]; stored: EquipmentRow[] } {
+  const sorted = sortedEquipment(c);
+  return {
+    worn: sorted.filter((e) => e.slot).map(equipmentRow),
+    stored: sorted.filter((e) => !e.slot).map(equipmentRow),
+  };
+}
+
 function equipmentRow(e: Equipment): EquipmentRow {
   const actions = equipmentActions(e);
   const details = equipmentDetails(e);
