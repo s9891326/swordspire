@@ -170,9 +170,11 @@ button {
   cursor: pointer;
 }
 
+/* 淡化延後生效：儲存請求很快結束時，按鈕不會暗一下又亮回來。 */
 :disabled {
   opacity: 0.5;
   cursor: default;
+  transition: opacity 0s 0.3s;
 }
 
 :focus-visible {
@@ -190,15 +192,17 @@ button {
   white-space: nowrap;
 }
 
-/* 整頁捲動時訊息黏在畫面頂端。 */
+/* 訊息浮在畫面頂端、不佔版面，出現與消失時內容不會上下跳動。 */
 #notice {
-  position: sticky;
+  position: fixed;
   top: 0.5rem;
-  z-index: 3;
+  inset-inline: var(--space-lg);
+  z-index: 5;
   display: flex;
   align-items: center;
   gap: var(--space-lg);
-  margin: 0 0 var(--space-lg);
+  max-width: 40rem;
+  margin: 0 auto;
   background: var(--panel);
   border: 2px solid var(--enemy);
   border-radius: var(--radius-sm);
