@@ -21,9 +21,9 @@ type MonsterPreview struct {
 	Drops      []string `json:"drops"`      // 可能掉落的道具名稱，含部位與最後一擊掉落
 }
 
-// PreviewStage 回傳第 floor 關（全塔序號）的資訊；超出塔的範圍時 ok 為 false。
+// PreviewStage 回傳第 floor 關（全塔序號，或 content.EventFloor）的資訊；沒有這一關時 ok 為 false。
 func PreviewStage(c *content.Content, floor int) (StagePreview, bool) {
-	stage, ok := c.Rules.Tower.Stage(floor)
+	stage, ok := stageAt(c, floor)
 	if !ok {
 		return StagePreview{}, false
 	}
@@ -40,6 +40,11 @@ func PreviewStage(c *content.Content, floor int) (StagePreview, bool) {
 			m.Weaknesses = append(m.Weaknesses, string(w))
 		}
 		drops := slices.Clone(def.Drops)
+		if floor == content.EventFloor {
+			for _, stack := range c.Rules.EventBoss.FirstKill {
+				drops = append(drops, content.Drop{ItemID: stack.ItemID, Chance: 1})
+			}
+		}
 		for _, p := range def.Parts {
 			drops = append(drops, p.Drops...)
 		}

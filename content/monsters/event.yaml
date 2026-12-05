@@ -1,0 +1,53 @@
+# 限時活動魔王（MON-07）：不在塔裡，開放期間與每日首次擊倒獎勵寫在 rules/combat.yaml 的 event_boss。
+- id: frost_oathbreaker
+  name: 霜夜背誓者
+  solo: {hp: 0.35, attack: 0.4}
+  stats:
+    hp: 26000
+    attack: 60
+    defense: 10
+  weaknesses: [blunt]
+  immune: [stun, paralysis]
+  moves:
+    - skill: oath_cleave
+      weight: 3
+      telegraph: 背誓者拖著結霜的長劍，緩緩抬起手腕
+    - skill: frost_pierce
+      weight: 2
+      telegraph: 劍尖凝出寒芒，直指某人的胸口
+  phases:
+    - hp_below: 0.6
+      line: 背誓者撕下胸前的舊徽記，霜霧從裂開的甲縫中湧出
+      moves:
+        - skill: oath_cleave
+          weight: 3
+          telegraph: 背誓者拖著結霜的長劍，緩緩抬起手腕
+        - skill: frost_pierce
+          weight: 2
+          telegraph: 劍尖凝出寒芒，直指某人的胸口
+        - skill: white_night
+          weight: 2
+          telegraph: 長劍倒插入地，四周的空氣開始凍結
+          heavy: true
+    - hp_below: 0.25
+      line: 背誓者低聲唸出早已作廢的誓詞，雙眼燃起蒼白的光
+      moves:
+        - skill: oath_cleave
+          weight: 2
+          telegraph: 背誓者拖著結霜的長劍，緩緩抬起手腕
+        - skill: white_night
+          weight: 1
+          telegraph: 長劍倒插入地，四周的空氣開始凍結
+          heavy: true
+        - skill: broken_vows
+          weight: 3
+          telegraph: 背誓者雙手握劍，冰屑沿著劍身層層堆疊
+          heavy: true
+  enrage:
+    after: 6000
+    attack_multiplier: 1.8
+    line: 風雪驟然加劇，背誓者不再留任何餘地
+  rewards:
+    exp: 300
+    coins: 200
+  drops: []

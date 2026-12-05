@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/s9891326/swordspire/internal/battle"
+	"github.com/s9891326/swordspire/internal/content"
 )
 
 // catalog 是開戰前客戶端需要的選項。
@@ -23,6 +24,8 @@ type catalog struct {
 	AdvanceStages int `json:"advance_stages"`
 	// StartStages 是所有可能當起始關的關卡資訊（各層的第 1、11、21……關），供出發畫面顯示。
 	StartStages []battle.StagePreview `json:"start_stages"`
+	// Event 是開放中的限時活動魔王；活動期間外省略，畫面不顯示入口。
+	Event *battle.StagePreview `json:"event,omitempty"`
 }
 
 type towerOption struct {
@@ -46,6 +49,11 @@ func (g *Gateway) ServeCatalog(w http.ResponseWriter, _ *http.Request) {
 	for _, floor := range tower.StartStages(all) {
 		if p, ok := battle.PreviewStage(g.content, floor); ok {
 			out.StartStages = append(out.StartStages, p)
+		}
+	}
+	if g.eventOpen() {
+		if p, ok := battle.PreviewStage(g.content, content.EventFloor); ok {
+			out.Event = &p
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(g.content.Weapons)) {

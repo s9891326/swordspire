@@ -56,7 +56,8 @@ type Character struct {
 	// Loadouts 是武器 ID → 配置在劍技欄的劍技；沒有該武器的項目代表使用預設。
 	Loadouts map[string][]string
 	Record   Record // 戰鬥紀錄統計
-	// Counters 是任務進度用的累計次數，鍵是 "kill:怪物 ID" 與 "craft:配方 ID"。
+	// Counters 是累計次數，鍵是 "kill:怪物 ID"、"craft:配方 ID"（任務進度）與
+	// "event:怪物 ID:日期"（限時活動魔王當天的擊倒次數）。
 	Counters map[string]int
 	// Quests 是已領過獎的任務 ID。
 	Quests map[string]bool
@@ -111,6 +112,8 @@ type Gain struct {
 	Kills       map[string]int // 擊倒的怪物 ID → 數量，累計到任務進度
 	// Unlocks 是擊敗樓層 BOSS 而解鎖的起始關（全塔序號）；只會往上調整，不會降低。
 	Unlocks []int
+	// EventKill 表示擊倒了限時活動魔王：當天第一次擊倒另外取得活動獎勵（MON-07）。
+	EventKill bool
 }
 
 // Progress 是套用 Gain 後的變化。
@@ -120,6 +123,8 @@ type Progress struct {
 	PointsGained int
 	Proficiency  int      // 結算後該武器的熟練度
 	Unlocked     []string // 這次解鎖的劍技
+	// Bonus 是當天第一次擊倒活動魔王另外取得的道具；沒有時是 nil。
+	Bonus map[string]int
 }
 
 // Characters 是角色操作，可由多個 goroutine 同時使用。
@@ -243,6 +248,12 @@ func (s *Characters) apply(c *Character, g Gain) Progress {
 	if c.Items == nil {
 		c.Items = map[string]int{}
 	}
+	if g.EventKill {
+		p.Bonus = s.claimEvent(c)
+		for id, n := range p.Bonus {
+			c.Items[id] += n // 活動獎勵只有素材與消耗品
+		}
+	}
 	// 依固定順序處理，裝備掉落的保存順序不隨 map 走訪改變。
 	for _, id := range slices.Sorted(maps.Keys(g.Items)) {
 		def := s.content.Items[id].Equipment
@@ -275,6 +286,30 @@ func (s *Characters) apply(c *Character, g Gain) Progress {
 		}
 	}
 	return p
+}
+
+// claimEvent 記下今天擊倒了活動魔王，當天第一次時回傳活動獎勵。
+// 在保存角色的 transaction 中呼叫，同時進行的兩次擊倒只有一次拿得到。
+func (s *Characters) claimEvent(c *Character) map[string]int {
+	event := s.content.Rules.EventBoss
+	if event == nil {
+		return nil
+	}
+	now := time.Now
+	if s.now != nil {
+		now = s.now
+	}
+	key := counterEvent + event.MonsterID + ":" + event.Day(now())
+	first := c.Counters[key] == 0
+	c.count(key, 1)
+	if !first {
+		return nil
+	}
+	out := map[string]int{}
+	for _, stack := range event.FirstKill {
+		out[stack.ItemID] += stack.Quantity
+	}
+	return out
 }
 
 // expNext 是等級 level 升級需要的經驗，已滿級時為 0。

@@ -43,3 +43,8 @@
   name: 琥珀兔肉
   sell_price: 150 # 高價食材，商店只收購
   kind: material
+
+- id: frost_oath_crystal
+  name: 霜誓結晶
+  sell_price: 300 # 限時活動魔王每日首次擊倒的紀念品
+  kind: material

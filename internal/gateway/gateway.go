@@ -63,6 +63,8 @@ type Options struct {
 	Friends Friends
 	// Metrics 接收連線與戰鬥房間的指標，nil 時不收集。
 	Metrics Recorder
+	// Now 是判斷限時活動期間的時鐘，nil 時使用 time.Now。
+	Now func() time.Time
 }
 
 // Recorder 接收閘道的指標，需可由多個 goroutine 同時呼叫。
@@ -89,7 +91,10 @@ func (o Options) withDefaults() Options {
 	defaults := Options{
 		ReadLimit: 4096, Rate: 5, Burst: 10, MaxDropped: 50,
 		WriteTimeout: 10 * time.Second, PingInterval: 30 * time.Second,
-		TickInterval: battle.TickInterval, Live: o.Live, Metrics: o.Metrics, Friends: o.Friends,
+		TickInterval: battle.TickInterval, Live: o.Live, Metrics: o.Metrics, Friends: o.Friends, Now: o.Now,
+	}
+	if defaults.Now == nil {
+		defaults.Now = time.Now
 	}
 	if defaults.Metrics == nil {
 		defaults.Metrics = noMetrics{}
@@ -160,7 +165,7 @@ type connection struct {
 func New(c *content.Content, auth Authenticator, characters Characters, opts Options) *Gateway {
 	ctx, cancel := context.WithCancel(context.Background())
 	drain, startDrain := context.WithCancel(context.Background())
-	return &Gateway{
+	g := &Gateway{
 		content: c, auth: auth, characters: characters, opts: opts.withDefaults(), ctx: ctx, cancel: cancel,
 		drain: drain, startDrain: startDrain,
 		parties: party.NewService(nil),
@@ -168,7 +173,12 @@ func New(c *content.Content, auth Authenticator, characters Characters, opts Opt
 		trips:   make(map[int64]trip),
 		refills: make(map[int64]int),
 	}
+	g.parties.OfferEvent(g.eventOpen)
+	return g
 }
+
+// eventOpen 回報限時活動魔王現在是否開放挑戰（MON-07）。
+func (g *Gateway) eventOpen() bool { return g.content.Rules.EventBoss.Open(g.opts.Now()) }
 
 // Disconnect 中斷用指定登入建立的連線，在登出時呼叫。
 func (g *Gateway) Disconnect(sessionID string) {
@@ -451,7 +461,7 @@ func (s *session) handle(ctx context.Context, req request) error {
 func (s *session) startBattle(ctx context.Context, req request) error {
 	var data battleStart
 	if err := decodeStrict(req.Data, &data); err != nil {
-		return s.fail(ctx, req.Seq, codeInvalidData, "battle.start 只接受 style")
+		return s.fail(ctx, req.Seq, codeInvalidData, "battle.start 只接受 style 與 event")
 	}
 	if data.Style == "" {
 		data.Style = content.StyleMixed
@@ -465,6 +475,13 @@ func (s *session) startBattle(ctx context.Context, req request) error {
 	if s.gateway.parties.Joined(s.party) {
 		return s.fail(ctx, req.Seq, codeInParty, "組隊中，請由隊長出發")
 	}
+	floor := 1
+	if data.Event {
+		if !s.gateway.eventOpen() {
+			return s.fail(ctx, req.Seq, codeEventClosed, party.ErrEventClosed.Error())
+		}
+		floor = content.EventFloor
+	}
 
 	sheet, err := s.gateway.characters.Get(ctx, s.accountID)
 	if errors.Is(err, account.ErrNoCharacter) {
@@ -476,7 +493,7 @@ func (s *session) startBattle(ctx context.Context, req request) error {
 	}
 
 	hero := s.gateway.hero(s.accountID, sheet)
-	room, seeds, err := s.gateway.newRoom([]battle.Hero{hero}, 1)
+	room, seeds, err := s.gateway.newRoom([]battle.Hero{hero}, floor)
 	if err != nil {
 		slog.Error("建立戰鬥失敗", "error", err)
 		return s.fail(ctx, req.Seq, codeInternal, "無法開始戰鬥")
@@ -518,8 +535,12 @@ func loggable(heroes []battle.Hero) []battle.Hero {
 // newRoom 以新的隨機種子建立戰鬥房間。
 func (g *Gateway) newRoom(heroes []battle.Hero, floor int) (*battle.Room, [2]uint64, error) {
 	seeds := [2]uint64{rand.Uint64(), rand.Uint64()}
+	start := battle.WithFloor(floor)
+	if floor == content.EventFloor {
+		start = battle.WithEventBoss()
+	}
 	room, err := battle.New(g.content, heroes, rand.New(rand.NewPCG(seeds[0], seeds[1])),
-		battle.WithFloor(floor), battle.WithObserver(g.opts.Metrics), g.instant())
+		start, battle.WithObserver(g.opts.Metrics), g.instant())
 	return room, seeds, err
 }
 
@@ -654,7 +675,7 @@ func (g *Gateway) settle(accountID int64, weaponID string) battle.Settle {
 		gain := account.Gain{
 			WeaponID: weaponID, Proficiency: r.Hits,
 			Exp: r.Reward.Exp, Coins: r.Reward.Coins, Items: r.Reward.Items, Used: r.Used, Unlocks: r.Unlocks,
-			Kills: r.Kills,
+			Kills: r.Kills, EventKill: r.EventKill,
 			Record: account.Record{
 				HighestFloor: r.Cleared, Damage: r.Tally.Damage, Taken: r.Tally.Taken,
 				Parries: r.Tally.Parries, Switches: r.Tally.Switches,
@@ -673,13 +694,23 @@ func (g *Gateway) settle(accountID int64, weaponID string) battle.Settle {
 		out := battle.Settlement{
 			Exp: gain.Exp, Coins: gain.Coins, Proficiency: gain.Proficiency,
 			Level: p.Level, LevelsGained: p.LevelsGained, PointsGained: p.PointsGained,
-			Items: g.itemList(gain.Items), Used: g.itemList(gain.Used), Unlocked: []string{},
+			Items: g.itemList(withBonus(gain.Items, p.Bonus)), Used: g.itemList(gain.Used), Unlocked: []string{},
 		}
 		for _, id := range p.Unlocked {
 			out.Unlocked = append(out.Unlocked, g.content.Skills[id].Name)
 		}
 		return out, nil
 	}
+}
+
+// withBonus 回傳 items 加上 bonus 的副本。
+func withBonus(items, bonus map[string]int) map[string]int {
+	out := map[string]int{}
+	maps.Copy(out, items)
+	for id, n := range bonus {
+		out[id] += n
+	}
+	return out
 }
 
 // itemList 依道具 ID 順序列出道具名稱與數量。

@@ -121,6 +121,16 @@
           - monsters: [obsidian_golem, ember_newt]
         bosses:
           - monsters: [cinder_colossus]
+  # 限時活動魔王（MON-07）：每年 start 到 end（含）依 timezone 判斷，從城鎮挑戰。
+  # first_kill 是每個角色每天第一次擊倒另外取得的道具；經驗與晶幣寫在怪物的 rewards。
+  event_boss:
+    monster: frost_oathbreaker
+    start: "12-20"
+    end: "12-31"
+    timezone: Asia/Taipei
+    first_kill:
+      - {item: revive_crystal, quantity: 1}
+      - {item: frost_oath_crystal, quantity: 1}
 - id: character
   # 1 級角色的能力值。
   base:

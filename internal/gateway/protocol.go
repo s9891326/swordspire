@@ -68,6 +68,7 @@ const (
 	codeNoPotion         = "no_potion"      // 沒有回復藥水
 	codePotionChanged    = "potion_changed" // 指令依據的藥水數量已過時
 	codeNotFriends       = "not_friends"
+	codeEventClosed      = "event_closed"
 	codeFriendBusy       = "friend_busy" // 好友組隊中或爬塔中
 	codeInternal         = "internal"
 )
@@ -93,7 +94,8 @@ type errorData struct {
 
 // battleStart 只帶玩家的意圖；角色、怪物、數值與亂數由伺服器決定。
 type battleStart struct {
-	Style string `json:"style"` // 省略時使用混合風格
+	Style string `json:"style"`           // 省略時使用混合風格
+	Event bool   `json:"event,omitempty"` // 挑戰限時活動魔王
 }
 
 type reportStyle struct {

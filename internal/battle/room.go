@@ -117,10 +117,12 @@ type Result struct {
 	Cleared int            // 這次通過的關（全塔序號）；0 代表沒有通過關卡（全滅或回城）
 	Kills   map[string]int // 這一關過關時擊倒的敵人：怪物 ID → 數量，不含召喚的小怪
 	Tally   combat.Tally   // 這一關的戰鬥統計
+	// EventKill 表示擊倒了限時活動魔王，保存時判斷是否為今天第一次。
+	EventKill bool
 }
 
 func (r Result) empty() bool {
-	return r.Reward.Exp == 0 && r.Reward.Coins == 0 && len(r.Reward.Items) == 0 && r.Hits == 0 && len(r.Used) == 0 && len(r.Unlocks) == 0 && r.Cleared == 0 && len(r.Kills) == 0 && r.Tally == (combat.Tally{})
+	return r.Reward.Exp == 0 && r.Reward.Coins == 0 && len(r.Reward.Items) == 0 && r.Hits == 0 && len(r.Used) == 0 && len(r.Unlocks) == 0 && r.Cleared == 0 && !r.EventKill && len(r.Kills) == 0 && r.Tally == (combat.Tally{})
 }
 
 // Settle 保存一位角色的結果並回報變化。每次保存（過關、回城、全滅）每位角色最多呼叫一次；
@@ -133,6 +135,12 @@ type Option func(*Room)
 // WithFloor 設定起始關（全塔序號，見 content.Tower），預設是第 1 關。
 func WithFloor(floor int) Option {
 	return func(r *Room) { r.floor = max(1, floor) }
+}
+
+// WithEventBoss 讓這趟改為挑戰限時活動魔王（MON-07）：只打一關，打完即結束。
+// 活動期間的判斷由呼叫端負責。
+func WithEventBoss() Option {
+	return func(r *Room) { r.floor = content.EventFloor }
 }
 
 // instantTicks 是瞬間結算一關最多推進的 tick 數（約 20 分鐘的戰鬥）。
@@ -347,7 +355,7 @@ func (r *Room) newStage() error {
 		r.fighters = append(r.fighters, f)
 		r.modes[id] = r.chosen[id]
 	}
-	stage, ok := c.Rules.Tower.Stage(r.floor)
+	stage, ok := stageAt(c, r.floor)
 	if !ok {
 		return fmt.Errorf("建立戰鬥房間：第 %d 關%w", r.floor, ErrNoFloor)
 	}
@@ -397,6 +405,18 @@ func (r *Room) newStage() error {
 	r.strikes = newStrikes()
 	r.last = nil
 	return nil
+}
+
+// stageAt 回傳第 floor 關的內容：活動挑戰（content.EventFloor）是只有活動魔王的一關，不套用塔的倍率。
+func stageAt(c *content.Content, floor int) (content.Stage, bool) {
+	if floor != content.EventFloor {
+		return c.Rules.Tower.Stage(floor)
+	}
+	event := c.Rules.EventBoss
+	if event == nil {
+		return content.Stage{}, false
+	}
+	return content.Stage{MonsterIDs: []string{event.MonsterID}, Boss: true, StatScale: 1, RewardScale: 1}, true
 }
 
 // stageMonsters 回傳這一關實際出場的敵人：非 BOSS 關依稀有怪的機率在最後多一隻（MON-06）。
@@ -773,22 +793,24 @@ func (r *Room) bossDrops(victory bool) (parts []content.Drop, lastHits map[strin
 
 // endStage 在一關分出勝負時結算。過關：經驗、熟練度與消耗的道具立即入帳，晶幣與掉落
 // 進入本趟收穫，進入整備點（全員離線時直接回城）。全滅：失去全部素材與一半晶幣，這趟結束。
+// 活動挑戰只有一關：勝利時獎勵全部立即入帳，這趟結束。
 // 進入整備點時可能遇到關卡間事件；連續推進中沒有停下的理由時直接開打下一關。
 func (r *Room) endStage(ctx context.Context, victory bool) {
 	results := make([]Result, len(r.players))
 	defeated := r.defeated()
 	partDrops, lastHits := r.bossDrops(victory)
+	event := r.floor == content.EventFloor
 	tallies := combat.Tallies(r.events[r.stageFrom:])
 	for i, id := range r.players {
 		results[i] = Result{Victory: victory, Wiped: !victory, Hits: r.hits[id], Used: r.spent(id), Tally: tallies[id]}
 		if victory {
-			results[i].Cleared = r.floor
 			results[i].Kills = map[string]int{}
 			for _, def := range defeated {
 				results[i].Kills[def.ID]++
 			}
 		}
-		if victory {
+		if victory && !event {
+			results[i].Cleared = r.floor
 			results[i].Unlocks = r.content.Rules.Tower.Unlocks(r.floor) // 所有參戰者都解鎖，倒地的也算
 			r.noteOpened(id, results[i].Unlocks)
 		}
@@ -806,6 +828,10 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 				reward.Items[d.ItemID]++
 			}
 		}
+		if event {
+			results[i].Reward, results[i].EventKill = reward, true
+			continue
+		}
 		results[i].Reward.Exp = reward.Exp
 		r.haul[id].Add(reward)
 		state, _ := r.battle.State(id)
@@ -817,7 +843,7 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 			results[i].Reward.Coins, results[i].Reward.Items = kept.Coins, kept.Items
 		}
 	}
-	saved := r.save(ctx, results, !victory)
+	saved := r.save(ctx, results, !victory || event)
 	for i, id := range r.players {
 		r.gained[id] = saved[i]
 	}
@@ -832,6 +858,8 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 		}
 		r.push = nil
 		r.finishRun(false)
+	case event:
+		r.finishRun(true)
 	case r.deserted():
 		r.leave(ctx, true)
 	default:
