@@ -30,13 +30,16 @@ const (
 `
 	testItems = `- id: fang
   name: 狼牙
+  description: 測試用
   kind: material
 - id: tonic
   name: 藥水
+  description: 測試用
   kind: consumable
   consumable: {effect: heal, ratio: 0.5, windup: 5, recovery: 3, cooldown: 80}
 - id: blade
   name: 短刃
+  description: 測試用
   kind: equipment
   equipment: {slot: main_hand, weapon: fang_blade, attack: 10, defense: 0, strength: 0, agility: 0}
 `
@@ -179,10 +182,10 @@ func TestLoad(t *testing.T) {
 			Forging:      ForgingRules{Naming: defaultNaming},
 		},
 		Items: map[string]Item{
-			"fang": {ID: "fang", Name: "狼牙", Kind: KindMaterial, Rarity: RarityCommon},
-			"tonic": {ID: "tonic", Name: "藥水", Kind: KindConsumable, Rarity: RarityCommon,
+			"fang": {ID: "fang", Name: "狼牙", Description: "測試用", Kind: KindMaterial, Rarity: RarityCommon},
+			"tonic": {ID: "tonic", Name: "藥水", Description: "測試用", Kind: KindConsumable, Rarity: RarityCommon,
 				Consumable: &Consumable{Effect: EffectHeal, Ratio: 0.5, Windup: 5, Recovery: 3, Cooldown: 80}},
-			"blade": {ID: "blade", Name: "短刃", Kind: KindEquipment, Rarity: RarityCommon,
+			"blade": {ID: "blade", Name: "短刃", Description: "測試用", Kind: KindEquipment, Rarity: RarityCommon,
 				Equipment: &Equipment{Slot: SlotMainHand, WeaponID: "fang_blade", Attack: 10}},
 		},
 		Monsters: map[string]Monster{"wolf": {
@@ -369,58 +372,63 @@ func TestLoadErrors(t *testing.T) {
 			[]string{"[0].name: 缺少必填欄位", "[0].extra: 未知的欄位"},
 		},
 		{
+			"道具缺少說明",
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: material}\n"},
+			[]string{"[0].description: 缺少必填欄位"},
+		},
+		{
 			"未知道具分類",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: junk}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, description: 測試用, kind: junk}\n"},
 			[]string{`[0].kind: 未知的分類 "junk"`},
 		},
 		{
 			"未知的稀有度",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: material, rarity: mythic}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, description: 測試用, kind: material, rarity: mythic}\n"},
 			[]string{`[0].rarity: 未知的稀有度 "mythic"`},
 		},
 		{
 			"非飾品設定特效",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: body, effects: {sp_regen: 2}}}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, description: 測試用, kind: equipment, equipment: {slot: body, effects: {sp_regen: 2}}}\n"},
 			[]string{"[0].equipment.effects: 只有飾品可以設定特效"},
 		},
 		{
 			"特效不可為空",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: accessory, effects: {}}}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, description: 測試用, kind: equipment, equipment: {slot: accessory, effects: {}}}\n"},
 			[]string{"至少要設定一種特效"},
 		},
 		{
 			"迴避率超過 1",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: accessory, effects: {dodge_chance: 1.5}}}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, description: 測試用, kind: equipment, equipment: {slot: accessory, effects: {dodge_chance: 1.5}}}\n"},
 			[]string{"[0].equipment.effects.dodge_chance"},
 		},
 		{
 			"招架提升缺持續時間",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: accessory, effects: {parry_attack: {ratio: 0.2}}}}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, description: 測試用, kind: equipment, equipment: {slot: accessory, effects: {parry_attack: {ratio: 0.2}}}}\n"},
 			[]string{"duration: 缺少必填欄位"},
 		},
 		{
 			"未知的特效",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: accessory, effects: {luck: 3}}}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, description: 測試用, kind: equipment, equipment: {slot: accessory, effects: {luck: 3}}}\n"},
 			[]string{"luck: 未知的欄位"},
 		},
 		{
 			"收購價高於販售價",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: material, price: 5, sell_price: 6}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, description: 測試用, kind: material, price: 5, sell_price: 6}\n"},
 			[]string{"[0].sell_price: 收購價 6 不可高於販售價 5"},
 		},
 		{
 			"價格為負數",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: material, price: -1}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, description: 測試用, kind: material, price: -1}\n"},
 			[]string{"[0].price:"},
 		},
 		{
 			"消耗品缺效果數值",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: consumable, consumable: {effect: heal, windup: 1, recovery: 0, cooldown: 0}}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, description: 測試用, kind: consumable, consumable: {effect: heal, windup: 1, recovery: 0, cooldown: 0}}\n"},
 			[]string{"[0].consumable.ratio: 缺少必填欄位"},
 		},
 		{
 			"裝備武器不存在",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, kind: equipment, equipment: {slot: main_hand, weapon: none, attack: 1, defense: 0, strength: 0, agility: 0}}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, description: 測試用, kind: equipment, equipment: {slot: main_hand, weapon: none, attack: 1, defense: 0, strength: 0, agility: 0}}\n"},
 			[]string{`找不到武器 "none"`},
 		},
 		{
@@ -769,7 +777,7 @@ func TestEffectsAddAndDescribe(t *testing.T) {
 	}
 }
 
-const vestItem = "- {id: vest, name: 皮衣, kind: equipment, equipment: {slot: body, attack: 0, defense: 3, strength: 0, agility: 0}}\n"
+const vestItem = "- {id: vest, name: 皮衣, description: 測試用, kind: equipment, equipment: {slot: body, attack: 0, defense: 3, strength: 0, agility: 0}}\n"
 
 func TestLoadRecipes(t *testing.T) {
 	const recipes = `- id: forge_blade

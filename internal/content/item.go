@@ -21,7 +21,9 @@ const (
 type Item struct {
 	ID   string
 	Name string
-	Kind ItemKind
+	// Description 是道具的一句話描述，供背包提示顯示。
+	Description string
+	Kind        ItemKind
 	// Price 是商店的販售價（玩家買入），0 代表商店不販售；SellPrice 是商店的收購價，0 代表不收購。
 	Price     int
 	SellPrice int
@@ -173,7 +175,7 @@ type ItemStack struct {
 }
 
 func parseItem(o *object, id string) Item {
-	item := Item{ID: id, Name: o.str("name"), Kind: ItemKind(o.str("kind")),
+	item := Item{ID: id, Name: o.str("name"), Description: o.str("description"), Kind: ItemKind(o.str("kind")),
 		Price: o.optionalInteger("price", 0), SellPrice: o.optionalInteger("sell_price", 0)}
 	item.Rarity = parseRarity(o)
 	if item.Price > 0 && item.SellPrice > item.Price {

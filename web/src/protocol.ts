@@ -79,7 +79,7 @@ export interface Character {
   strength: number;
   agility: number;
   coins: number;
-  items: (Option & { kind: "material" | "consumable"; quantity: number; sell_price: number; stats?: string[] })[];
+  items: (Option & { kind: "material" | "consumable"; description?: string; quantity: number; sell_price: number; stats?: string[] })[];
   equipment: Equipment[];
   proficiency: number;
   /** 鍛造熟練度；舊資料沒有這個欄位。 */

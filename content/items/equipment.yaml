@@ -1,6 +1,7 @@
 # 裝備。slot 可用 main_hand、off_hand、body、accessory；主手與副手要指定武器。
 - id: iron_sword
   name: 鐵製單手劍
+  description: 鐵匠鋪最常見的單手劍，分量扎實。
   price: 120
   sell_price: 40
   kind: equipment
@@ -8,6 +9,7 @@
 
 - id: wooden_shield
   name: 鑲鐵木盾
+  description: 邊緣鑲了鐵箍的木盾。
   price: 80
   sell_price: 25
   kind: equipment
@@ -15,6 +17,7 @@
 
 - id: iron_rapier
   name: 鐵製細劍
+  description: 劍身細長的鐵劍，適合快速刺擊。
   price: 120
   sell_price: 40
   kind: equipment
@@ -22,6 +25,7 @@
 
 - id: iron_great_axe
   name: 鐵製雙手斧
+  description: 要用雙手才揮得動的鐵斧。
   price: 120
   sell_price: 40
   kind: equipment
@@ -29,6 +33,7 @@
 
 - id: padded_armor
   name: 鋪棉護衣
+  description: 塞了棉絮的厚布衣，聊勝於無。
   price: 80
   sell_price: 25
   kind: equipment
@@ -36,6 +41,7 @@
 
 - id: leather_armor
   name: 硬皮胸甲
+  description: 以硬化皮革拼成的胸甲。
   price: 150
   sell_price: 50
   kind: equipment
@@ -43,6 +49,7 @@
 
 - id: fang_charm
   name: 狼牙護符
+  description: 串著狼牙的護符，戴上後手勁似乎大了些。
   sell_price: 60
   kind: equipment
   equipment: {slot: accessory, attack: 0, defense: 0, strength: 2, agility: 0}
@@ -51,6 +58,7 @@
 # parry_attack（招架後 duration tick 內攻擊提升 ratio）。稀有度 rarity 省略時為 common。
 - id: wind_ring
   name: 疾風指環
+  description: 刻著風紋的指環，讓腳步變得輕快。
   sell_price: 80
   rarity: fine
   kind: equipment
@@ -58,6 +66,7 @@
 
 - id: calm_pendant
   name: 靜息墜飾
+  description: 觸感冰涼的墜飾，能讓呼吸平穩下來。
   sell_price: 120
   rarity: rare
   kind: equipment
@@ -65,6 +74,7 @@
 
 - id: riposte_badge
   name: 反擊徽章
+  description: 舊騎士團的徽章，獎勵看準時機的反擊。
   sell_price: 200
   rarity: rare
   kind: equipment

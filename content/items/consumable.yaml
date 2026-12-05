@@ -1,6 +1,7 @@
 # 消耗品。時間單位是 tick（100ms）；ratio 是佔最大 HP 的比例。
 - id: healing_potion
   name: 回復藥水
+  description: 冒險者常備的紅色藥水，喝下後傷口很快收合。
   price: 30
   sell_price: 10
   kind: consumable
@@ -8,6 +9,7 @@
 
 - id: revive_crystal
   name: 復活水晶
+  description: 蘊著暖光的水晶，捏碎在倒地的同伴身上能讓人再次站起。
   price: 150
   sell_price: 50
   kind: consumable
@@ -15,6 +17,7 @@
 
 - id: antidote
   name: 解毒藥
+  description: 苦味很重的藥汁，能中和多數毒液。
   price: 40
   sell_price: 12
   kind: consumable
@@ -22,6 +25,7 @@
 
 - id: loosening_salve
   name: 舒筋藥膏
+  description: 氣味清涼的藥膏，抹上後麻痺的手腳很快恢復知覺。
   price: 40
   sell_price: 12
   kind: consumable

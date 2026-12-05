@@ -1,50 +1,60 @@
 # 道具清單。
 - id: wolf_fang
   name: 灰狼獠牙
+  description: 從灰狼口中拔下的利齒，磨過之後仍然扎手。
   sell_price: 6
   kind: material
 
 - id: wolf_pelt
   name: 灰狼毛皮
+  description: 厚實的灰色毛皮，常用來縫製護具的內襯。
   sell_price: 10
   kind: material
 
 - id: beetle_shell
   name: 花苞硬萼
+  description: 噬人花苞外層的硬萼，敲起來像木片。
   sell_price: 12
   kind: material
 
 - id: boar_tusk
   name: 狂鬃獠牙
+  description: 彎曲沉重的獠牙，根部還留著撞擊的缺口。
   sell_price: 15
   kind: material
 
 - id: king_fang
   name: 犬王赤鐵
+  description: 犬王身上的赤色鐵塊，摸起來帶著餘溫。
   sell_price: 80
   kind: material
 
 - id: king_claw
   name: 犬王刀鞘
+  description: 犬王遺落的刀鞘，內側刻著看不懂的紋路。
   sell_price: 45
   kind: material
 
 - id: king_tusk
   name: 犬王斧刃
+  description: 從犬王巨斧上崩下的斧刃，邊緣依然鋒利。
   sell_price: 55
   kind: material
 
 - id: king_heart
   name: 犬王心核
+  description: 犬王胸口的暗紅結晶，偶爾會微微脈動。
   sell_price: 160
   kind: material
 
 - id: amber_rabbit_meat
   name: 琥珀兔肉
+  description: 琥珀角兔的肉，帶著蜜一般的香氣，是難得的食材。
   sell_price: 150 # 高價食材，商店只收購
   kind: material
 
 - id: frost_oath_crystal
   name: 霜誓結晶
+  description: 霜夜背誓者留下的結晶，握久了指尖會發麻。
   sell_price: 300 # 限時活動魔王每日首次擊倒的紀念品
   kind: material
