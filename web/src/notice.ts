@@ -10,6 +10,12 @@ export interface Notice {
   canRetry: boolean;
 }
 
+/** 螢幕閱讀器要讀出的文字：成功訊息等目前的朗讀結束，失敗訊息立即打斷。 */
+export function announcement({ text, kind }: Notice): { status: string; alert: string } {
+  if (text === "") return { status: "", alert: "" };
+  return kind === "success" ? { status: `成功：${text}`, alert: "" } : { status: "", alert: `注意：${text}` };
+}
+
 export interface Timers {
   set(run: () => void, ms: number): number;
   clear(id: number): void;

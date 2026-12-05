@@ -1,16 +1,52 @@
 :root {
   color-scheme: dark;
-  --bg: #12141a;
-  --panel: #1c1f28;
-  --border: #323746;
+
+  /* 色彩：夜色石塔配黃銅飾條。文字與底色的組合由 test/theme.test.ts 檢查對比。 */
+  --bg: #11131a;
+  --panel: #1c1f2a;
+  --border: #363c4f;
+  --control-border: #747d99;
+  --accent: #e0bb74;
+  --accent-dim: #7a6740;
+  --focus: #ffe08a;
   --text: #e6e8ee;
-  --muted: #9aa1b2;
+  --muted: #a6adbf;
   --ally: #8ecbff;
   --enemy: #ff9d8a;
   --warning: #ffd257;
+  --warning-bg: #3a2f0d;
   --system: #b9a6ff;
   --hp: #4fbf6b;
   --sp: #4f8fe0;
+
+  /* 字型與字級 */
+  --font-body: system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  --font-title: "Noto Serif TC", "PMingLiU", serif;
+  --font-xs: 0.75rem;
+  --font-sm: 0.85rem;
+  --font-md: 0.95rem;
+  --font-lg: 1.1rem;
+  --font-xl: 1.25rem;
+  --font-2xl: 1.5rem;
+  --font-damage: 1.15em;
+
+  /* 間距 */
+  --space-2xs: 0.15rem;
+  --space-xs: 0.25rem;
+  --space-sm: 0.35rem;
+  --space-md: 0.5rem;
+  --space-lg: 0.75rem;
+  --space-xl: 1rem;
+  --space-2xl: 1.5rem;
+  --space-3xl: 3rem;
+  /* 手機版固定在底部的操作列所佔的高度。 */
+  --dock: 4.5rem;
+  --dock-tall: 7.5rem;
+
+  /* 圓角 */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-pill: 999px;
 }
 
 * {
@@ -25,23 +61,54 @@ body {
   margin: 0 auto;
   max-width: 56rem;
   height: 100dvh;
-  padding: 0 1rem 1rem;
+  padding: 0 var(--space-xl) var(--space-xl);
   display: flex;
   flex-direction: column;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  font-family: var(--font-body);
   line-height: 1.6;
 }
 
+/* 標題列底部的城垛是「劍塔」主題的記號。 */
 header {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-xl);
+  margin-bottom: var(--space-lg);
+  background: repeating-linear-gradient(90deg, var(--accent-dim) 0 0.75rem, transparent 0 1.25rem) bottom / 100% 0.3rem no-repeat;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--accent);
+  font-family: var(--font-title);
+  letter-spacing: 0.05em;
+}
+
+h3 {
+  border-bottom: 1px solid var(--accent-dim);
+  font-size: var(--font-lg);
+}
+
+/* 面板共用外框，上緣是黃銅飾條；狀態樣式寫在後面覆蓋。 */
+.card,
+.fighter,
+#role-bar,
+#log,
+#chat-log,
+#auth-intro,
+#auth-form,
+#create-form {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--accent-dim);
+  border-radius: var(--radius-md);
 }
 
 header h1 {
-  font-size: 1.25rem;
+  font-size: var(--font-xl);
   margin-right: auto;
 }
 
@@ -51,9 +118,9 @@ button {
   font: inherit;
   color: inherit;
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-xs) var(--space-lg);
 }
 
 button {
@@ -65,6 +132,21 @@ button {
   cursor: default;
 }
 
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* 只給螢幕閱讀器讀的文字。 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* 整頁捲動時訊息黏在畫面頂端。 */
 #notice {
   position: sticky;
@@ -72,12 +154,12 @@ button {
   z-index: 3;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  margin: 0 0 0.75rem;
+  gap: var(--space-lg);
+  margin: 0 0 var(--space-lg);
   background: var(--panel);
   border: 2px solid var(--enemy);
-  border-radius: 6px;
-  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  padding: var(--space-md) var(--space-lg);
 }
 
 #notice[data-kind="success"] {
@@ -104,7 +186,7 @@ main,
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-lg);
 }
 
 #create-form,
@@ -112,8 +194,34 @@ main,
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 1rem;
-  padding: 3rem 0;
+  gap: var(--space-xl);
+  padding: var(--space-2xl) var(--space-xl);
+}
+
+#auth,
+#create-form {
+  width: 100%;
+  max-width: 40rem;
+  margin: var(--space-2xl) auto 0;
+}
+
+#create-form {
+  margin-top: 0;
+}
+
+#auth-intro {
+  margin-bottom: var(--space-lg);
+  padding: var(--space-lg) var(--space-xl);
+  text-align: center;
+}
+
+#auth-intro h2 {
+  margin: 0;
+  font-size: var(--font-2xl);
+}
+
+#auth-intro p {
+  margin: var(--space-md) 0 0;
 }
 
 #lobby {
@@ -125,13 +233,11 @@ main,
 }
 
 #sheet h3 {
-  color: var(--ally);
-  font-size: 1rem;
-  margin: 0.75rem 0 0.25rem;
+  margin: var(--space-lg) 0 var(--space-xs);
 }
 
 #sheet p {
-  margin: 0.35rem 0;
+  margin: var(--space-sm) 0;
 }
 
 /* 角色列固定在城鎮頂部。 */
@@ -142,17 +248,13 @@ main,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.75rem;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.5rem 0.75rem;
+  gap: var(--space-xs) var(--space-lg);
+  padding: var(--space-md) var(--space-lg);
 }
 
 #role-bar h2 {
   margin: 0;
-  color: var(--ally);
-  font-size: 1.05rem;
+  font-size: var(--font-lg);
 }
 
 #sheet-exp {
@@ -168,17 +270,17 @@ main,
 
 .badge {
   border: 1px solid var(--warning);
-  border-radius: 999px;
-  padding: 0 0.5rem;
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-md);
   color: var(--warning);
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
 }
 
 #guide {
   border: 1px solid var(--ally);
-  border-radius: 6px;
-  padding: 0.25rem 0.75rem;
-  margin: 0.75rem 0;
+  border-radius: var(--radius-sm);
+  padding: var(--space-xs) var(--space-lg);
+  margin: var(--space-lg) 0;
 }
 
 #guide summary {
@@ -190,8 +292,8 @@ main,
 .sub-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: 0.75rem 0;
+  gap: var(--space-sm);
+  margin: var(--space-lg) 0;
 }
 
 #town-nav button {
@@ -199,19 +301,21 @@ main,
 }
 
 [data-nav] button[aria-selected="true"] {
-  border-color: var(--ally);
-  color: var(--ally);
+  border-color: var(--accent);
+  box-shadow: inset 0 -3px var(--accent);
+  color: var(--accent);
+  font-weight: bold;
 }
 
 .sub-nav button {
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .attribute {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin: 0.25rem 0;
+  margin: var(--space-xs) 0;
 }
 
 #sheet-skills,
@@ -230,8 +334,8 @@ main,
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 0.35rem;
-  margin: 0.35rem 0;
+  gap: var(--space-sm);
+  margin: var(--space-sm) 0;
 }
 
 .skill.locked {
@@ -242,14 +346,14 @@ main,
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: 0 1.5rem;
+  gap: 0 var(--space-2xl);
 }
 
 .cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
-  margin: 0.5rem 0;
+  gap: var(--space-md);
+  margin: var(--space-md) 0;
 }
 
 .cards.single {
@@ -264,18 +368,15 @@ main,
 .card {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: var(--space-2xs);
   min-width: 0;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.5rem 0.75rem;
+  padding: var(--space-md) var(--space-lg);
   overflow-wrap: anywhere;
 }
 
 .card-detail {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
 }
 
 .card-detail:empty,
@@ -286,9 +387,9 @@ main,
 .card-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: var(--space-sm);
   margin-top: auto;
-  padding-top: 0.25rem;
+  padding-top: var(--space-xs);
 }
 
 .card-actions select,
@@ -307,11 +408,11 @@ main,
 .card-reason {
   display: block;
   color: var(--warning);
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
 }
 
 #stats-title {
-  margin: 0.5rem 0 0;
+  margin: var(--space-md) 0 0;
   color: var(--muted);
 }
 
@@ -319,39 +420,36 @@ main,
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.95rem;
+  font-size: var(--font-md);
 }
 
 #start-form {
   display: flex;
   justify-content: center;
-  padding: 1rem 0;
+  padding: var(--space-xl) 0;
 }
 
 #settlement {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.95rem;
+  font-size: var(--font-md);
 }
 
 .teams {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
+  gap: var(--space-lg);
 }
 
 .team {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: var(--space-sm);
 }
 
 .fighter {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.25rem 0.6rem;
+  padding: var(--space-xs) var(--space-md);
   line-height: 1.3;
 }
 
@@ -368,8 +466,14 @@ main,
   border-color: var(--warning);
 }
 
+/* 倒地以虛線框與灰色名稱表示；不降透明度，文字才維持對比。 */
 .fighter[data-phase="defeated"] {
-  opacity: 0.55;
+  border-style: dashed;
+}
+
+#allies .fighter[data-phase="defeated"] .name,
+#enemies .fighter[data-phase="defeated"] .name {
+  color: var(--muted);
 }
 
 .fighter[data-self] {
@@ -380,7 +484,7 @@ main,
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: 0.5rem;
+  column-gap: var(--space-md);
 }
 
 .head .mode {
@@ -392,14 +496,14 @@ main,
 .bar .label,
 .bar .value {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
 }
 
 .bar {
   display: grid;
   grid-template-columns: 1.75rem 1fr 5rem;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-md);
 }
 
 .bar .value {
@@ -410,7 +514,7 @@ main,
 .track {
   height: 0.45rem;
   background: var(--bg);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   overflow: hidden;
 }
 
@@ -429,40 +533,40 @@ main,
 
 /* 沒有預兆時不佔版面；元素留著，螢幕閱讀器才讀得到之後出現的預兆。 */
 #telegraphs:empty {
-  margin-top: -0.75rem;
+  margin-top: calc(-1 * var(--space-lg));
 }
 
 .telegraph {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
-  column-gap: 1rem;
+  column-gap: var(--space-xl);
   border: 2px solid var(--warning);
-  border-radius: 8px;
-  background: #3a2f0d;
-  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--warning-bg);
+  padding: var(--space-md) var(--space-lg);
 }
 
 .telegraph + .telegraph {
-  margin-top: 0.5rem;
+  margin-top: var(--space-md);
 }
 
 .warning-text {
   color: var(--warning);
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
   font-weight: bold;
 }
 
 .detail {
   grid-row: 2;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
 }
 
 .countdown {
   grid-column: 2;
   grid-row: 1 / span 2;
   color: var(--warning);
-  font-size: 1.5rem;
+  font-size: var(--font-2xl);
   font-weight: bold;
   font-variant-numeric: tabular-nums;
 }
@@ -470,12 +574,12 @@ main,
 #log-filter {
   display: flex;
   justify-content: flex-end;
-  gap: 0.35rem;
-  margin-bottom: -0.4rem;
+  gap: var(--space-sm);
+  margin-bottom: calc(-1 * var(--space-sm));
 }
 
 #log-filter button {
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 #log-filter button[aria-pressed="true"] {
@@ -489,14 +593,11 @@ main,
   min-height: 14rem;
   overflow-y: auto;
   overflow-anchor: none;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.5rem 0.75rem;
+  padding: var(--space-md) var(--space-lg);
 }
 
 .line {
-  margin: 0.15rem 0;
+  margin: var(--space-2xs) 0;
 }
 
 .line.ally {
@@ -523,9 +624,9 @@ main,
 .line.divider {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin: 0.6rem 0 0.35rem;
-  font-size: 0.95rem;
+  gap: var(--space-md);
+  margin: var(--space-md) 0 var(--space-sm);
+  font-size: var(--font-md);
 }
 
 .line.divider::before,
@@ -536,14 +637,14 @@ main,
 }
 
 .damage {
-  font-size: 1.15em;
+  font-size: var(--font-damage);
   font-weight: 800;
 }
 
 /* 招架與破綻以粗體與左側線條（實線／雙線）區分，不只靠顏色。 */
 .line.tag-parry,
 .line.tag-broken {
-  padding-left: 0.5rem;
+  padding-left: var(--space-md);
   font-weight: bold;
 }
 
@@ -571,8 +672,8 @@ main,
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 1rem;
-  font-size: 1.1rem;
+  gap: var(--space-xl);
+  font-size: var(--font-lg);
 }
 
 #party form,
@@ -580,12 +681,12 @@ main,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin: 0.5rem 0;
+  gap: var(--space-md);
+  margin: var(--space-md) 0;
 }
 
 #party ul {
-  margin: 0.5rem 0;
+  margin: var(--space-md) 0;
   padding: 0;
   list-style: none;
 }
@@ -594,8 +695,8 @@ main,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin: 0.25rem 0;
+  gap: var(--space-md);
+  margin: var(--space-xs) 0;
 }
 
 #party li span {
@@ -610,20 +711,17 @@ main,
   height: 7rem;
   overflow-y: auto;
   overflow-wrap: anywhere;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.25rem 0.75rem;
+  padding: var(--space-xs) var(--space-lg);
 }
 
 #chat-log p {
-  margin: 0.15rem 0;
+  margin: var(--space-2xs) 0;
 }
 
 #chat-form {
   display: flex;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
 }
 
 #chat-text {
@@ -633,10 +731,10 @@ main,
 
 #rest {
   display: grid;
-  gap: 0.4rem;
-  padding: 0.6rem 0.8rem;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-lg);
   border: 1px solid var(--system);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-md);
 }
 
 #rest h3,
@@ -648,7 +746,7 @@ main,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
+  gap: var(--space-md) var(--space-xl);
 }
 
 #rest-haul,
@@ -656,7 +754,7 @@ main,
 #depart-stage,
 #party-stage {
   margin: 0;
-  padding-left: 1.2rem;
+  padding-left: var(--space-xl);
 }
 
 #rest-next:empty {
@@ -666,17 +764,17 @@ main,
 #rest-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem;
+  gap: var(--space-md);
 }
 
 .parts {
   list-style: none;
-  margin: 0.25rem 0 0;
+  margin: var(--space-xs) 0 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  font-size: 0.8rem;
+  gap: var(--space-xs) var(--space-lg);
+  font-size: var(--font-sm);
 }
 
 .parts .part.broken {
@@ -689,15 +787,15 @@ main,
   body {
     height: auto;
     min-height: 100dvh;
-    padding: 0 0.75rem 0.75rem;
+    padding: 0 var(--space-lg) var(--space-lg);
     overflow-wrap: anywhere;
   }
 
   header {
     flex-wrap: wrap;
-    column-gap: 0.75rem;
-    row-gap: 0.25rem;
-    padding: 0.5rem 0;
+    column-gap: var(--space-lg);
+    row-gap: var(--space-xs);
+    padding: var(--space-md) 0;
   }
 
   header h1 {
@@ -727,7 +825,11 @@ main,
   #auth-form,
   #create-form {
     flex-direction: column;
-    padding: 1.5rem 0;
+    padding: var(--space-xl);
+  }
+
+  #auth {
+    margin-top: 0;
   }
 
   #auth-form label,
@@ -740,6 +842,11 @@ main,
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* 鍵盤移動焦點時不讓固定在底部的操作列蓋住。 */
+  :root {
+    scroll-padding-bottom: var(--dock-tall);
+  }
+
   /* 手機由整頁捲動；大廳不能是捲動容器，角色列才黏得住。 */
   #lobby {
     overflow: visible;
@@ -747,7 +854,7 @@ main,
 
   /* 主分頁固定在畫面底部；城鎮頁面底部留出同樣的空間。 */
   body:has(#lobby:not([hidden]) #sheet:not([hidden])) {
-    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--dock) + env(safe-area-inset-bottom));
   }
 
   #town-nav {
@@ -757,13 +864,13 @@ main,
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     margin: 0;
-    padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+    padding: var(--space-md) var(--space-lg) calc(var(--space-md) + env(safe-area-inset-bottom));
     background: var(--bg);
     border-top: 1px solid var(--border);
   }
 
   #town-nav button {
-    padding-inline: 0.25rem;
+    padding-inline: var(--space-xs);
   }
 
   /* 人數多時隊伍卡片在區塊內捲動，預兆與戰報才留在畫面上。 */
@@ -772,8 +879,8 @@ main,
     max-height: 30dvh;
     overflow-y: auto;
     align-items: start;
-    gap: 0.5rem;
-    padding: 2px;
+    gap: var(--space-md);
+    padding: var(--space-2xs);
   }
 
   .team {
@@ -781,21 +888,21 @@ main,
   }
 
   .fighter {
-    padding: 0.25rem 0.4rem;
+    padding: var(--space-xs) var(--space-sm);
   }
 
   .head {
-    column-gap: 0.35rem;
+    column-gap: var(--space-sm);
   }
 
   .bar {
     grid-template-columns: 1.4rem minmax(2rem, 1fr) auto;
-    gap: 0.35rem;
+    gap: var(--space-sm);
   }
 
   .bar .label,
   .bar .value {
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
   }
 
   #log {
@@ -814,11 +921,11 @@ main,
 
   /* 整備點與結算的操作固定在畫面底部；頁面底部留出同樣的空間。 */
   body:has(#battle:not([hidden]) #rest:not([hidden]) #rest-actions:not([hidden])) {
-    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--dock-tall) + env(safe-area-inset-bottom));
   }
 
   body:has(#battle:not([hidden]) #result:not([hidden])) {
-    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--dock) + env(safe-area-inset-bottom));
   }
 
   #rest-actions,
@@ -831,8 +938,8 @@ main,
     inset: auto 0 0;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+    gap: var(--space-md);
+    padding: var(--space-md) var(--space-lg) calc(var(--space-md) + env(safe-area-inset-bottom));
     background: var(--bg);
     border-top: 1px solid var(--border);
   }
@@ -842,7 +949,7 @@ main,
   }
 
   #again {
-    inset: auto 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+    inset: auto var(--space-lg) calc(var(--space-md) + env(safe-area-inset-bottom));
     background: var(--panel);
     border-color: var(--ally);
   }
