@@ -13,6 +13,15 @@
     - skill: stone_stomp
       weight: 2
       telegraph: 噬人花苞的花瓣鼓脹起來
+  parts:
+    - id: fruit
+      name: 果實
+      hp: 240
+      types: [slash, pierce] # 打擊（花苞的弱點）不累積，可安全擊倒
+      summon: {monster: flower_seedling, count: 1, max: 1} # 打破就引來幼株（MON-05）
+      drops:
+        - item: beetle_shell
+          chance: 1
   rewards:
     exp: 28
     coins: 16
@@ -27,6 +36,26 @@
       chance: 0.03
     - item: calm_pendant
       chance: 0.04
+
+# 噬人花苞的果實破裂時召喚的幼株：沒有果實與獎勵。
+- id: flower_seedling
+  name: 花苞幼株
+  stats:
+    hp: 90
+    attack: 6
+    defense: 2
+  weaknesses: [blunt]
+  moves:
+    - skill: shell_ram
+      weight: 3
+      telegraph: 花苞幼株的細藤向後繃緊
+    - skill: stone_stomp
+      weight: 2
+      telegraph: 花苞幼株的花瓣鼓脹起來
+  rewards:
+    exp: 0
+    coins: 0
+  drops: []
 
 - id: thorn_boar
   name: 狂鬃山豬

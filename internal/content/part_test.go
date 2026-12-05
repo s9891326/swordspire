@@ -129,6 +129,8 @@ func TestLoadPartsErrors(t *testing.T) {
 		{"削弱倍率不小於 1", "multiplier: 0.6", "multiplier: 1", "parts[1].weaken[0].multiplier: 必須小於 1"},
 		{"未知的部位欄位", "      hp: 300\n", "      hp: 300\n      extra: 1\n", "parts[0].extra: 未知的欄位"},
 		{"部位掉落的道具不存在", "item: fang, chance: 1", "item: ghost, chance: 1", `找不到道具 "ghost"`},
+		{"部位召喚的怪物不存在", "      seals: [roar]\n", "      seals: [roar]\n      summon: {monster: ghost, count: 1, max: 1}\n", `parts[0].summon.monster: 找不到怪物 "ghost"`},
+		{"部位召喚的怪物不可再召喚", "      seals: [roar]\n", "      seals: [roar]\n      summon: {monster: king, count: 1, max: 1}\n", "不可再召喚"},
 		{"最後一擊掉落的道具不存在", "last_hit_drop: {item: fang", "last_hit_drop: {item: ghost", `找不到道具 "ghost"`},
 		{"最後一擊機率 0", "chance: 0.5}", "chance: 0}", "last_hit_drop.chance"},
 	}

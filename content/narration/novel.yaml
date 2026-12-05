@@ -90,6 +90,9 @@
     part_broken:
       - "◆ 打碎了！{actor}擊破{target}引以為傲的{part} [{part} 破壞]"
       - "◆ {actor}的執念貫穿防線，{target}的{part}應聲崩裂 [{part} 破壞]"
+    part_summoned:
+      - "⚠ {actor}的{part}迸裂，濃香瀰漫之中，{target}應聲鑽出地面 [召喚 {target}]"
+      - "⚠ 異變！{part}的殘汁喚醒了沉睡的{target} [召喚 {target}]"
     summoned:
       - "⚠ {actor}仰天長嘯，{target}應召現身 [召喚 {target}]"
       - "⚠ 援軍？{actor}身旁竟又竄出{target} [召喚 {target}]"

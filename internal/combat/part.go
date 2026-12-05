@@ -11,6 +11,7 @@ import (
 
 // Part 是怪物的可破壞部位：屬性在 Types 內的命中累積部位傷害，達到 MaxHP 即破壞（BOS-06）。
 // 破壞後 Seals 的招式不再被怪物 AI 選用，Weaken 的招式傷害乘上倍率。進行中的動作照常完成。
+// SummonID 非空時，破壞的當下召喚 SummonCount 隻 SummonID（持有者名下最多 SummonMax 隻）。
 type Part struct {
 	ID     string
 	Name   string
@@ -18,6 +19,10 @@ type Part struct {
 	Types  []content.AttackType
 	Seals  []string
 	Weaken map[string]float64 // 招式 ID → 傷害倍率，大於 0、小於 1
+
+	SummonID    string
+	SummonCount int
+	SummonMax   int
 }
 
 // PartState 是部位目前的狀態。
@@ -32,6 +37,9 @@ type PartState struct {
 // partFromContent 將資料檔的部位轉成引擎使用的定義。
 func partFromContent(p content.Part) Part {
 	out := Part{ID: p.ID, Name: p.Name, MaxHP: p.HP, Types: slices.Clone(p.Types), Seals: slices.Clone(p.Seals)}
+	if s := p.Summon; s != nil {
+		out.SummonID, out.SummonCount, out.SummonMax = s.MonsterID, s.Count, s.Max
+	}
 	for _, w := range p.Weaken {
 		if out.Weaken == nil {
 			out.Weaken = map[string]float64{}
@@ -97,28 +105,48 @@ func (f Fighter) validateParts(skills map[string]bool) error {
 	return nil
 }
 
-// validateSummons 檢查召喚招式與被召喚者的範本。
+// validateSummons 檢查召喚招式、召喚部位與被召喚者的範本。
 func (f Fighter) validateSummons() error {
 	for _, s := range f.Skills {
 		a := s.Attack
 		if a.SummonID == "" {
 			continue
 		}
-		tpl, ok := f.Summons[a.SummonID]
 		switch {
 		case len(f.Moves) == 0:
 			return errors.New("召喚只能用在由 AI 控制的怪物")
-		case !ok:
-			return fmt.Errorf("招式 %q 召喚的 %q 沒有範本", s.ID, a.SummonID)
-		case !a.Area || a.SummonCount < 1 || a.SummonMax < a.SummonCount:
-			return fmt.Errorf("招式 %q 的召喚必須是範圍招式，且 1 <= 數量 <= 上限", s.ID)
-		case len(tpl.Summons) > 0:
-			return fmt.Errorf("被召喚的 %q 不可再召喚", a.SummonID)
+		case !a.Area:
+			return fmt.Errorf("招式 %q 的召喚必須是範圍招式", s.ID)
 		}
-		tpl.ID, tpl.Team = "summon", f.Team
-		if err := tpl.validate(); err != nil {
-			return fmt.Errorf("被召喚的 %q：%w", a.SummonID, err)
+		if err := f.validateSummon(a.SummonID, a.SummonCount, a.SummonMax); err != nil {
+			return fmt.Errorf("招式 %q：%w", s.ID, err)
 		}
+	}
+	for _, p := range f.Parts {
+		if p.SummonID == "" {
+			continue
+		}
+		if err := f.validateSummon(p.SummonID, p.SummonCount, p.SummonMax); err != nil {
+			return fmt.Errorf("部位 %q：%w", p.ID, err)
+		}
+	}
+	return nil
+}
+
+// validateSummon 檢查一組召喚設定與它的範本。
+func (f Fighter) validateSummon(id string, count, limit int) error {
+	tpl, ok := f.Summons[id]
+	switch {
+	case !ok:
+		return fmt.Errorf("召喚的 %q 沒有範本", id)
+	case count < 1 || limit < count:
+		return errors.New("召喚必須符合 1 <= 數量 <= 上限")
+	case len(tpl.Summons) > 0:
+		return fmt.Errorf("被召喚的 %q 不可再召喚", id)
+	}
+	tpl.ID, tpl.Team = "summon", f.Team
+	if err := tpl.validate(); err != nil {
+		return fmt.Errorf("被召喚的 %q：%w", id, err)
 	}
 	return nil
 }
@@ -204,6 +232,11 @@ func (b *Battle) damageParts(actor, target *fighter, damage int) []Event {
 		e := actor.event(b.tick, EventPartBroken, target.ID)
 		e.Part = p.Name
 		events = append(events, e)
+		if p.SummonID != "" {
+			// 召喚事件帶部位名稱，讓戰報和招式召喚分開描述。
+			base := Event{Tick: b.tick, Kind: EventSummoned, ActorID: target.ID, Part: p.Name}
+			events = append(events, b.spawn(target, base, p.SummonID, p.SummonCount, p.SummonMax)...)
+		}
 	}
 	return events
 }
@@ -211,7 +244,13 @@ func (b *Battle) damageParts(actor, target *fighter, damage int) []Event {
 // summon 結算召喚招式的判定：加入 SummonCount 隻小怪，施放者名下存活的不超過 SummonMax。
 func (b *Battle) summon(actor *fighter) []Event {
 	a := actor.action.attack
-	tpl := actor.Summons[a.SummonID]
+	events := b.spawn(actor, actor.event(b.tick, EventSummoned, ""), a.SummonID, a.SummonCount, a.SummonMax)
+	return append(events, b.recover(actor)...)
+}
+
+// spawn 讓 actor 召喚 count 隻 id，名下存活的不超過 limit；每加入一隻回傳一個以 base 為底的事件。
+func (b *Battle) spawn(actor *fighter, base Event, id string, count, limit int) []Event {
+	tpl := actor.Summons[id]
 	alive := 0
 	for _, f := range b.order {
 		if f.summoner == actor.ID && f.Phase != PhaseDefeated {
@@ -219,8 +258,8 @@ func (b *Battle) summon(actor *fighter) []Event {
 		}
 	}
 	var events []Event
-	for range a.SummonCount {
-		if alive >= a.SummonMax {
+	for range count {
+		if alive >= limit {
 			break
 		}
 		alive++
@@ -229,11 +268,11 @@ func (b *Battle) summon(actor *fighter) []Event {
 		f.ID, f.Team = fmt.Sprintf("%ss%d", actor.ID, actor.summoned), actor.Team
 		entry := b.enlist(f)
 		entry.summoner = actor.ID
-		e := actor.event(b.tick, EventSummoned, f.ID)
-		e.MonsterID, e.TargetHP = a.SummonID, entry.HP
+		e := base
+		e.TargetID, e.MonsterID, e.TargetHP = f.ID, id, entry.HP
 		events = append(events, e)
 	}
-	return append(events, b.recover(actor)...)
+	return events
 }
 
 // dismiss 讓召喚者已倒地的小怪一併消失，視同倒地；不算被任何人擊倒。
@@ -266,34 +305,40 @@ func (f Fighter) clone() Fighter {
 	return f
 }
 
-// SummonsFromContent 讀取怪物 m 的召喚招式，把被召喚的怪物範本加入 f。
+// SummonsFromContent 讀取怪物 m 的召喚招式與召喚部位，把被召喚的怪物範本加入 f。
 func SummonsFromContent(f *Fighter, m content.Monster, c *content.Content) error {
 	groups := [][]content.Move{m.Moves}
 	for _, p := range m.Phases {
 		groups = append(groups, p.Moves)
 	}
+	var summons []*content.Summon
 	for _, g := range groups {
 		for _, mv := range g {
-			s := c.Skills[mv.SkillID]
-			if s.Summon == nil {
-				continue
-			}
-			if _, ok := f.Summons[s.Summon.MonsterID]; ok {
-				continue
-			}
-			def, ok := c.Monsters[s.Summon.MonsterID]
-			if !ok {
-				return fmt.Errorf("怪物 %q：找不到召喚的怪物 %q", m.ID, s.Summon.MonsterID)
-			}
-			tpl, err := MonsterFromContent(def, c.Skills, "", f.Team)
-			if err != nil {
-				return fmt.Errorf("怪物 %q 召喚的 %q：%w", m.ID, def.ID, err)
-			}
-			if f.Summons == nil {
-				f.Summons = map[string]Fighter{}
-			}
-			f.Summons[def.ID] = tpl
+			summons = append(summons, c.Skills[mv.SkillID].Summon)
 		}
+	}
+	for _, p := range m.Parts {
+		summons = append(summons, p.Summon)
+	}
+	for _, s := range summons {
+		if s == nil {
+			continue
+		}
+		if _, ok := f.Summons[s.MonsterID]; ok {
+			continue
+		}
+		def, ok := c.Monsters[s.MonsterID]
+		if !ok {
+			return fmt.Errorf("怪物 %q：找不到召喚的怪物 %q", m.ID, s.MonsterID)
+		}
+		tpl, err := MonsterFromContent(def, c.Skills, "", f.Team)
+		if err != nil {
+			return fmt.Errorf("怪物 %q 召喚的 %q：%w", m.ID, def.ID, err)
+		}
+		if f.Summons == nil {
+			f.Summons = map[string]Fighter{}
+		}
+		f.Summons[def.ID] = tpl
 	}
 	return nil
 }

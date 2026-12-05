@@ -328,6 +328,107 @@ func TestSummonValidation(t *testing.T) {
 	}
 }
 
+func TestBrokenPartSummonsOnce(t *testing.T) {
+	// 部位 60 耐久，第 2 下斬擊打破；打擊不累積，也就不會召喚。
+	tests := []struct {
+		name string
+		typ  content.AttackType
+		want int
+	}{
+		{"斬打破部位召喚 1 隻", content.Slash, 1},
+		{"打擊不累積", content.Blunt, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			boss := partBoss()
+			boss.Parts[0].SummonID, boss.Parts[0].SummonCount, boss.Parts[0].SummonMax = "cub", 1, 1
+			boss.Summons = summoner().Summons
+			hero := partHero()
+			hero.MaxHP = 100000
+			hero.BasicAttack.Type = tt.typ
+			b := newBattle(t, fixed(0.5), hero, boss)
+			var all []Event
+			for range 60 {
+				var cmds []Command
+				if state(t, b, "a").Phase == PhaseReady {
+					cmds = append(cmds, attack("a", "m"))
+				}
+				all = append(all, b.Step(cmds...)...)
+			}
+			got := ofKind(all, EventSummoned)
+			if len(got) != tt.want {
+				t.Fatalf("召喚事件 = %d，want %d", len(got), tt.want)
+			}
+			if tt.want == 0 {
+				return
+			}
+			if e := got[0]; e.ActorID != "m" || e.TargetID != "ms1" || e.MonsterID != "cub" || e.TargetHP != 50 || e.Part != "前爪" {
+				t.Errorf("事件 = %+v", e)
+			}
+			// 與破壞部位同一個 tick 召喚。
+			if broken := ofKind(all, EventPartBroken); len(broken) != 1 || broken[0].Tick != got[0].Tick {
+				t.Errorf("部位破壞 = %+v，召喚 tick = %d", broken, got[0].Tick)
+			}
+		})
+	}
+}
+
+func TestPartSummonValidation(t *testing.T) {
+	tests := []struct {
+		name string
+		edit func(f *Fighter)
+		want string
+	}{
+		{"沒有範本", func(f *Fighter) { f.Summons = nil }, "沒有範本"},
+		{"上限小於數量", func(f *Fighter) { f.Parts[0].SummonMax = 0 }, "上限"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := partBoss()
+			f.Parts[0].SummonID, f.Parts[0].SummonCount, f.Parts[0].SummonMax = "cub", 1, 1
+			f.Summons = summoner().Summons
+			tt.edit(&f)
+			_, err := New(testRules(), []Fighter{partHero(), f}, fixed(0.5))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("err = %v，want 含 %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestFlowerFruitFromProjectContent(t *testing.T) {
+	c, err := content.Load(os.DirFS("../../content"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	def := c.Monsters["rock_beetle"]
+	f, err := MonsterFromContent(def, c.Skills, "m", "monsters")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := SummonsFromContent(&f, def, c); err != nil {
+		t.Fatal(err)
+	}
+	fruit := f.Parts[0]
+	if fruit.MaxHP != 240 || fruit.SummonID != "flower_seedling" || slices.Contains(fruit.Types, content.Blunt) {
+		t.Errorf("果實 = %+v", fruit)
+	}
+	if d := def.Parts[0].Drops; len(d) != 1 || d[0].ItemID != "beetle_shell" || d[0].Chance != 1 {
+		t.Errorf("果實掉落 = %+v", d)
+	}
+	young := f.Summons["flower_seedling"]
+	if young.MaxHP != 90 || young.Attack != 6 || young.Defense != 2 || len(young.Parts) != 0 ||
+		!slices.Equal(young.Weaknesses, []content.AttackType{content.Blunt}) {
+		t.Errorf("幼株 = %+v", young)
+	}
+	if r := c.Monsters["flower_seedling"]; r.Rewards != (content.Rewards{}) || len(r.Drops) != 0 {
+		t.Errorf("幼株不應有獎勵：%+v", r)
+	}
+	if _, err := New(RulesFromContent(c.Rules), []Fighter{partHero(), f}, fixed(0.5)); err != nil {
+		t.Errorf("噬人花苞應能進場：%v", err)
+	}
+}
+
 func TestLastHitEventNamesKiller(t *testing.T) {
 	boss := monster(move("claw", 0))
 	boss.MaxHP, boss.LastHit = 60, true
