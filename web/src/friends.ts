@@ -1,6 +1,6 @@
 // 好友 API 與顯示規則：不碰 DOM，供單元測試。關係與能否邀請一律由伺服器判定。
 import type { Friend, FriendList, Invitation, Party } from "./protocol.ts";
-import { stageName } from "./tower.ts";
+import { destination } from "./tower.ts";
 
 export type FriendAction = "request" | "accept" | "decline" | "cancel" | "remove";
 
@@ -45,7 +45,7 @@ export function inviteBlock(f: Friend, party: Party | null, connected: boolean):
 }
 
 export function invitationText(i: Invitation): string {
-  return `${i.name} 邀請你組隊（起始${stageName(i.floor)}）`;
+  return `${i.name} 邀請你組隊（${destination(i.floor)}）`;
 }
 
 /** 加入新的組隊邀請；同一位好友的舊邀請被取代。 */

@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"github.com/s9891326/swordspire/internal/combat"
+	"github.com/s9891326/swordspire/internal/content"
 )
 
 const (
@@ -45,6 +46,8 @@ var (
 	ErrNotLeader = errors.New("只有隊長能執行這個操作")
 	// ErrNotReady 表示還有成員沒有準備。
 	ErrNotReady = errors.New("還有成員沒有準備")
+	// ErrEventClosed 表示隊伍選了限時活動挑戰，但活動目前沒有開放。
+	ErrEventClosed = errors.New("限時活動目前沒有開放")
 	// ErrFloorLocked 表示有成員尚未解鎖該起始關。
 	ErrFloorLocked = errors.New("這個起始關尚未解鎖")
 	// ErrNoMember 表示隊伍中沒有可操作的該成員。
@@ -145,6 +148,8 @@ func (c *Client) States() <-chan State { return c.ch }
 
 // Service 管理所有隊伍，可由多個 goroutine 同時使用。
 type Service struct {
+	eventOpen func() bool // nil 代表沒有限時活動
+
 	newCode func() string
 
 	mu sync.Mutex // 保護以下欄位與所有隊伍
@@ -177,6 +182,18 @@ type member struct {
 	mode    combat.Mode
 	ready   bool
 	offline bool // 斷線中，不可再傳送給 client
+}
+
+// OfferEvent 讓隊伍在 open 回報 true 時可以把限時活動挑戰（content.EventFloor）選為目的地。
+// 需在開始使用 Service 前呼叫。
+func (s *Service) OfferEvent(open func() bool) { s.eventOpen = open }
+
+// floors 是隊伍可選的目的地：開放中的活動挑戰，以及全員都解鎖的起始關。
+func (s *Service) floors(t *team) []int {
+	if s.eventOpen != nil && s.eventOpen() {
+		return append([]int{content.EventFloor}, t.floors()...)
+	}
+	return t.floors()
 }
 
 // NewService 建立 Service。newCode 產生邀請碼，nil 時使用隨機邀請碼。
@@ -292,7 +309,7 @@ func (s *Service) Join(c *Client, p Profile, code string) error {
 		return ErrInBattle
 	case len(t.members) >= MaxMembers:
 		return ErrFull
-	case !unlocked(p, t.floor):
+	case t.floor != content.EventFloor && !unlocked(p, t.floor):
 		return ErrFloorLocked
 	}
 	s.add(t, c, p)
@@ -426,7 +443,7 @@ func (s *Service) SetFloor(c *Client, floor int) error {
 	if t.battle {
 		return ErrInBattle
 	}
-	if !slices.Contains(t.floors(), floor) {
+	if !slices.Contains(s.floors(t), floor) {
 		return ErrFloorLocked
 	}
 	if floor != t.floor {
@@ -491,6 +508,10 @@ func (s *Service) Depart(c *Client) (*Departure, error) {
 		return nil, ErrNotReady
 	case !slices.ContainsFunc(t.members, func(m *member) bool { return m.mode == combat.ModeAttack }):
 		return nil, ErrNoAttacker
+	}
+	// 選了活動之後活動可能已經結束。
+	if t.floor == content.EventFloor && !slices.Contains(s.floors(t), content.EventFloor) {
+		return nil, ErrEventClosed
 	}
 	d := &Departure{service: s, team: t, Floor: t.floor}
 	for _, m := range t.members {
@@ -622,7 +643,7 @@ func (s *Service) remove(accountID int64, reason Reason) {
 func (s *Service) broadcast(t *team, reason Reason) {
 	t.version++
 	version := t.version
-	floors := t.floors()
+	floors := s.floors(t)
 	members := make([]Member, len(t.members))
 	for i, m := range t.members {
 		members[i] = Member{

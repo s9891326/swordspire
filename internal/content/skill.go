@@ -121,9 +121,11 @@ type CombatRules struct {
 	Damage      DamageRules
 	Attributes  AttributeRules
 	// Status 與 Combo 是狀態異常與連擊的數值。
-	Status       StatusRules
-	Combo        ComboRules
-	Tower        Tower
+	Status StatusRules
+	Combo  ComboRules
+	Tower  Tower
+	// EventBoss 非 nil 時，每年固定期間可挑戰活動魔王（MON-07）。
+	EventBoss    *EventBoss
 	PartyScaling PartyScaling
 }
 
@@ -416,6 +418,7 @@ func parseCombatRules(o *object, c *Content) CombatRules {
 	r.Attributes = parseAttributeRules(o, "attributes")
 	r.PartyScaling = parsePartyScaling(o, "party_scaling")
 	r.Tower = parseTower(o, "tower", c)
+	r.EventBoss = parseEventBoss(o, "event_boss", c)
 	// 需求：招架窗口比迴避窄。
 	if r.Dodge.Window > 0 && r.Parry.Window >= r.Dodge.Window {
 		o.failField("parry", "window 必須小於 dodge 的 window")
@@ -520,7 +523,7 @@ func parseAttributeRules(parent *object, key string) AttributeRules {
 }
 
 func parseCharacterRules(o *object, c *Content) CharacterRules {
-	r := CharacterRules{SkillSlots: o.integer("skill_slots", 1), StarterItems: parseStarterItems(o, c), Forging: parseForging(o), Enhance: parseEnhance(o, c), SalvageRatio: parseSalvageRatio(o)}
+	r := CharacterRules{SkillSlots: o.integer("skill_slots", 1), StarterItems: parseStacks(o, "starter_items", c), Forging: parseForging(o), Enhance: parseEnhance(o, c), SalvageRatio: parseSalvageRatio(o)}
 	if b := o.object("base"); b != nil {
 		r.Base = BaseStats{
 			HP: b.integer("hp", 1), SP: b.integer("sp", 0),

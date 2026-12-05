@@ -9,6 +9,7 @@ import (
 
 	"github.com/s9891326/swordspire/internal/account"
 	"github.com/s9891326/swordspire/internal/battle"
+	"github.com/s9891326/swordspire/internal/content"
 	"github.com/s9891326/swordspire/internal/party"
 )
 
@@ -25,6 +26,7 @@ var partyCodes = []struct {
 	{party.ErrNotLeader, codeNotLeader},
 	{party.ErrNotReady, "not_ready"},
 	{party.ErrFloorLocked, "floor_locked"},
+	{party.ErrEventClosed, codeEventClosed},
 	{party.ErrNoMember, "no_member"},
 	{party.ErrInBattle, codeBattleInProgress},
 	{party.ErrNoAttacker, codeNoAttacker},
@@ -99,8 +101,8 @@ func (s *session) handleParty(ctx context.Context, req request) error {
 		return s.partyResult(ctx, req, op(s.party, data.MemberID))
 	case typePartyFloor:
 		var data partyFloor
-		if err := decodeStrict(req.Data, &data); err != nil || data.Floor < 1 {
-			return s.fail(ctx, req.Seq, codeInvalidData, "party.floor 需要正整數 floor")
+		if err := decodeStrict(req.Data, &data); err != nil || (data.Floor < 1 && data.Floor != content.EventFloor) {
+			return s.fail(ctx, req.Seq, codeInvalidData, "party.floor 需要正整數或活動挑戰的 floor")
 		}
 		return s.partyResult(ctx, req, parties.SetFloor(s.party, data.Floor))
 	case typePartyLeave, typePartyDepart:

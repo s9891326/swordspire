@@ -311,10 +311,10 @@ func parseStarterEquipment(o *object, weaponID string, c *Content) []string {
 	return out
 }
 
-// parseStarterItems 讀取建立角色時持有的素材與消耗品。
-func parseStarterItems(o *object, c *Content) []ItemStack {
+// parseStacks 讀取欄位 key 的素材與消耗品清單。
+func parseStacks(o *object, key string, c *Content) []ItemStack {
 	var out []ItemStack
-	for _, e := range o.list("starter_items") {
+	for _, e := range o.list(key) {
 		s := e.object()
 		if s == nil {
 			continue

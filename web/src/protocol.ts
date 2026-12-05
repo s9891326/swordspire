@@ -18,6 +18,8 @@ export interface Catalog {
   advance_stages: number;
   /** 所有可能當起始關的關卡資訊。 */
   start_stages: StagePreview[];
+  /** 開放中的限時活動魔王；活動期間外省略。 */
+  event?: StagePreview;
 }
 
 /** 一關開打前的資訊，欄位定義以 internal/battle/preview.go 為準。 */

@@ -1,0 +1,6 @@
+# 霜夜背誓者招式（MON-07）。時間單位是 tick（100ms）。
+
+- {id: oath_cleave, name: 霜痕斬, motion: 結霜的長劍斜斬而下, attack_type: slash, windup: 12, hits: 1, hit_interval: 1, multiplier: 1.4, sp_cost: 0, recovery: 11, cooldown: 30, interruptible: true, parryable: true, blockable: true, target: single}
+- {id: frost_pierce, name: 寒芒突刺, motion: 踏步送出一記凜冽的直刺, attack_type: pierce, windup: 15, hits: 1, hit_interval: 1, multiplier: 1.7, sp_cost: 0, recovery: 13, cooldown: 60, interruptible: true, parryable: true, blockable: false, target: single, inflict: {status: bleed, chance: 0.3}}
+- {id: white_night, name: 白夜霜爆, motion: 插地長劍引爆漫天冰晶, attack_type: blunt, windup: 32, hits: 1, hit_interval: 1, multiplier: 1.6, sp_cost: 0, recovery: 20, cooldown: 160, interruptible: true, parryable: false, blockable: true, target: area}
+- {id: broken_vows, name: 背誓亂刃, motion: 裹著厚冰的長劍一記接一記劈下, attack_type: slash, windup: 26, hits: 5, hit_interval: 6, multiplier: 0.7, sp_cost: 0, recovery: 20, cooldown: 120, interruptible: false, parryable: true, blockable: true, target: single}

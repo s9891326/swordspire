@@ -25,7 +25,7 @@ import { buy, fetchShop, RequestIds, sellEquipment, sellItem } from "./shop.ts";
 import { renderShop } from "./shopView.ts";
 import { type Anchor, applyMessage, type Battle, cardFighters, continueDelayMs, DEFAULT_STYLE, monstersText, telegraphs } from "./state.ts";
 import { renderTelegraphs, updateCountdowns } from "./telegraph.ts";
-import { departLines, progressName, setTower } from "./tower.ts";
+import { departLines, EVENT_FLOOR, previewLines, progressName, setTower } from "./tower.ts";
 import { departNote } from "./town.ts";
 import { bindTownNav } from "./townNav.ts";
 
@@ -35,6 +35,7 @@ const unreachable = "無法連到伺服器";
 const styleSelect = byId<HTMLSelectElement>("style");
 const weaponSelect = byId<HTMLSelectElement>("weapon");
 const startButton = byId<HTMLButtonElement>("start");
+const eventButton = byId<HTMLButtonElement>("event-start");
 const refillSelects = [...document.querySelectorAll<HTMLSelectElement>("[data-refill]")];
 const retryButton = byId<HTMLButtonElement>("retry");
 const createButton = byId<HTMLButtonElement>("create");
@@ -92,6 +93,7 @@ function fill(select: HTMLSelectElement, choices: Choice[]): void {
 function updateControls(): void {
   // 組隊中由隊長出發。
   startButton.disabled = !connected() || starting || saving || party !== null;
+  eventButton.disabled = startButton.disabled;
   byId("depart-note").textContent = departNote(connected(), party !== null);
   weaponSelect.disabled = !catalog;
   createButton.disabled = !catalog || saving;
@@ -109,8 +111,12 @@ function updateControls(): void {
 /** 出發畫面的進度與下一關資訊；單人固定從第 1 關出發，組隊依隊伍的起始關。 */
 function renderDepart(): void {
   if (!catalog) return;
-  const lines = departLines(catalog.start_stages, party?.floor ?? 1, character?.new_layer_stage ?? 0);
+  const lines = departLines(catalog.start_stages, party?.floor ?? 1, character?.new_layer_stage ?? 0, catalog.event);
   for (const id of ["depart-stage", "party-stage"]) byId(id).replaceChildren(...lines.map((line) => make("li", "", line)));
+  // 活動期間外不顯示入口；是否開放仍由伺服器判斷。
+  byId("event-entry").hidden = !catalog.event;
+  const event = catalog.event ? previewLines("挑戰目標", catalog.event) : [];
+  byId("event-info").replaceChildren(...event.map((line) => make("li", "", line)));
 }
 
 function show(screen: "auth" | "lobby" | "battle"): void {
@@ -287,7 +293,8 @@ function renderBattle(current: Battle): void {
   renderTelegraphs(telegraphs(current));
   tickCountdowns();
   renderRestPoint(current);
-  const result = current.victory ? "平安回城！HP / SP 已回滿" : "全滅……回城後 HP / SP 回滿";
+  const won = current.floor === EVENT_FLOOR ? "討伐成功！HP / SP 已回滿" : "平安回城！HP / SP 已回滿";
+  const result = current.victory ? won : "全滅……回城後 HP / SP 回滿";
   showResult(current.ended ? result : "", current.settlement, statLines(current.stats ?? [], current.you));
 }
 
@@ -319,6 +326,7 @@ function receive(message: ServerMessage): void {
     // 換風格失敗時，選單回到畫面上實際的風格。
     if (battle) selectStyle(battle.style);
     notify(`操作失敗：${message.data.message}`);
+    if (message.data.code === "event_closed") void refreshEvent();
     updateControls();
     return;
   }
@@ -480,6 +488,17 @@ function sendRefill(): void {
   if (catalog && connected()) send("run.refill", { percent: loadRefill(storage, catalog.refill_percents) });
 }
 
+/** 活動可能在畫面開著的期間開始或結束，回到城鎮與打開出發分頁時重新讀取。 */
+async function refreshEvent(): Promise<void> {
+  if (!catalog) return;
+  try {
+    catalog.event = (await loadCatalog()).event;
+    updateControls();
+  } catch {
+    // 讀不到時沿用原本的入口；挑戰仍由伺服器判斷。
+  }
+}
+
 async function boot(): Promise<void> {
   // 避免重複按下時建立多條連線。
   retryButton.disabled = true;
@@ -560,6 +579,14 @@ for (const select of refillSelects) {
   });
 }
 
+eventButton.addEventListener("click", () => {
+  if (!connected() || starting) return;
+  starting = true;
+  notify("");
+  updateControls();
+  send("battle.start", { style: styleSelect.value, event: true });
+});
+
 byId<HTMLFormElement>("create-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const name = byId<HTMLInputElement>("create-name").value;
@@ -576,10 +603,12 @@ for (const button of attributeButtons) {
 byId("again").addEventListener("click", () => {
   show("lobby");
   void refreshCharacter();
+  void refreshEvent();
 });
 retryButton.addEventListener("click", () => void boot());
 byId("notice-close").addEventListener("click", () => notify(""));
 bindTownNav((tab) => {
+  if (tab === "depart") void refreshEvent();
   if (tab === "shop") void loadStock();
   if (tab === "forge") {
     void loadRecipes();

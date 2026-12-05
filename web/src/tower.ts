@@ -8,14 +8,25 @@ export function setTower(next: Catalog["tower"]): void {
   tower = next;
 }
 
+/** 限時活動挑戰在「起始關」位置上的代號，與 internal/content 的 EventFloor 相同。 */
+export const EVENT_FLOOR = -1;
+const eventName = "限時活動挑戰";
+
+/** 隊伍目的地的說明：起始關，或限時活動挑戰。 */
+export function destination(n: number): string {
+  return n === EVENT_FLOOR ? eventName : `起始${stageName(n)}`;
+}
+
 /** 第 n 關（全塔序號，從 1 起算）的名稱。 */
 export function stageName(n: number): string {
+  if (n === EVENT_FLOOR) return eventName;
   const layer = Math.floor((n - 1) / tower.stages_per_layer) + 1;
   return `第 ${layer} 層第 ${((n - 1) % tower.stages_per_layer) + 1} 關`;
 }
 
 /** 目前進度：層、層內關數、每層關數與總層數。 */
 export function progressName(n: number): string {
+  if (n === EVENT_FLOOR) return eventName;
   const layer = Math.floor((n - 1) / tower.stages_per_layer) + 1;
   const stage = ((n - 1) % tower.stages_per_layer) + 1;
   return `第 ${layer} 層 第 ${stage}／${tower.stages_per_layer} 關（共 ${tower.layers} 層）`;
@@ -36,7 +47,8 @@ export function previewLines(title: string, preview: StagePreview): string[] {
 }
 
 /** 出發畫面的內容：出發關的進度與敵人；剛開放新的層時另外提示並顯示該層第 1 關。 */
-export function departLines(stages: StagePreview[], floor: number, newLayer: number): string[] {
+export function departLines(stages: StagePreview[], floor: number, newLayer: number, event?: StagePreview): string[] {
+  if (floor === EVENT_FLOOR) return event ? previewLines("挑戰目標", event) : ["限時活動目前沒有開放，請改選起始關。"];
   const find = (n: number) => stages.find((s) => s.floor === n);
   const start = find(floor);
   const lines = [progressName(floor), ...(start ? previewLines("出發關", start) : [])];

@@ -56,7 +56,7 @@ migrations/          資料庫 migration
 
 - `GET /healthz`：健康檢查。
 - `GET /metrics`：指標，在獨立的監聽位址（`SWORDSPIRE_METRICS_ADDR`）。
-- `GET /api/battle/options`：建立角色與開戰前的選項。`weapons` 與 `styles` 每項含 `id`、`name`；`refill_percents` 是自動補給可選的 HP 百分比門檻；`tick_ms` 是一個 tick 的毫秒數；`tower`（`layers`、`stages_per_layer`、`boss_every`）讓畫面把全塔序號換算成層與關；`advance_stages` 是連續推進最多打的關數；`start_stages` 是所有可能起始關的關卡資訊（格式同 `run.intermission` 的 `upcoming`），供出發畫面顯示。
+- `GET /api/battle/options`：建立角色與開戰前的選項。`weapons` 與 `styles` 每項含 `id`、`name`；`refill_percents` 是自動補給可選的 HP 百分比門檻；`tick_ms` 是一個 tick 的毫秒數；`tower`（`layers`、`stages_per_layer`、`boss_every`）讓畫面把全塔序號換算成層與關；`advance_stages` 是連續推進最多打的關數；`start_stages` 是所有可能起始關的關卡資訊（格式同 `run.intermission` 的 `upcoming`），供出發畫面顯示；`event` 是開放中的限時活動魔王（格式同 `start_stages` 的項目，`floor` 為 -1），活動期間外省略。
 - `POST /api/register`、`POST /api/login`：內文是 JSON `username`、`password`（`Content-Type` 必須是 `application/json`）；成功回 `username`（註冊 201、登入 200 並設定 session cookie）。註冊不自動登入。
 - `POST /api/logout`：讓目前的 session 失效、清除 cookie，回 204。
 - `GET /api/session`：回目前登入的 `username`，未登入回 401。
@@ -90,11 +90,11 @@ migrations/          資料庫 migration
 
 | 方向 | type | 用途 |
 |---|---|---|
-| C→S | `battle.start` | 用自己的角色開始單人爬塔（可省略的 `style`），組隊中不可用 |
+| C→S | `battle.start` | 用自己的角色開始單人爬塔（可省略的 `style`；`event` 為 true 時改為挑戰限時活動魔王），組隊中不可用 |
 | C→S | `report.style` | 切換自己的戰報風格（`style`），伺服器回新的 `battle.snapshot` |
 | C→S | `party.create` / `party.join` / `party.leave` / `party.ready` | 建立（`public`）、用邀請碼加入（`code`）、離開、準備（`ready`、可省略的 `style`） |
 | C→S | `party.mode` | 在城鎮改自己的戰鬥模式（`mode`：`attack`、`defend`） |
-| C→S | `party.kick` / `party.transfer` / `party.floor` / `party.depart` | 隊長操作：踢人與轉移（`member_id`）、選起始關（`floor`，全塔序號）、出發 |
+| C→S | `party.kick` / `party.transfer` / `party.floor` / `party.depart` | 隊長操作：踢人與轉移（`member_id`）、選起始關（`floor`，全塔序號；-1 是限時活動挑戰）、出發 |
 | C→S | `friend.invite` | 邀請好友加入自己的隊伍（`name`） |
 | S→C | `friend.invited` | 邀請已送達（`name`） |
 | S→C | `friend.invitation` | 收到好友的組隊邀請（`name`、`code`、`floor`） |
@@ -117,7 +117,7 @@ migrations/          資料庫 migration
 - 端點是 `GET /ws`，只接受同來源的瀏覽器連線與文字訊息。需帶有效的 session cookie，否則回 401。
 - 同一帳號只保留最新的連線。伺服器主動中斷時的關閉碼：`4001` 被新連線取代、`4002` 已登出、`1001` 伺服器關閉。
 - 客戶端訊息的 `seq` 是客戶端遞增的正整數；外層與 `data` 都拒絕未知欄位。伺服器訊息只有 `error` 帶 `seq`（格式錯誤到讀不出 `seq` 時省略）。
-- `error` 的 `data` 是 `code` 與 `message`；`code` 有 `bad_message`、`unknown_type`、`invalid_data`、`rate_limited`、`battle_in_progress`、`no_battle`、`no_character`、`internal`，以及組隊的 `in_party`、`not_in_party`、`party_not_found`、`party_full`、`party_kicked`、`not_leader`、`not_ready`、`floor_locked`、`no_member`、`no_attacker`，好友邀請的 `not_friends`、`friend_offline`、`friend_busy`，整備點的 `not_resting`（不在整備點）、`too_soon`（停留未滿 1 秒）、`top_floor`（已到本層最後一關，只能回城）、`full_hp`、`no_potion`、`potion_changed`（藥水數量與 `have` 不符）。
+- `error` 的 `data` 是 `code` 與 `message`；`code` 有 `bad_message`、`unknown_type`、`invalid_data`、`rate_limited`、`battle_in_progress`、`no_battle`、`no_character`、`internal`，以及組隊的 `in_party`、`not_in_party`、`party_not_found`、`party_full`、`party_kicked`、`not_leader`、`not_ready`、`floor_locked`、`no_member`、`no_attacker`，好友邀請的 `not_friends`、`friend_offline`、`friend_busy`，活動期間外挑戰的 `event_closed`，整備點的 `not_resting`（不在整備點）、`too_soon`（停留未滿 1 秒）、`top_floor`（已到本層最後一關，只能回城）、`full_hp`、`no_potion`、`potion_changed`（藥水數量與 `have` 不符）。
 - `battle.snapshot`：`style`、`styles`（可選風格）、`you`（自己的角色 ID），加上 `battle.events` 的欄位，其中 `lines` 是目前為止的全部戰報。
 - `battle.events`：`phase`（`fight` 關卡進行中、`rest` 整備點、`over` 這趟結束）、`floor`（目前的關，全塔序號，見 06-world.md）、`tick`（房間累計的 tick，戰鬥與整備點連續遞增）、`ended`（這趟結束）、`victory`（結束時 true 是回城、false 是全滅）、`fighters`、`lines`（這個 tick 新增的戰報；每行有 `seq`、`tick`、`category`、`text`，另可有結構化標記 `tags` 與傷害數字位置 `damage_at`、`damage_len`，見 02-combat.md 的 UI-09）；狀態與戰報都沒變的 tick 不送。這趟結束的那一批附自己角色整趟累計的 `settlement`（是否保存成功、經驗 / 晶幣 / 掉落 / 消耗道具 / 熟練度、等級與屬性點變化、解鎖的劍技，全滅時另有 `lost_coins`、`lost_items`）。結束後另附全隊相同的 `stats`（每位角色的 `id`、`name`、`damage`、`parries`、`taken`、`switches`）。閘道預設啟用立即結算（`Options.Live` 為 true 時才逐 tick 進行）：房間在每一關開始時一次打完，整場戰報合成一批 `battle.events` 送出，之後才是 `run.intermission`；戰報行的 tick 仍是戰鬥內的時間。
 - `run.intermission`：`cleared`（剛通過的關）、`next`（繼續時的關，0 代表已到本層最後一關）、`continue_at`（隊長可按繼續的 tick，與 `battle.events` 的 `tick` 同一時鐘）、`gained`（這一關入帳的結算）、`haul`（`coins`、`items`：本趟尚未帶回的收穫，每位觀看者看到自己的）、`potions`（自己剩下的回復藥水，喝藥後整備點訊息重送給本人）、`event`（進整備點前遇到的關卡間事件，沒有時省略：`name`、`kind`〔`chest`、`spring`、`trap`〕、`line`，以及對自己的 `coins`、`items`、`hp`、`sp` 變化）、`upcoming`（下一關：`floor`、`boss`、`monsters` 各含 `name`、`count`、`weaknesses`〔`slash`、`pierce`、`blunt`〕、`drops` 道具名稱；本層最後一關時省略）、`opened`（自己剛開放的新層第 1 關，格式同 `upcoming`）、`advance`（停在這個整備點的連續推進彙總：`stages`、`reason`〔`done`、`boss`、`top`、`low_hp`、`timeout`〕、期間收穫 `coins`、`items`；此時 `gained` 是推進期間的合計）。進入整備點時緊接在該批 `battle.events` 之後送出；在整備點重連時緊接在 `battle.snapshot` 之後。

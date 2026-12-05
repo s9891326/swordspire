@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allStartStages, departLines, previewLines, progressName, setTower, stageName } from "../src/tower.ts";
+import { allStartStages, departLines, destination, previewLines, progressName, setTower, stageName } from "../src/tower.ts";
 
 test("全塔序號換算成層與關", () => {
   setTower({ layers: 2, stages_per_layer: 100, boss_every: 10 });
@@ -10,6 +10,15 @@ test("全塔序號換算成層與關", () => {
   const starts = allStartStages();
   assert.equal(starts.length, 20);
   assert.deepEqual([starts[0], starts[1], starts[9], starts[10], starts[19]], [1, 11, 91, 101, 191]);
+});
+
+test("限時活動挑戰的目的地", () => {
+  assert.equal(destination(-1), "限時活動挑戰");
+  assert.equal(destination(1), "起始第 1 層第 1 關");
+  assert.equal(progressName(-1), "限時活動挑戰");
+  const boss = { floor: -1, boss: true, monsters: [{ name: "霜夜背誓者", count: 1, weaknesses: ["blunt" as const], drops: [] }] };
+  assert.deepEqual(departLines([], -1, 0, boss), previewLines("挑戰目標", boss));
+  assert.deepEqual(departLines([], -1, 0), ["限時活動目前沒有開放，請改選起始關。"]);
 });
 
 test("進度與出發資訊", () => {

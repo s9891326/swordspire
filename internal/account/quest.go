@@ -13,6 +13,7 @@ import (
 const (
 	counterKill  = "kill:"
 	counterCraft = "craft:"
+	counterEvent = "event:"
 )
 
 // count 累加一項任務進度用的次數。
