@@ -120,6 +120,10 @@
       - "◆ {actor}的攻勢撕開了{target}的{part}，部位破壞！ [{part} 破壞]"
       - "◆ 喀啦一聲，{target}的{part}在{actor}的重擊下碎裂 [{part} 破壞]"
       - "◆ {actor}集中火力，終於打爛了{target}的{part} [{part} 破壞]"
+    part_summoned:
+      - "⚠ {actor}破裂的{part}散出甜膩氣味，{target}破土而出 [召喚 {target}]"
+      - "⚠ {part}的汁液滲入地面，{actor}身旁鑽出了{target} [召喚 {target}]"
+      - "⚠ {actor}的{part}裂開，藏在根下的{target}應聲現身 [召喚 {target}]"
     summoned:
       - "⚠ {actor}一聲長嚎，{target}從陰影中竄出 [召喚 {target}]"
       - "⚠ 嚎叫聲未落，{target}已伏在{actor}身旁 [召喚 {target}]"

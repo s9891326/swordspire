@@ -90,6 +90,9 @@
     part_broken:
       - "◆ 部位破壞！{actor}打壞了{target}的{part} [{part} 破壞]"
       - "◆ 看那邊！{target}的{part}被{actor}敲碎了 [{part} 破壞]"
+    part_summoned:
+      - "⚠ {actor}的{part}一破，{target}跟著冒出來了 [召喚 {target}]"
+      - "⚠ 糟糕，打破{part}反而引出了{target} [召喚 {target}]"
     summoned:
       - "⚠ 場上多了新成員，{actor}叫來了{target} [召喚 {target}]"
       - "⚠ {actor}呼叫支援，{target}登場 [召喚 {target}]"

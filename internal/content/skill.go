@@ -246,31 +246,49 @@ func parseSkill(o *object, id string) Skill {
 	if _, ok := o.fields["part_multiplier"]; ok {
 		s.PartMultiplier = o.positive("part_multiplier")
 	}
-	if so := o.optionalObject("summon"); so != nil {
-		s.Summon = &Summon{MonsterID: so.str("monster"), Count: so.integer("count", 1), Max: so.integer("max", 1)}
-		if s.Summon.Max < s.Summon.Count {
-			so.failField("max", "不可小於 count")
-		}
-		if s.Target != Area {
-			o.failField("target", "召喚招式必須是 %s", Area)
-		}
-		so.done()
-		sum, where := *s.Summon, so
-		o.l.late = append(o.l.late, func(c *Content) {
-			m, ok := c.Monsters[sum.MonsterID]
-			if !ok {
-				where.failField("monster", "找不到怪物 %q", sum.MonsterID)
-				return
-			}
-			for _, mv := range m.Moves {
-				if c.Skills[mv.SkillID].Summon != nil {
-					where.failField("monster", "被召喚的怪物 %q 不可再召喚", sum.MonsterID)
-					return
-				}
-			}
-		})
+	if s.Summon = parseSummon(o); s.Summon != nil && s.Target != Area {
+		o.failField("target", "召喚招式必須是 %s", Area)
 	}
 	return s
+}
+
+// parseSummon 讀取選填的 summon 欄位（招式與部位共用）；被召喚的怪物等怪物都讀完後再檢查。
+func parseSummon(o *object) *Summon {
+	so := o.optionalObject("summon")
+	if so == nil {
+		return nil
+	}
+	sum := &Summon{MonsterID: so.str("monster"), Count: so.integer("count", 1), Max: so.integer("max", 1)}
+	if sum.Max < sum.Count {
+		so.failField("max", "不可小於 count")
+	}
+	so.done()
+	id := sum.MonsterID
+	o.l.late = append(o.l.late, func(c *Content) {
+		m, ok := c.Monsters[id]
+		if !ok {
+			so.failField("monster", "找不到怪物 %q", id)
+			return
+		}
+		if canSummon(c, m) {
+			so.failField("monster", "被召喚的怪物 %q 不可再召喚", id)
+		}
+	})
+	return sum
+}
+
+// canSummon 回報怪物是否有招式或部位會召喚小怪。
+func canSummon(c *Content, m Monster) bool {
+	groups := [][]Move{m.Moves}
+	for _, p := range m.Phases {
+		groups = append(groups, p.Moves)
+	}
+	for _, g := range groups {
+		if slices.ContainsFunc(g, func(mv Move) bool { return c.Skills[mv.SkillID].Summon != nil }) {
+			return true
+		}
+	}
+	return slices.ContainsFunc(m.Parts, func(p Part) bool { return p.Summon != nil })
 }
 
 func parseSkillFields(o *object, id string) Skill {

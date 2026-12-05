@@ -169,6 +169,9 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 		key, category = "part_broken", System
 	case combat.EventSummoned:
 		key, category = "summoned", Warning
+		if e.Part != "" {
+			key = "part_summoned"
+		}
 	case combat.EventLastHit:
 		key, category = "last_hit", System
 	case combat.EventStatusApplied:

@@ -58,6 +58,7 @@ type Solo struct {
 
 // Part 是怪物的可破壞部位：Types 屬性的命中累積部位傷害，達到 HP 即破壞。
 // 破壞後 Seals 的招式不再被選用，Weaken 的招式傷害降低，Drops 加入過關的掉落。
+// Summon 非 nil 時，破壞的當下召喚小怪（MON-05）。
 type Part struct {
 	ID     string
 	Name   string
@@ -66,6 +67,7 @@ type Part struct {
 	Seals  []string
 	Weaken []Weaken
 	Drops  []Drop
+	Summon *Summon
 }
 
 // Weaken 是部位破壞後某個招式的傷害倍率，大於 0、小於 1。
@@ -397,6 +399,7 @@ func parseParts(o *object, m Monster, c *Content) []Part {
 		if _, ok := po.fields["drops"]; ok {
 			part.Drops = parseDrops(po.list("drops"), c)
 		}
+		part.Summon = parseSummon(po)
 		parts = append(parts, part)
 		po.done()
 	}

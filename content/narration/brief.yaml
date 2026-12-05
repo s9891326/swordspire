@@ -33,6 +33,7 @@
     enrage: ["◆ {actor} 狂暴｜{line}"]
     part_broken: ["◆ {actor} 破壞 {target} 的 {part}"]
     summoned: ["⚠ {actor} 召喚 {target}"]
+    part_summoned: ["⚠ {actor} 的{part}破裂，{target} 出現"]
     last_hit: ["◆ 最後一擊｜{actor} → {target}"]
     victory: ["◆ 過關"]
 

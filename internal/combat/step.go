@@ -111,7 +111,7 @@ type Event struct {
 	Team       string // 只用於 EventBattleEnded，同歸於盡時為空
 	Phase      int    // 只用於 EventPhaseChanged，進入的階段（從 1 起算）
 	Line       string // 只用於 EventPhaseChanged 與 EventEnraged 的台詞
-	Part       string // 只用於 EventPartBroken，被破壞的部位名稱
+	Part       string // 被破壞的部位名稱：EventPartBroken，以及部位破壞引發的 EventSummoned
 	// Status 只用於狀態異常事件，Cause 只用於 EventStatusEnded。
 	Status content.Status
 	Cause  StatusCause
