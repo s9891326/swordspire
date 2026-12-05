@@ -1,4 +1,5 @@
 // 角色 API 與顯示文字：不碰 DOM，供單元測試。能力值與屬性點一律由伺服器計算。
+import { num } from "./format.ts";
 import type { Character, Equipment, Intermission, Settlement, Slot, Stat, StageEvent } from "./protocol.ts";
 import { stageName } from "./tower.ts";
 
@@ -47,7 +48,7 @@ async function readCharacter(response: Response): Promise<Character> {
 }
 
 export function levelText(c: Character): string {
-  const exp = c.exp_next > 0 ? `經驗 ${c.exp}/${c.exp_next}` : "已滿級";
+  const exp = c.exp_next > 0 ? `經驗 ${num(c.exp)}/${num(c.exp_next)}` : "已滿級";
   return `等級 ${c.level}・${exp}`;
 }
 
@@ -91,7 +92,7 @@ export function profileSections(c: Character): { title: string; lines: string[] 
   return [
     {
       title: "屬性",
-      lines: [levelText(c), `HP ${c.hp}・SP ${c.sp}`, `武器攻擊力 ${c.attack}・防禦 ${c.defense}`, `力量 ${c.strength}・敏捷 ${c.agility}`, `體力 ${c.vitality}・精神 ${c.spirit}・幸運 ${c.luck}`],
+      lines: [levelText(c), `HP ${num(c.hp)}・SP ${num(c.sp)}`, `武器攻擊力 ${c.attack}・防禦 ${c.defense}`, `力量 ${c.strength}・敏捷 ${c.agility}`, `體力 ${c.vitality}・精神 ${c.spirit}・幸運 ${c.luck}`],
     },
     { title: "裝備", lines: worn.map(equipmentLabel) },
     {
@@ -103,7 +104,7 @@ export function profileSections(c: Character): { title: string; lines: string[] 
       lines: [
         `通過關卡 ${r.clears}・全滅 ${r.wipes}`,
         r.highest_floor > 0 ? `最高通過${stageName(r.highest_floor)}` : "尚未通過任何一關",
-        `造成傷害 ${r.damage}・承受傷害 ${r.taken}`,
+        `造成傷害 ${num(r.damage)}・承受傷害 ${num(r.taken)}`,
         `招架成功 ${r.parries}・切換接手 ${r.switches}`,
       ],
     },
@@ -114,7 +115,7 @@ export function profileSections(c: Character): { title: string; lines: string[] 
 export function statLines(stats: Stat[], you: string): string[] {
   return stats.map(
     (s) =>
-      `${s.name}${s.id === you ? "（你）" : ""}：傷害 ${s.damage}・招架 ${s.parries}・承傷 ${s.taken}・切換 ${s.switches}`,
+      `${s.name}${s.id === you ? "（你）" : ""}：傷害 ${num(s.damage)}・招架 ${s.parries}・承傷 ${num(s.taken)}・切換 ${s.switches}`,
   );
 }
 
@@ -129,7 +130,7 @@ export interface ItemCard {
 export function itemCards(c: Character): ItemCard[] {
   return c.items.map((i) => ({
     title: `${i.name} ×${i.quantity}`,
-    details: [kindNames[i.kind], ...(i.stats?.length ? [i.stats.join("・")] : []), i.sell_price > 0 ? `收購價 每個 ${i.sell_price} 晶幣` : "商店不收購"],
+    details: [kindNames[i.kind], ...(i.stats?.length ? [i.stats.join("・")] : []), i.sell_price > 0 ? `收購價 每個 ${num(i.sell_price)} 晶幣` : "商店不收購"],
   }));
 }
 
@@ -246,10 +247,10 @@ function equipmentActions(e: Equipment): EquipmentAction[] {
 /** 戰鬥結束後要顯示的結算內容，每項一行。 */
 export function settlementLines(s: Settlement): string[] {
   if (!s.saved) return ["結算存檔失敗，這趟的收穫沒有保存。"];
-  const gains = [`經驗 +${s.exp}`, `晶幣 +${s.coins}`, ...s.items.map((i) => `${i.name} ×${i.quantity}`)];
+  const gains = [`經驗 +${num(s.exp)}`, `晶幣 +${num(s.coins)}`, ...s.items.map((i) => `${i.name} ×${i.quantity}`)];
   const lines = [gains.join("・"), `武器熟練度 +${s.proficiency}`];
   if ((s.lost_coins ?? 0) > 0 || (s.lost_items ?? []).length > 0) {
-    const lost = [`晶幣 ${s.lost_coins ?? 0}`, ...(s.lost_items ?? []).map((i) => `${i.name} ×${i.quantity}`)];
+    const lost = [`晶幣 ${num(s.lost_coins ?? 0)}`, ...(s.lost_items ?? []).map((i) => `${i.name} ×${i.quantity}`)];
     lines.push(`全滅，失去本趟收穫：${lost.join("・")}`);
   }
   if (s.used.length > 0) lines.push(`消耗：${s.used.map((i) => `${i.name} ×${i.quantity}`).join("、")}`);
@@ -260,7 +261,7 @@ export function settlementLines(s: Settlement): string[] {
 
 /** 關卡間事件的敘述與對自己的影響。 */
 export function eventLine(e: StageEvent): string {
-  const signed = (label: string, n: number) => (n === 0 ? [] : [`${label} ${n > 0 ? "+" : ""}${n}`]);
+  const signed = (label: string, n: number) => (n === 0 ? [] : [`${label} ${n > 0 ? "+" : ""}${num(n)}`]);
   const effects = [...signed("晶幣", e.coins), ...e.items.map((i) => `${i.name} ×${i.quantity}`), ...signed("HP", e.hp), ...signed("SP", e.sp)];
   return effects.length > 0 ? `${e.line}：${effects.join("・")}` : e.line;
 }
@@ -278,16 +279,16 @@ export function restLines(rest: Intermission): string[] {
   const lines: string[] = [];
   const advance = rest.advance;
   if (advance) {
-    const got = [`晶幣 +${advance.coins}`, ...advance.items.map((i) => `${i.name} ×${i.quantity}`)];
+    const got = [`晶幣 +${num(advance.coins)}`, ...advance.items.map((i) => `${i.name} ×${i.quantity}`)];
     lines.push(`連續推進 ${advance.stages} 關，停下原因：${stopReasons[advance.reason]}`, `期間收穫：${got.join("・")}`);
   }
   const gained = rest.gained;
   if (gained?.saved) {
-    const exp = `經驗 +${gained.exp}（已入帳）`;
+    const exp = `經驗 +${num(gained.exp)}（已入帳）`;
     lines.push(gained.levels_gained > 0 ? `${exp}，升到 ${gained.level} 級！` : exp);
   }
   if (rest.event) lines.push(eventLine(rest.event));
-  const haul = [`晶幣 ${rest.haul.coins}`, ...rest.haul.items.map((i) => `${i.name} ×${i.quantity}`)];
+  const haul = [`晶幣 ${num(rest.haul.coins)}`, ...rest.haul.items.map((i) => `${i.name} ×${i.quantity}`)];
   lines.push(`本趟收穫（回城才帶回，全滅會失去素材與一半晶幣）：${haul.join("・")}`);
   return lines;
 }

@@ -7,7 +7,6 @@
   --border: #363c4f;
   --control-border: #747d99;
   --accent: #e0bb74;
-  --accent-dim: #7a6740;
   --focus: #ffe08a;
   --text: #e6e8ee;
   --muted: #a6adbf;
@@ -44,8 +43,9 @@
   --dock-tall: 7.5rem;
 
   /* 圓角 */
-  --radius-sm: 6px;
-  --radius-md: 8px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-none: 0;
   --radius-pill: 999px;
 }
 
@@ -68,15 +68,17 @@ body {
   color: var(--text);
   font-family: var(--font-body);
   line-height: 1.6;
+  font-variant-numeric: tabular-nums;
 }
 
-/* 標題列底部的城垛是「劍塔」主題的記號。 */
 header {
   display: flex;
   align-items: center;
-  gap: var(--space-xl);
-  margin-bottom: var(--space-lg);
-  background: repeating-linear-gradient(90deg, var(--accent-dim) 0 0.75rem, transparent 0 1.25rem) bottom / 100% 0.3rem no-repeat;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  margin-bottom: var(--space-md);
+  padding: var(--space-md) 0;
+  border-bottom: 1px solid var(--border);
 }
 
 h1,
@@ -88,11 +90,11 @@ h3 {
 }
 
 h3 {
-  border-bottom: 1px solid var(--accent-dim);
+  border-bottom: 1px solid var(--border);
   font-size: var(--font-lg);
 }
 
-/* 面板共用外框，上緣是黃銅飾條；狀態樣式寫在後面覆蓋。 */
+/* 面板共用細外框；亮色框只給選取中的控制項與自己的卡片。 */
 .card,
 .fighter,
 #role-bar,
@@ -103,13 +105,54 @@ h3 {
 #create-form {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-top: 2px solid var(--accent-dim);
   border-radius: var(--radius-md);
 }
 
 header h1 {
+  margin: 0;
   font-size: var(--font-xl);
-  margin-right: auto;
+}
+
+#settings {
+  position: relative;
+}
+
+#settings summary {
+  cursor: pointer;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-xs) var(--space-lg);
+  list-style: none;
+}
+
+#settings summary::-webkit-details-marker {
+  display: none;
+}
+
+#settings[open] summary {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+#settings .menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 4;
+  display: grid;
+  gap: var(--space-md);
+  width: max-content;
+  max-width: 80vw;
+  margin-top: var(--space-xs);
+  padding: var(--space-lg);
+  background: var(--panel);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-md);
+}
+
+#settings label {
+  display: grid;
+  gap: var(--space-xs);
 }
 
 select,
@@ -269,7 +312,7 @@ main,
 }
 
 .badge {
-  border: 1px solid var(--warning);
+  border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   padding: 0 var(--space-md);
   color: var(--warning);
@@ -277,7 +320,7 @@ main,
 }
 
 #guide {
-  border: 1px solid var(--ally);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: var(--space-xs) var(--space-lg);
   margin: var(--space-lg) 0;
@@ -296,10 +339,14 @@ main,
   margin: var(--space-lg) 0;
 }
 
+/* 主分頁只有目前這一頁有框。 */
 #town-nav button {
   flex: 1;
+  background: transparent;
+  border-color: transparent;
 }
 
+#town-nav button[aria-selected="true"],
 [data-nav] button[aria-selected="true"] {
   border-color: var(--accent);
   box-shadow: inset 0 -3px var(--accent);
@@ -362,7 +409,7 @@ main,
 
 /* 裝備分頁：身上與背包各自一區，背包用虛線框區分。 */
 .gear-group {
-  border: 1px solid var(--accent-dim);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 0 var(--space-lg);
   margin: var(--space-lg) 0;
@@ -370,7 +417,6 @@ main,
 
 .gear-group + .gear-group {
   border-style: dashed;
-  border-color: var(--control-border);
 }
 
 .cards .empty,
@@ -449,21 +495,46 @@ main,
   font-size: var(--font-md);
 }
 
-.teams {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-lg);
+#stage-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-lg);
 }
 
-.team {
+#floor {
+  color: var(--accent);
+  font-family: var(--font-title);
+}
+
+#stage-monsters {
+  color: var(--muted);
+  font-size: var(--font-sm);
+}
+
+/* 敵人在上、各佔整列；我方自己整寬排第一，隊友排成多欄。 */
+.teams {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
+  gap: var(--space-md);
+}
+
+#enemies {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+#allies {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-xs);
 }
 
 .fighter {
+  min-width: 0;
   padding: var(--space-xs) var(--space-md);
   line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 #allies .name {
@@ -474,9 +545,10 @@ main,
   color: var(--enemy);
 }
 
-.fighter[data-phase="broken"],
-.fighter[data-phase="stunned"] {
-  border-color: var(--warning);
+.fighter[data-phase="broken"] .status,
+.fighter[data-phase="stunned"] .status {
+  color: var(--warning);
+  font-weight: bold;
 }
 
 /* 倒地以虛線框與灰色名稱表示；不降透明度，文字才維持對比。 */
@@ -489,8 +561,32 @@ main,
   color: var(--muted);
 }
 
+#enemies .fighter[data-phase="defeated"] .bar {
+  display: none;
+}
+
 .fighter[data-self] {
-  box-shadow: 0 0 0 2px var(--ally);
+  grid-column: 1 / -1;
+  order: -1;
+  border: 2px solid var(--ally);
+}
+
+.fighter[data-self] .track {
+  height: 0.75rem;
+}
+
+.lock,
+.strike {
+  margin: var(--space-2xs) 0 0;
+  font-size: var(--font-sm);
+}
+
+.lock {
+  min-height: 1.3em;
+}
+
+.strike {
+  color: var(--muted);
 }
 
 .head {
@@ -514,18 +610,31 @@ main,
 
 .bar {
   display: grid;
-  grid-template-columns: 1.75rem 1fr 5rem;
+  grid-template-columns: 1.4rem minmax(2rem, 1fr) auto;
   align-items: center;
-  gap: var(--space-md);
+  gap: var(--space-sm);
 }
 
 .bar .value {
+  min-width: 4rem;
   text-align: right;
-  font-variant-numeric: tabular-nums;
+}
+
+#allies .fighter:not([data-self]) .bar {
+  grid-template-columns: minmax(2rem, 1fr) auto;
+}
+
+#allies .fighter:not([data-self]) .bar .label {
+  display: none;
+}
+
+#allies .fighter:not([data-self]) .bar .value {
+  min-width: 0;
+  font-size: var(--font-xs);
 }
 
 .track {
-  height: 0.45rem;
+  height: 0.4rem;
   background: var(--bg);
   border-radius: var(--radius-pill);
   overflow: hidden;
@@ -584,29 +693,45 @@ main,
   font-variant-numeric: tabular-nums;
 }
 
+/* 篩選是相連的小切換鈕。 */
 #log-filter {
   display: flex;
   justify-content: flex-end;
-  gap: var(--space-sm);
   margin-bottom: calc(-1 * var(--space-sm));
 }
 
 #log-filter button {
-  border-radius: var(--radius-pill);
+  padding: 0 var(--space-lg);
+  border-radius: var(--radius-none);
+  font-size: var(--font-sm);
+}
+
+#log-filter button + button {
+  border-left-width: 0;
 }
 
 #log-filter button[aria-pressed="true"] {
-  border-color: var(--ally);
-  color: var(--ally);
+  background: var(--bg);
+  box-shadow: inset 0 -2px var(--accent);
+  color: var(--accent);
   font-weight: bold;
 }
 
+#log-filter #log-clear {
+  margin-left: var(--space-md);
+  border-left-width: 1px;
+}
+
+/* contain: size 讓戰報的內容不撐高版面，只填滿剩下的高度。 */
 #log {
   flex: 1 0 14rem;
   min-height: 14rem;
+  contain: size;
   overflow-y: auto;
   overflow-anchor: none;
-  padding: var(--space-md) var(--space-lg);
+  padding: var(--space-xs) var(--space-lg);
+  font-size: var(--font-sm);
+  line-height: 1.4;
 }
 
 .line {
@@ -638,8 +763,8 @@ main,
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  margin: var(--space-md) 0 var(--space-sm);
-  font-size: var(--font-md);
+  margin: var(--space-sm) 0 var(--space-xs);
+  font-size: var(--font-sm);
 }
 
 .line.divider::before,
@@ -749,7 +874,7 @@ main,
   display: grid;
   gap: var(--space-sm);
   padding: var(--space-md) var(--space-lg);
-  border: 1px solid var(--system);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
 
@@ -783,6 +908,10 @@ main,
   gap: var(--space-md);
 }
 
+.icon {
+  margin-right: var(--space-xs);
+}
+
 .parts {
   list-style: none;
   margin: var(--space-xs) 0 0;
@@ -807,18 +936,8 @@ main,
     overflow-wrap: anywhere;
   }
 
-  header {
-    flex-wrap: wrap;
-    column-gap: var(--space-lg);
-    row-gap: var(--space-xs);
-    padding: var(--space-md) 0;
-  }
-
-  header h1 {
-    margin-block: 0;
-  }
-
   button,
+  summary,
   select,
   input:not([type="checkbox"]) {
     min-height: 2.75rem;
@@ -889,41 +1008,24 @@ main,
     padding-inline: var(--space-xs);
   }
 
-  /* 人數多時隊伍卡片在區塊內捲動，預兆與戰報才留在畫面上。 */
-  .teams {
-    flex: none;
+  #settings summary {
+    display: flex;
+    align-items: center;
+  }
+
+  /* 敵人多時敵方區塊內捲動，自己與戰報才留在畫面上。 */
+  #enemies {
     max-height: 30dvh;
     overflow-y: auto;
-    align-items: start;
-    gap: var(--space-md);
-    padding: var(--space-2xs);
   }
 
-  .team {
-    min-width: 0;
+  #allies {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .fighter {
-    padding: var(--space-xs) var(--space-sm);
-  }
-
-  .head {
-    column-gap: var(--space-sm);
-  }
-
-  .bar {
-    grid-template-columns: 1.4rem minmax(2rem, 1fr) auto;
-    gap: var(--space-sm);
-  }
-
-  .bar .label,
-  .bar .value {
-    font-size: var(--font-xs);
-  }
-
-  #log {
-    flex: none;
-    height: max(14rem, 40dvh);
+  /* 戰報工具列矮一些，仍高於 WCAG 2.5.8 的 24px。 */
+  #log-filter button {
+    min-height: 2rem;
   }
 
   #chat-log {

@@ -9,7 +9,7 @@ const hero = { name: "阿凱", weapon: { id: "sword", name: "單手劍" }, level
 
 test("角色列：名稱、武器、等級、經驗、晶幣；有未分配點才標示", () => {
   assert.deepEqual(roleBar(hero), {
-    title: "阿凱（單手劍）", level: "等級 3", exp: "經驗 5/140", expValue: 5, expMax: 140, coins: "晶幣 24", badge: "",
+    title: "阿凱（單手劍）", level: "等級 3", exp: "經驗 3%", expValue: 5, expMax: 140, coins: "晶幣 24", badge: "",
   });
   assert.equal(roleBar({ ...hero, unspent_points: 2 }).badge, "可分配 2 點");
   const full = roleBar({ ...hero, exp_next: 0 });

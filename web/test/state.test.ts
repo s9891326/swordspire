@@ -137,7 +137,7 @@ test("繼續鈕在停留時間過後才能按", () => {
 });
 
 test("部位列文字：未破壞顯示耐久，破壞後標示已破壞", () => {
-  assert.equal(partText({ id: "claw", name: "左前爪", hp: 800, max_hp: 1800, broken: false }), "左前爪：800/1800");
+  assert.equal(partText({ id: "claw", name: "左前爪", hp: 800, max_hp: 1800, broken: false }), "左前爪：800/1,800");
   assert.equal(partText({ id: "claw", name: "左前爪", hp: 0, max_hp: 1800, broken: true }), "左前爪：已破壞");
 });
 

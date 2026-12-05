@@ -9,12 +9,14 @@
   <body>
     <header>
       <h1>劍塔紀元</h1>
-      <span id="floor" hidden></span>
-      <label id="style-label" hidden>戰報風格 <select id="style" disabled></select></label>
-      <span id="user" hidden>
-        <span id="username"></span>
-        <button id="logout" type="button">登出</button>
-      </span>
+      <details id="settings" hidden>
+        <summary>設定</summary>
+        <div class="menu">
+          <label id="style-label" hidden>戰報風格 <select id="style" disabled></select></label>
+          <span id="username"></span>
+          <button id="logout" type="button">登出</button>
+        </div>
+      </details>
     </header>
     <p id="notice" hidden>
       <span id="notice-text"></span>
@@ -220,9 +222,13 @@
         </div>
       </section>
       <section id="battle" hidden>
+        <div id="stage-info">
+          <strong id="floor"></strong>
+          <span id="stage-monsters"></span>
+        </div>
         <div class="teams">
-          <div id="allies" class="team" role="group" aria-label="我方"></div>
           <div id="enemies" class="team" role="group" aria-label="敵方"></div>
+          <div id="allies" class="team" role="group" aria-label="我方"></div>
         </div>
         <div id="telegraphs" aria-live="assertive"></div>
         <div id="rest" hidden>

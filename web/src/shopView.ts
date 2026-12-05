@@ -1,4 +1,5 @@
 // 城鎮的商店頁面。
+import { num } from "./format.ts";
 import { actionButton, byId, card, fillCards } from "./dom.ts";
 import type { Character, ShopItem } from "./protocol.ts";
 import { buyRows, type ShopRow, sellRows } from "./shop.ts";
@@ -10,7 +11,7 @@ export interface ShopActions {
 
 /** 畫出商店：先是可買的，再是可賣的。 */
 export function renderShop(stock: ShopItem[], c: Character, busy: boolean, actions: ShopActions): void {
-  byId("shop-coins").textContent = `持有晶幣 ${c.coins}`;
+  byId("shop-coins").textContent = `持有晶幣 ${num(c.coins)}`;
   fill("shop-buy", buyRows(stock, c), busy, (row, quantity) => actions.buy(row.key, quantity), "商店目前沒有商品");
   fill("shop-sell", sellRows(c), busy, (row, quantity) => actions.sell(row.key, quantity, row.equipmentId), "沒有可賣的東西");
 }

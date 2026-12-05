@@ -198,6 +198,7 @@ type Room struct {
 	haul      map[string]*combat.Haul   // 角色 ID → 本趟尚未帶回的收穫
 	found     map[string]*StageEvent    // 角色 ID → 進目前整備點前遇到的事件
 	acts      map[string]Act            // 參戰者最近一次開始的攻擊
+	strikes   strikes                   // 各參戰者最近一次攻擊的結果，換關時清空
 	events    []combat.Event            // 整趟的事件（tick 已加上 offset），供重播戰報
 	stageFrom int                       // 這一關的事件在 events 中的起點
 	last      []Fighter                 // 上次廣播的參戰者狀態
@@ -389,6 +390,7 @@ func (r *Room) newStage() error {
 		r.events = append(r.events, combat.Event{Kind: combat.EventStageStarted, Tick: r.clock, Floor: r.floor})
 	}
 	r.acts = map[string]Act{}
+	r.strikes = newStrikes()
 	r.last = nil
 	return nil
 }
@@ -699,9 +701,13 @@ func (r *Room) advance(ctx context.Context) {
 				delete(r.acts, e.ActorID)
 				continue
 			}
+			r.strikes.started(e.ActorID)
 			r.acts[e.ActorID] = Act{SkillID: e.SkillID, Name: r.actionName(e.SkillID, e.ItemID), Telegraph: e.Telegraph, TargetID: e.TargetID}
 		case combat.EventHit:
 			r.hits[e.ActorID]++
+			r.strikes.resolved(e, r.acts[e.ActorID].Name)
+		case combat.EventParried, combat.EventDodged:
+			r.strikes.resolved(e, r.acts[e.ActorID].Name)
 		case combat.EventSummoned:
 			// 小怪是戰鬥中途加入的：補上狀態列與戰報用的名稱。
 			if f, ok := r.battle.Fighter(e.TargetID); ok {
@@ -1050,6 +1056,9 @@ func (r *Room) states() []Fighter {
 			if state.Phase == combat.PhaseDefeated { // 過關後倒地的角色已起身
 				out[i].Phase = string(combat.PhaseReady)
 			}
+		}
+		if f.Team != playerTeam {
+			out[i].Strike = r.strikes.of(f.ID)
 		}
 		for _, s := range r.battle.Statuses(f.ID) {
 			out[i].Statuses = append(out[i].Statuses, r.content.Template(content.StyleMixed, "label_status_"+string(s), 0))

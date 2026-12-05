@@ -1,4 +1,5 @@
 // 武器強化 API 與顯示文字：不碰 DOM，供單元測試。成功率與結果一律由伺服器判定，這裡只做預估顯示。
+import { num } from "./format.ts";
 import { post } from "./character.ts";
 import type { Character, EnhanceDirection, EnhanceOutcome, EnhanceRules, Equipment } from "./protocol.ts";
 
@@ -64,9 +65,9 @@ export interface EnhanceCost {
 export function enhanceCost(rules: EnhanceRules, level: number, coins: number, boosters: number): EnhanceCost {
   const next = rules.levels[level];
   if (!next) return { text: "", reason: `已達最高等級 +${rules.max_level}` };
-  const text = `持有／需要：晶幣 ${coins}／${next.coins}・${rules.boost.item.name} ${rules.boost.owned}／${boosters}`;
+  const text = `持有／需要：晶幣 ${num(coins)}／${num(next.coins)}・${rules.boost.item.name} ${rules.boost.owned}／${boosters}`;
   const short = next.coins - coins;
-  return { text, reason: short > 0 ? `還差 ${short} 晶幣` : "" };
+  return { text, reason: short > 0 ? `還差 ${num(short)} 晶幣` : "" };
 }
 
 /** 強化結果的訊息。 */

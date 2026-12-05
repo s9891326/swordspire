@@ -1,4 +1,5 @@
 // 畫面狀態與顯示規則：不碰 DOM 與網路，供單元測試。
+import { num } from "./format.ts";
 import type { Fighter, Intermission, Part, ServerMessage, Snapshot } from "./protocol.ts";
 
 export const PLAYER_TEAM = "players";
@@ -127,10 +128,39 @@ export function statusText(f: Fighter): string {
 
 /** 部位列文字：未破壞顯示剩餘耐久，破壞後標示已破壞。 */
 export function partText(p: Part): string {
-  return p.broken ? `${p.name}：已破壞` : `${p.name}：${p.hp}/${p.max_hp}`;
+  return p.broken ? `${p.name}：已破壞` : `${p.name}：${num(p.hp)}/${num(p.max_hp)}`;
 }
 
 export function percent(value: number, max: number): number {
-
   return max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
+}
+
+/** 敵人卡的鎖定對象與出招中的招式；沒有進行中的攻擊時為空字串。 */
+export function lockText(f: Fighter, fighters: Fighter[]): string {
+  if (!f.action) return "";
+  const target = f.action.target_id;
+  return `鎖定 ${target ? fighterName(target, fighters) : "全體"}｜${f.action.name}`;
+}
+
+/** 敵人卡的最近行動與結果；還沒出手時為空字串。 */
+export function strikeText(f: Fighter, fighters: Fighter[]): string {
+  const s = f.strike;
+  if (!s) return "";
+  const target = s.target_id ? fighterName(s.target_id, fighters) : "多名目標";
+  const result = { hit: `${num(s.damage)} 傷害`, parried: "被招架", dodged: "被迴避" }[s.outcome];
+  return `最近 ${s.name} → ${target}：${result}`;
+}
+
+function fighterName(id: string, fighters: Fighter[]): string {
+  return fighters.find((f) => f.id === id)?.name ?? id;
+}
+
+/** 戰鬥頂部的出沒怪物：同名的合併計數；沒有敵人時為空字串。 */
+export function monstersText(fighters: Fighter[]): string {
+  const counts = new Map<string, number>();
+  for (const f of fighters) {
+    if (f.team !== PLAYER_TEAM) counts.set(f.name, (counts.get(f.name) ?? 0) + 1);
+  }
+  const names = [...counts].map(([name, n]) => (n > 1 ? `${name} ×${n}` : name));
+  return names.length > 0 ? `出沒：${names.join("、")}` : "";
 }
