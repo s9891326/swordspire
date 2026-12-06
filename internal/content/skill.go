@@ -27,6 +27,8 @@ type Skill struct {
 	Blockable     bool
 	Target        TargetType
 	Motion        string // 戰報用的動作描述
+	// Wear 是這招每次出手消耗的武器耐久；0 代表用共通值（DurabilityRules.SkillWear）。
+	Wear int
 	// PartMultiplier 是對怪物部位的傷害倍率；0 代表 1。
 	PartMultiplier float64
 	// Summon 非 nil 時，這個招式在判定時召喚小怪而不造成傷害；必須是範圍招式。
@@ -123,7 +125,10 @@ type CombatRules struct {
 	// Status 與 Combo 是狀態異常與連擊的數值。
 	Status StatusRules
 	Combo  ComboRules
-	Tower  Tower
+	// Durability 是武器耐久的數值；Fist 是拳頭，沒有設定時為 nil。
+	Durability DurabilityRules
+	Fist       *Weapon
+	Tower      Tower
 	// EventBoss 非 nil 時，每年固定期間可挑戰活動魔王（MON-07）。
 	EventBoss    *EventBoss
 	PartyScaling PartyScaling
@@ -305,6 +310,7 @@ func parseSkillFields(o *object, id string) Skill {
 		SPCost:        o.integer("sp_cost", 0),
 		Recovery:      o.integer("recovery", 0),
 		Cooldown:      o.integer("cooldown", 0),
+		Wear:          o.optionalInteger("wear", 1),
 		Interruptible: o.boolean("interruptible"),
 		Parryable:     o.boolean("parryable"),
 		Blockable:     o.boolean("blockable"),
@@ -414,6 +420,8 @@ func parseCombatRules(o *object, c *Content) CombatRules {
 	r.Auto = parseAutoRules(o, "auto")
 	r.Status = parseStatusRules(o, "status")
 	r.Combo = parseComboRules(o, "combo")
+	r.Durability = parseDurabilityRules(o, "durability")
+	r.Fist = parseFist(o, "fist")
 	r.Damage = parseDamageRules(o, "damage")
 	r.Attributes = parseAttributeRules(o, "attributes")
 	r.PartyScaling = parsePartyScaling(o, "party_scaling")

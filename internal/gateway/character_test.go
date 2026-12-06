@@ -21,6 +21,7 @@ type fakeCharacters struct {
 	gains     []account.Gain
 	getErr    error
 	settleErr error
+	equipErr  error
 }
 
 func newFakeCharacters(c *content.Content) *fakeCharacters {
@@ -140,4 +141,11 @@ func TestBattleStartWithoutCharacter(t *testing.T) {
 			client.wantError(1, tt.code)
 		})
 	}
+}
+
+// Equip 回傳目前的角色，換裝失敗時回傳 equipErr。
+func (f *fakeCharacters) Equip(context.Context, int64, int64, account.Slot) (account.Sheet, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.sheet, f.equipErr
 }

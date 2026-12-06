@@ -1,5 +1,5 @@
 // 整備點畫面：本趟收穫、自己的模式，隊長可按繼續或回城。操作只送出意圖。
-import { restLines } from "./character.ts";
+import { gearLines, restLines } from "./character.ts";
 import { byId, make, reveal } from "./dom.ts";
 import type { BattleMode, Fighter, Intermission } from "./protocol.ts";
 import { previewLines, progressName, stageName } from "./tower.ts";
@@ -14,6 +14,11 @@ export function bindRest(send: Send): void {
   byId("rest-potion").addEventListener("click", (event) => {
     // 附上畫面上的數量，重送時伺服器不會多喝一瓶。
     send("run.potion", { have: Number((event.currentTarget as HTMLElement).dataset.have) });
+  });
+  // 附上裝備編號，重送時換上的仍是同一件裝備。
+  byId("rest-spares").addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-equipment]");
+    if (button) send("run.equip", { equipment_id: Number(button.dataset.equipment), slot: button.dataset.slot });
   });
   byId("rest-continue").addEventListener("click", () => send("run.continue", {}));
   byId("rest-advance").addEventListener("click", () => send("run.advance", {}));
@@ -33,6 +38,27 @@ export interface RestView {
   advanceStages: number;
 }
 
+/** 整備點的裝備：目前的武器與耐久，以及背包裡可以換上的主手武器與副手。 */
+function renderGear(rest: Intermission, connected: boolean): void {
+  const gear = rest.gear;
+  byId("rest-gear-box").hidden = !gear;
+  if (!gear) return;
+  byId("rest-gear").replaceChildren(...gearLines(gear).map((line) => make("li", gear.weapon.low || gear.weapon.broken ? "low" : "", line)));
+  const spares = gear.spares.map((s) => {
+    const item = make("li", "spare");
+    const durability = s.max_durability > 0 ? `　耐久 ${s.durability}／${s.max_durability}` : "";
+    item.append(make("span", "", `${s.slot === "main_hand" ? "主手" : "副手"}：${s.name}${durability}　攻擊 ${s.attack}・防禦 ${s.defense}`));
+    const button = make("button", "", "換上") as HTMLButtonElement;
+    button.type = "button";
+    button.dataset.equipment = String(s.equipment_id);
+    button.dataset.slot = s.slot;
+    button.disabled = !connected;
+    item.append(button);
+    return item;
+  });
+  byId("rest-spares").replaceChildren(...(spares.length > 0 ? spares : [make("li", "", "背包裡沒有可換的武器或副手（本趟收穫要回城後才能使用）。")]));
+}
+
 /** 重畫整備點；不在整備點時隱藏。 */
 export function renderRest(view: RestView): void {
   const { rest } = view;
@@ -47,6 +73,7 @@ export function renderRest(view: RestView): void {
     ...(rest.opened ? ["新的一層開放了！回城後可在出發分頁選擇起始關。", ...previewLines("新的一層", rest.opened)] : []),
   ];
   byId("rest-next").replaceChildren(...next.map((line) => make("li", "", line)));
+  renderGear(rest, view.connected);
   const mode = byId<HTMLSelectElement>("rest-mode");
   if (view.me?.mode) mode.value = view.me.mode;
   mode.disabled = !view.connected;

@@ -156,7 +156,7 @@
 | 代號 | 標題 | 需求 | 相依 | Issue |
 |---|---|---|---|---|
 | T59 | 劍技說明、戰報招式說明與防禦用詞 | CHR-09、UI-15、UI-16 | T55 | [#116](https://github.com/s9891326/swordspire/issues/116) ✅ |
-| T60 | 武器耐久與碎裂、拳頭、整備點換武器 | CRF-10、CBT-23、WLD-15 | T45 | [#117](https://github.com/s9891326/swordspire/issues/117) |
+| T60 | 武器耐久與碎裂、拳頭、整備點換武器 | CRF-10、CBT-23、WLD-15 | T45 | [#117](https://github.com/s9891326/swordspire/issues/117) ✅ |
 | T61 | 追加劍技與範圍劍技 | CBT-24 | T59、T60 | [#118](https://github.com/s9891326/swordspire/issues/118) |
 
 ## P2（暫不排程）

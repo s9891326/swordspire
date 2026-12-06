@@ -2,7 +2,7 @@
 import { byId, make } from "./dom.ts";
 import { num } from "./format.ts";
 import type { Fighter } from "./protocol.ts";
-import { lockText, modeName, partText, percent, PLAYER_TEAM, statusText, strikeText } from "./state.ts";
+import { lockText, modeName, partText, percent, PLAYER_TEAM, statusText, strikeText, weaponText } from "./state.ts";
 
 interface Card {
   root: HTMLElement;
@@ -10,6 +10,7 @@ interface Card {
   mode: HTMLElement;
   status: HTMLElement;
   parts: HTMLElement;
+  weapon: HTMLElement;
   lock: HTMLElement;
   strike: HTMLElement;
   hp: Bar;
@@ -44,10 +45,11 @@ function makeCard(): Card {
   const parts = make("ul", "parts");
   const hp = makeBar("hp", "HP");
   const sp = makeBar("sp", "SP");
+  const weapon = make("p", "weapon");
   const lock = make("p", "lock");
   const strike = make("p", "strike");
-  root.append(head, hp.root, sp.root, parts, lock, strike);
-  return { root, name, mode, status, parts, lock, strike, hp, sp };
+  root.append(head, hp.root, sp.root, weapon, parts, lock, strike);
+  return { root, name, mode, status, parts, weapon, lock, strike, hp, sp };
 }
 
 function setBar(bar: Bar, value: number, max: number): void {
@@ -86,6 +88,8 @@ export function renderFighters(fighters: Fighter[], you: string): void {
     card.mode.textContent = f.mode ? modeName(f.mode) : "";
     card.mode.hidden = !f.mode;
     card.status.textContent = statusText(f);
+    setLine(card.weapon, weaponText(f));
+    card.weapon.classList.toggle("low", Boolean(f.weapon?.low || f.weapon?.broken));
     card.parts.hidden = !f.parts?.length;
     card.parts.replaceChildren(
       ...(f.parts ?? []).map((p) => make("li", p.broken ? "part broken" : "part", partText(p))),

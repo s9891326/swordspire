@@ -1256,3 +1256,27 @@ main,
     border-color: var(--ally);
   }
 }
+
+/* 武器耐久（CRF-10） */
+.fighter .weapon {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--font-sm);
+  color: var(--muted);
+}
+.fighter .weapon.low,
+#rest-gear li.low {
+  color: var(--warning);
+  font-weight: 600;
+}
+#rest-spares {
+  list-style: none;
+  padding: 0;
+}
+#rest-spares .spare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-xs) 0;
+}

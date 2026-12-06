@@ -108,7 +108,7 @@ func (s *Characters) SellEquipment(ctx context.Context, accountID int64, request
 		case s.content.Items[e.ItemID].SellPrice <= 0:
 			return &InputError{Message: "商店不收購這件裝備"}
 		}
-		c.Coins += s.content.Items[e.ItemID].SellPrice
+		c.Coins += e.worn(s.content.Items[e.ItemID].SellPrice)
 		c.Equipment = slices.Delete(c.Equipment, i, i+1)
 		return nil
 	})

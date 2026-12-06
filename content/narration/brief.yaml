@@ -10,6 +10,7 @@
     status_cured: ["✚ {actor} {status}解除"]
     status_expired: ["◆ {actor} {status}結束"]
     status_woken: ["◆ {actor} 清醒"]
+    weapon_broken: ["⚠ {actor} 的武器碎裂"]
     telegraph: ["⚠ {actor} → {target}｜{skill} 蓄力中"]
     block_start: ["🛡 {actor} 舉起格擋"]
     hit: ["⚔ {actor} {skill} → {target}｜{damage}{marks}｜HP {hp}/{max_hp}"]

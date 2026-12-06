@@ -75,6 +75,9 @@
     item_revive:
       - "✚ 復活！{actor}用{skill}把{target}救了回來 [{skill}｜{target} HP {hp}/{max_hp}]"
       - "✚ 關鍵道具{skill}登場，{actor}讓{target}重返戰場 [{skill}｜{target} HP {hp}/{max_hp}]"
+    weapon_broken:
+      - "⚠ 喀嚓！{actor}的武器當場碎裂，只能赤手空拳了 [武器碎裂]"
+      - "⚠ 武器撐不住了，{actor}手上只剩斷柄 [武器碎裂]"
     revived:
       - "◆ {actor}站起來了，觀眾給予掌聲 [起身｜{actor} HP {hp}/{max_hp}]"
       - "◆ 本節結束，{actor}順利起身 [起身｜{actor} HP {hp}/{max_hp}]"

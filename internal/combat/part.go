@@ -301,6 +301,7 @@ func (f Fighter) clone() Fighter {
 	f.Carry = clonePointer(f.Carry)
 	f.ParryBoost = clonePointer(f.ParryBoost)
 	f.Parts = slices.Clone(f.Parts)
+	f.Gear = clonePointer(f.Gear)
 	f.Immune = slices.Clone(f.Immune)
 	return f
 }

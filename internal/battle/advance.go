@@ -14,6 +14,7 @@ const (
 	StopTop     = "top"     // 已到本層最後一關
 	StopLowHP   = "low_hp"  // 自動補給後仍有隊員 HP 過低
 	StopTimeout = "timeout" // 有關卡超過立即結算上限
+	StopWeapon  = "weapon"  // 有隊員的武器碎裂（CRF-10）
 )
 
 // push 是進行中的連續推進。
@@ -86,6 +87,9 @@ func (r *Room) stopReason(p *push) string {
 		if float64(r.carry[id].HP) < float64(r.maxHP(id))*r.content.Rules.AdvanceMinHP {
 			return StopLowHP
 		}
+	}
+	if len(r.broke) > 0 {
+		return StopWeapon
 	}
 	if p.overran {
 		return StopTimeout

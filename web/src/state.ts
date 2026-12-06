@@ -131,6 +131,14 @@ export function partText(p: Part): string {
   return p.broken ? `${p.name}：已破壞` : `${p.name}：${num(p.hp)}/${num(p.max_hp)}`;
 }
 
+/** 玩家卡的武器行：名稱與耐久，低耐久加警告，碎裂後是徒手；沒有耐久資料時為空字串。 */
+export function weaponText(f: Fighter): string {
+  const w = f.weapon;
+  if (!w) return "";
+  if (w.broken) return `${w.name}（武器已碎裂）`;
+  return `${w.name}　耐久 ${num(w.durability)}／${num(w.max_durability)}${w.low ? " ⚠" : ""}`;
+}
+
 export function percent(value: number, max: number): number {
   return max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
 }

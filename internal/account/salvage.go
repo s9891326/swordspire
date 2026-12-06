@@ -31,6 +31,19 @@ func (s *Characters) Salvage(itemID string) ([]content.ItemStack, bool) {
 	return out, len(out) > 0
 }
 
+// SalvageOf 回傳分解這件裝備能拆回的素材：武器再乘上目前耐久 ÷ 上限（無條件捨去，CRF-10）。
+func (s *Characters) SalvageOf(e Equipment) ([]content.ItemStack, bool) {
+	r, ok := s.recipeFor(e.ItemID)
+	if !ok || len(content.Salvage(r, s.content.Character.SalvageRatio)) == 0 {
+		return nil, false // 這種裝備不能分解
+	}
+	fraction := 1.0
+	if e.MaxDurability > 0 {
+		fraction = float64(e.Durability) / float64(e.MaxDurability)
+	}
+	return content.Salvage(r, s.content.Character.SalvageRatio*fraction), true
+}
+
 // Dismantle 把背包裡的裝備 equipmentID 分解，依產出它的配方拆回部分素材；穿在身上的要先卸下。
 // 同一個 requestID 只會執行一次，重送回傳目前的角色。
 func (s *Characters) Dismantle(ctx context.Context, accountID int64, requestID string, equipmentID int64) (Sheet, error) {
@@ -46,7 +59,7 @@ func (s *Characters) Dismantle(ctx context.Context, accountID int64, requestID s
 		if e.Slot != SlotNone {
 			return &InputError{Message: "穿在身上的裝備不能分解，請先卸下"}
 		}
-		back, ok := s.Salvage(e.ItemID)
+		back, ok := s.SalvageOf(e)
 		if !ok {
 			return &InputError{Message: "這件裝備不能分解"}
 		}

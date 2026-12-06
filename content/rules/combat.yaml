@@ -53,6 +53,13 @@
     stun: {duration: 20, immunity: 60} # 受到下一次打擊時清醒
   # 連擊（CBT-14）：硬直結束前 window tick 起（含結束的 tick）可接續招式 combo_from 列出的招式。
   combo: {window: 4, windup_multiplier: 0.6}
+  # 武器耐久（CRF-10）：每次出手消耗；劍技可用 wear 覆寫。耐久低於上限的 warn_percent% 時警告。
+  durability: {basic_wear: 1, skill_wear: 2, warn_percent: 20}
+  # 拳頭（CBT-23）：主手沒有武器時的普通攻擊與防禦機率。
+  fist:
+    name: 拳頭
+    basic_attack: {attack_type: blunt, windup: 3, recovery: 3, multiplier: 0.8, interruptible: true, motion: 握緊拳頭直直打出}
+    defense_chance: {parry: 0, dodge: 0.35, block: 0.15}
   # 傷害公式
   damage:
     critical_chance: 0.1
@@ -185,4 +192,4 @@
       - {id: swift, name: 迅捷, agility: 1}
       - {id: precise, name: 精準, strength: 1}
       - {id: heavy, name: 沉重, attack: 3, success_penalty: 0.1}
-      - {id: sturdy, name: 堅韌, defense: 1}
+      - {id: sturdy, name: 堅韌, durability_pct: 10}

@@ -101,6 +101,15 @@ type Hero struct {
 	Refill   int             // 出發時的自動補給門檻（HP 百分比），0 是關閉
 	Items    map[string]int  // 帶進戰鬥的道具 ID → 數量；戰鬥中用不到的道具忽略
 	Settle   Settle          // nil 時不保存這位角色的結果
+	// Weapon 是主手武器的耐久與它提供的能力值（CRF-10）；nil 代表這把武器沒有耐久。
+	// WeaponID 為空代表主手空著，以拳頭出戰（CBT-23），此時 Weapon 為 nil。
+	Weapon  *HeroWeapon
+	OffHand string // 副手名稱，供整備點顯示；沒有副手時為空
+	// Spares 是背包裡可在整備點換上的主手武器與副手（WLD-15）。
+	Spares []Spare
+	// Equip 在整備點更換主手武器或副手（slot 為 main_hand 或 off_hand），回傳換裝後的設定；
+	// 只取用裝備相關的欄位。被拒絕時回傳 *EquipError。nil 代表不能換裝。
+	Equip func(ctx context.Context, equipmentID int64, slot string) (Hero, error)
 	// Abandon 在角色超過重連時限時由房間 goroutine 呼叫，不可呼叫這個房間的方法；可為 nil。
 	Abandon func()
 }
@@ -119,10 +128,16 @@ type Result struct {
 	Tally   combat.Tally   // 這一關的戰鬥統計
 	// EventKill 表示擊倒了限時活動魔王，保存時判斷是否為今天第一次。
 	EventKill bool
+	// WeaponID 是出戰的武器種類，徒手出戰時為空；EquipmentID 是主手武器的裝備編號，沒有耐久時為 0。
+	WeaponID    string
+	EquipmentID int64
+	// Wear 是主手武器消耗的耐久；Broken 表示武器已碎裂，永久消失。
+	Wear   int
+	Broken bool
 }
 
 func (r Result) empty() bool {
-	return r.Reward.Exp == 0 && r.Reward.Coins == 0 && len(r.Reward.Items) == 0 && r.Hits == 0 && len(r.Used) == 0 && len(r.Unlocks) == 0 && r.Cleared == 0 && !r.EventKill && len(r.Kills) == 0 && r.Tally == (combat.Tally{})
+	return r.Reward.Exp == 0 && r.Reward.Coins == 0 && len(r.Reward.Items) == 0 && r.Hits == 0 && len(r.Used) == 0 && len(r.Unlocks) == 0 && r.Cleared == 0 && !r.EventKill && len(r.Kills) == 0 && r.Tally == (combat.Tally{}) && r.Wear == 0 && !r.Broken
 }
 
 // Settle 保存一位角色的結果並回報變化。每次保存（過關、回城、全滅）每位角色最多呼叫一次；
@@ -181,6 +196,9 @@ type Room struct {
 	actors   map[string]narrate.Actor
 	players  []string          // 角色 ID，依進場順序
 	base     []combat.Fighter  // 角色的基本設定，每關從這裡建立
+	heroes   []Hero            // 角色目前的設定，與 players 同順序；換裝與武器碎裂時更新
+	dur      map[string]int    // 角色 ID → 主手武器目前的耐久（上次結算後）
+	broke    map[string]bool   // 角色 ID → 剛打完的這一關武器碎裂了
 	settles  map[string]Settle // 角色 ID → 結算函式
 	abandons map[string]func() // 角色 ID → 超過重連時限時的通知
 	rng      *rand.Rand        // 只由 Run 的 goroutine 使用
@@ -253,6 +271,8 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand, opts ...Option) (*Ro
 		actors:   map[string]narrate.Actor{},
 		settles:  map[string]Settle{},
 		abandons: map[string]func(){},
+		dur:      map[string]int{},
+		broke:    map[string]bool{},
 		away:     map[string]int{},
 		rng:      rng,
 		commands: make(chan func()),
@@ -284,26 +304,19 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand, opts ...Option) (*Ro
 	}
 	for i, hero := range heroes {
 		id := PlayerID(i)
-		weapon, ok := c.Weapons[hero.WeaponID]
-		if !ok {
-			return nil, fmt.Errorf("%w：%q", ErrUnknownWeapon, hero.WeaponID)
+		if hero.Weapon != nil {
+			w := *hero.Weapon // 不改呼叫端的資料
+			hero.Weapon = &w
+			r.dur[id] = w.Durability
 		}
-		weapon.SkillIDs = hero.SkillIDs
-		base := combat.Fighter{
-			ID: id, Team: playerTeam,
-			MaxHP: hero.HP, MaxSP: hero.SP,
-			Attack: hero.Attack, Strength: hero.Strength, Defense: hero.Defense,
+		player, weapon, err := r.build(hero, id)
+		if err != nil {
+			return nil, err
 		}
 		mode := hero.Mode
 		if mode == "" {
 			mode = combat.ModeAttack
 		}
-		player, err := combat.CharacterFromContent(base, weapon, c.Skills, c.Rules, mode, hero.Agility)
-		if err != nil {
-			return nil, fmt.Errorf("建立戰鬥房間: %w", err)
-		}
-		applyEffects(&player, hero.Effects)
-		combat.ApplyExtraAttributes(&player, c.Rules.Attributes, hero.Spirit, hero.Luck)
 		r.dropRate[id] = combat.DropMultiplier(c.Rules.Attributes, hero.Luck)
 		if !r.validRefill(hero.Refill) {
 			return nil, fmt.Errorf("建立戰鬥房間：%w %d", ErrBadRefill, hero.Refill)
@@ -318,12 +331,18 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand, opts ...Option) (*Ro
 		r.settles[id] = hero.Settle
 		r.abandons[id] = hero.Abandon
 		r.away[id] = c.Rules.ReconnectTicks
-		r.actors[id] = narrate.Actor{Name: hero.Name, Team: playerTeam, MaxHP: player.MaxHP, BasicMotion: weapon.BasicAttack.Motion, BasicMove: narrate.BasicMoveID(weapon.ID)}
+		r.heroes = append(r.heroes, hero)
+		r.actors[id] = r.actor(hero, player, weapon)
 	}
 	if err := r.newStage(); err != nil {
 		return nil, err
 	}
 	return r, nil
+}
+
+// actor 是角色在戰報中的資料。
+func (r *Room) actor(h Hero, f combat.Fighter, weapon content.Weapon) narrate.Actor {
+	return narrate.Actor{Name: h.Name, Team: playerTeam, MaxHP: f.MaxHP, BasicMotion: weapon.BasicAttack.Motion, BasicMove: narrate.BasicMoveID(weapon.ID)}
 }
 
 // applyEffects 把飾品特效套用到角色上。
@@ -345,7 +364,13 @@ func (r *Room) newStage() error {
 		auto.Mode = r.chosen[id]
 		f.Auto = &auto
 		if v, ok := r.carry[id]; ok {
+			v.HP, v.SP = min(v.HP, f.MaxHP), min(v.SP, f.MaxSP)
 			f.Carry = &v
+		}
+		if f.Gear != nil { // 武器耐久沿用上一關結算後的值
+			gear := *f.Gear
+			gear.Durability = max(1, r.dur[id])
+			f.Gear = &gear
 		}
 		for _, itemID := range slices.Sorted(maps.Keys(r.bag[id])) {
 			if item, ok := combat.ItemFromContent(c.Items[itemID], r.bag[id][itemID]); ok && item.Quantity > 0 {
@@ -803,6 +828,7 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 	tallies := combat.Tallies(r.events[r.stageFrom:])
 	for i, id := range r.players {
 		results[i] = Result{Victory: victory, Wiped: !victory, Hits: r.hits[id], Used: r.spent(id), Tally: tallies[id]}
+		r.noteWear(id, &results[i])
 		if victory {
 			results[i].Kills = map[string]int{}
 			for _, def := range defeated {
@@ -843,7 +869,11 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 			results[i].Reward.Coins, results[i].Reward.Items = kept.Coins, kept.Items
 		}
 	}
+	clear(r.broke)
 	saved := r.save(ctx, results, !victory || event)
+	for i, id := range r.players {
+		r.applyWear(id, results[i])
+	}
 	for i, id := range r.players {
 		r.gained[id] = saved[i]
 	}
@@ -996,6 +1026,7 @@ func (r *Room) sendRest(s *Subscriber) {
 		Upcoming:   r.preview(r.nextFloor()),
 		Opened:     r.preview(r.opened[s.player]),
 		Advance:    r.summary[s.player],
+		Gear:       r.gearView(s.player),
 	}})
 }
 
@@ -1118,6 +1149,8 @@ func (r *Room) states() []Fighter {
 		}
 		if f.Team != playerTeam {
 			out[i].Strike = r.strikes.of(f.ID)
+		} else {
+			out[i].Weapon = r.weaponView(f.ID)
 		}
 		for _, s := range r.battle.Statuses(f.ID) {
 			out[i].Statuses = append(out[i].Statuses, r.content.Template(content.StyleMixed, "label_status_"+string(s), 0))

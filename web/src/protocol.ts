@@ -56,8 +56,19 @@ export interface Equipment {
   rarity?: "common" | "fine" | "rare" | "epic" | "legendary";
   /** 飾品特效說明。 */
   effects?: string[];
-  /** 分解可拆回的素材，空代表不能分解。 */
+  /** 分解可拆回的素材；依目前耐久折算，耐久低的武器可能是空的。 */
   salvage?: { item: Option; quantity: number }[];
+  /** 可以分解；舊資料沒有這個欄位時以 salvage 是否為空判斷。 */
+  can_salvage?: boolean;
+  /** 主手武器的耐久；其他裝備沒有。 */
+  durability?: Durability;
+}
+
+/** 武器的耐久；low 表示低於警告門檻。 */
+export interface Durability {
+  current: number;
+  max: number;
+  low: boolean;
 }
 
 /** /api/character 的回應，欄位定義以 internal/account/character_http.go 為準。 */
@@ -82,6 +93,8 @@ export interface Character {
   items: (Option & { kind: "material" | "consumable"; description?: string; quantity: number; sell_price: number; stats?: string[] })[];
   equipment: Equipment[];
   proficiency: number;
+  /** 主手空著（武器碎裂後）：以拳頭出戰，沒有劍技。 */
+  unarmed?: boolean;
   /** 鍛造熟練度；舊資料沒有這個欄位。 */
   forging?: number;
   /** equipped 是已放進劍技欄。 */
@@ -167,6 +180,17 @@ export interface Fighter {
   parts?: Part[];
   /** 怪物在這一關最近一次攻擊的結果；還沒出手時省略。 */
   strike?: Strike;
+  /** 玩家角色的主手武器與耐久；沒有耐久資料時省略。 */
+  weapon?: WeaponView;
+}
+
+/** 戰鬥中與整備點顯示的主手武器；broken 代表武器已碎裂，徒手戰鬥。 */
+export interface WeaponView {
+  name: string;
+  durability: number;
+  max_durability: number;
+  low: boolean;
+  broken?: boolean;
 }
 
 export interface Part {
@@ -193,6 +217,7 @@ export type LineTag =
   | "revived"
   | "phase"
   | "enrage"
+  | "weapon"
   | "clear"
   | "wipe"
   | "stage";
@@ -248,6 +273,8 @@ export interface Settlement {
   levels_gained: number;
   points_gained: number;
   unlocked: string[];
+  /** 這次碎裂的武器名稱。 */
+  broken?: string[];
   /** 全滅時失去的本趟晶幣與素材。 */
   lost_coins?: number;
   lost_items?: { name: string; quantity: number }[];
@@ -381,11 +408,31 @@ export interface Intermission {
   opened?: StagePreview;
   /** 停在這個整備點的連續推進彙總；此時 gained 是推進期間的合計。 */
   advance?: AdvanceSummary;
+  /** 自己的主手、副手與背包裡可換的武器；沒有裝備資料時省略。 */
+  gear?: GearView;
+}
+
+/** 整備點可換上的主手武器或副手。 */
+export interface Spare {
+  equipment_id: number;
+  name: string;
+  slot: "main_hand" | "off_hand";
+  weapon: string;
+  attack: number;
+  defense: number;
+  durability: number;
+  max_durability: number;
+}
+
+export interface GearView {
+  weapon: WeaponView;
+  off_hand?: string;
+  spares: Spare[];
 }
 
 export interface AdvanceSummary {
   stages: number;
-  reason: "done" | "boss" | "top" | "low_hp" | "timeout";
+  reason: "done" | "boss" | "top" | "low_hp" | "timeout" | "weapon";
   /** 期間增加的本趟收穫。 */
   coins: number;
   items: { name: string; quantity: number }[];

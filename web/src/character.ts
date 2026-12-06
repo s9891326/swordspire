@@ -1,6 +1,6 @@
 // 角色 API 與顯示文字：不碰 DOM，供單元測試。能力值與屬性點一律由伺服器計算。
 import { num } from "./format.ts";
-import type { Character, Equipment, Intermission, Settlement, Slot, Stat, StageEvent } from "./protocol.ts";
+import type { Character, Equipment, GearView, Intermission, Settlement, Slot, Stat, StageEvent } from "./protocol.ts";
 import { stageName } from "./tower.ts";
 
 /** 目前帳號的角色；尚未建立時回傳 null。 */
@@ -203,7 +203,9 @@ function equipmentRow(e: Equipment): EquipmentRow {
   if (e.slot === "main_hand") return { ...row, reason: "主手只能替換，不能卸下" };
   if (e.slot) return row;
   const back = salvageText(e);
-  if (!back) return { ...row, actions: [...actions, { label: "分解", disabled: true }], reason: "沒有可拆回的素材，不能分解" };
+  const can = e.can_salvage ?? back !== "";
+  if (can && !back) return { ...row, details: [...details, "分解拆不出素材（耐久太低）"], actions: [...actions, { label: "分解" }] };
+  if (!can) return { ...row, actions: [...actions, { label: "分解", disabled: true }], reason: "沒有可拆回的素材，不能分解" };
   return { ...row, details: [...details, `分解可得 ${back}`], actions: [...actions, { label: "分解" }] };
 }
 
@@ -243,7 +245,14 @@ export function equipmentDetails(e: Equipment): string[] {
     .filter(([, value]) => value !== 0)
     .map(([name, value]) => `${name} +${value}`);
   const quality = e.quality !== undefined && e.quality !== 100 ? [`品質 ${e.quality}%`] : [];
-  return [...quality, ...bonuses, ...(e.effects ?? [])];
+  return [...durabilityText(e), ...quality, ...bonuses, ...(e.effects ?? [])];
+}
+
+/** 武器的耐久「耐久 目前／上限」，低於門檻時加警告；沒有耐久的裝備回傳空陣列。 */
+export function durabilityText(e: Equipment): string[] {
+  const d = e.durability;
+  if (!d) return [];
+  return [`耐久 ${num(d.current)}／${num(d.max)}${d.low ? " ⚠ 快要碎裂" : ""}`];
 }
 
 export function equipmentLabel(e: Equipment): string {
@@ -272,6 +281,7 @@ export function settlementLines(s: Settlement): string[] {
   if (s.used.length > 0) lines.push(`消耗：${s.used.map((i) => `${i.name} ×${i.quantity}`).join("、")}`);
   if (s.levels_gained > 0) lines.push(`升到 ${s.level} 級！獲得 ${s.points_gained} 點屬性點`);
   if (s.unlocked.length > 0) lines.push(`解鎖劍技：${s.unlocked.join("、")}`);
+  if ((s.broken ?? []).length > 0) lines.push(`⚠ 武器碎裂，永久消失：${(s.broken ?? []).join("、")}`);
   return lines;
 }
 
@@ -289,7 +299,17 @@ const stopReasons = {
   top: "已到本層最後一關",
   low_hp: "有隊員 HP 過低",
   timeout: "戰鬥拖得太久",
+  weapon: "有武器碎裂了",
 };
+
+/** 整備點的裝備：目前的武器與耐久、副手。 */
+export function gearLines(gear: GearView): string[] {
+  const w = gear.weapon;
+  const weapon = w.broken
+    ? `主手：${w.name}（沒有武器，無法使用劍技）`
+    : `主手：${w.name}　耐久 ${num(w.durability)}／${num(w.max_durability)}${w.low ? " ⚠ 快要碎裂" : ""}`;
+  return [weapon, ...(gear.off_hand ? [`副手：${gear.off_hand}`] : [])];
+}
 
 export function restLines(rest: Intermission): string[] {
   const lines: string[] = [];

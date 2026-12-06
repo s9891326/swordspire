@@ -44,6 +44,17 @@ type equipmentBody struct {
 	Rarity       content.Rarity    `json:"rarity"`
 	Effects      []string          `json:"effects"` // 飾品特效說明，沒有特效時為空
 	Salvage      []stackBody       `json:"salvage"` // 分解可拆回的素材，空代表不能分解
+	// CanSalvage 為 true 代表可以分解；耐久低的武器可能拆不出任何素材（Salvage 為空）。
+	CanSalvage bool `json:"can_salvage"`
+	// Durability 只有主手武器有（CRF-10）；分解與收購價已依目前耐久折算。
+	Durability *durabilityBody `json:"durability,omitempty"`
+}
+
+// durabilityBody 是武器的耐久；Low 表示低於警告門檻。
+type durabilityBody struct {
+	Current int  `json:"current"`
+	Max     int  `json:"max"`
+	Low     bool `json:"low"`
 }
 
 // forgedBody 是命名鑄劍的名字與各屬性百分比。
@@ -74,9 +85,11 @@ type characterBody struct {
 	Items         []itemBody      `json:"items"`
 	Equipment     []equipmentBody `json:"equipment"`
 	Proficiency   int             `json:"proficiency"` // 目前武器的熟練度
-	Forging       int             `json:"forging"`     // 鍛造熟練度
-	Skills        []skillBody     `json:"skills"`      // 目前武器的所有劍技
-	SkillSlots    int             `json:"skill_slots"` // 劍技欄位數
+	// Unarmed 為 true 代表主手空著（武器碎裂後），以拳頭出戰，沒有劍技。
+	Unarmed    bool        `json:"unarmed"`
+	Forging    int         `json:"forging"`     // 鍛造熟練度
+	Skills     []skillBody `json:"skills"`      // 目前武器的所有劍技
+	SkillSlots int         `json:"skill_slots"` // 劍技欄位數
 	// AttributeHelp 是各能力值的效果說明。
 	AttributeHelp attributeHelpBody `json:"attribute_help"`
 	// DefenseHelp 是防禦力與招架、迴避、格擋的說明。
@@ -227,6 +240,10 @@ func (a *api) loadout(w http.ResponseWriter, r *http.Request) {
 // body 把角色轉成回應內容，附上顯示用的名稱。
 func (s *Characters) body(sheet Sheet) characterBody {
 	weapon := s.content.Weapons[sheet.WeaponID]
+	fighting := weapon // 普通攻擊與防禦說明用實際出戰的武器；主手空著時是拳頭
+	if sheet.Unarmed && s.content.Rules.Fist != nil {
+		fighting = *s.content.Rules.Fist
+	}
 	out := characterBody{
 		Name:   sheet.Name,
 		Weapon: namedBody{ID: weapon.ID, Name: weapon.Name},
@@ -239,10 +256,10 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		Proficiency: sheet.Proficiency[sheet.WeaponID], Forging: sheet.Forging,
 		Skills:     []skillBody{},
 		Equipment:  []equipmentBody{},
-		SkillSlots: s.content.Character.SkillSlots, Record: sheet.Record,
+		SkillSlots: s.content.Character.SkillSlots, Record: sheet.Record, Unarmed: sheet.Unarmed,
 		AttributeHelp: attributeHelp(s.content.Rules),
-		DefenseHelp:   defenseHelp(s.content.Rules, weapon),
-		BasicAttack:   basicHelp(s.content, weapon),
+		DefenseHelp:   defenseHelp(s.content.Rules, fighting),
+		BasicAttack:   basicHelp(s.content, fighting),
 	}
 	tower := s.content.Rules.Tower
 	if layer := tower.OpenLayers(sheet.UnlockedStages); layer > 1 && sheet.Record.HighestFloor < tower.At(layer, 1) {
@@ -259,7 +276,10 @@ func (s *Characters) body(sheet Sheet) characterBody {
 			ID: e.ID, Item: namedBody{ID: e.ItemID, Name: e.ItemID}, Slot: e.Slot,
 			Attack: e.Attack, Defense: e.Defense, Strength: e.Strength, Agility: e.Agility,
 			Quality: cmp.Or(e.Quality, 100), Enhance: e.Enhance, EnhanceSteps: append([]string{}, e.EnhanceSteps...),
-			SellPrice: item.SellPrice, Rarity: item.Rarity, Effects: []string{}, Salvage: []stackBody{},
+			SellPrice: e.worn(item.SellPrice), Rarity: item.Rarity, Effects: []string{}, Salvage: []stackBody{},
+		}
+		if e.MaxDurability > 0 {
+			body.Durability = &durabilityBody{Current: e.Durability, Max: e.MaxDurability, Low: e.DurabilityLow(s.content.Rules.Durability)}
 		}
 		if e.Name != "" {
 			body.Forged = &forgedBody{Name: e.Name, AttackPct: e.AttackPct, StrengthPct: e.StrengthPct, AgilityPct: e.AgilityPct}
@@ -270,7 +290,8 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		if item.Equipment != nil {
 			body.Item.Name, body.Kind = item.Name, item.Equipment.Slot
 			body.Effects = append(body.Effects, item.Equipment.Effects.Describe()...)
-			back, _ := s.Salvage(e.ItemID)
+			back, can := s.SalvageOf(e)
+			body.CanSalvage = can
 			for _, m := range back {
 				body.Salvage = append(body.Salvage, stackBody{Item: namedBody{ID: m.ItemID, Name: s.content.Items[m.ItemID].Name}, Quantity: m.Quantity})
 			}

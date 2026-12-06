@@ -155,3 +155,42 @@ func TestMigrateFewerAttributePoints(t *testing.T) {
 		}
 	}
 }
+
+// 武器耐久的 migration（CRF-10）：現有武器耐久全滿，堅韌的防禦加成換回耐久，其他裝備沒有耐久。
+func TestMigrateWeaponDurability(t *testing.T) {
+	ctx := context.Background()
+	url := storagetest.URL(t)
+	s := open(t, url)
+	if err := s.Migrate(ctx, migrationsBefore(t, "0015")); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	if _, err := conn.Exec(ctx, `
+		WITH a AS (INSERT INTO accounts (username, password_hash) VALUES ('alice', 'x') RETURNING id),
+		c AS (INSERT INTO characters (account_id, name, weapon_id) SELECT id, 'Snow', 'rapier' FROM a RETURNING id)
+		INSERT INTO character_equipment (character_id, item_id, attack, defense, strength, agility, enhance, enhance_path)
+		SELECT c.id, v.item, 8, v.defense, 0, 0, v.enhance, v.path
+		FROM c, (VALUES ('iron_rapier', 2, 3, 'sturdy,sharp,sturdy'), ('iron_sword', 0, 0, ''), ('leather_armor', 4, 0, '')) AS v (item, defense, enhance, path)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Migrate(ctx, migrations.Files); err != nil {
+		t.Fatal(err)
+	}
+	type row struct{ durability, max, defense int }
+	want := map[string]row{
+		"iron_rapier":   {2160, 2160, 0}, // 1800 + 2 × 10%，兩級堅韌的防禦換回耐久
+		"iron_sword":    {1000, 1000, 0},
+		"leather_armor": {0, 0, 4},
+	}
+	for item, w := range want {
+		var got row
+		if err := conn.QueryRow(ctx, `SELECT durability, max_durability, defense FROM character_equipment WHERE item_id = $1`, item).
+			Scan(&got.durability, &got.max, &got.defense); err != nil || got != w {
+			t.Errorf("%s = %+v, %v，want %+v", item, got, err, w)
+		}
+	}
+}

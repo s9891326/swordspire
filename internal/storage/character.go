@@ -197,13 +197,13 @@ func writeEquipment(ctx context.Context, tx pgx.Tx, characterID int64, equipment
 		}
 		args := []any{characterID, e.ItemID, string(e.Slot), e.Attack, e.Defense, e.Strength, e.Agility,
 			quality, e.Enhance, strings.Join(e.EnhanceSteps, ","),
-			e.Name, e.AttackPct, e.StrengthPct, e.AgilityPct, e.ForgeRequest}
+			e.Name, e.AttackPct, e.StrengthPct, e.AgilityPct, e.ForgeRequest, e.Durability, e.MaxDurability}
 		if e.ID == 0 {
 			if err := tx.QueryRow(ctx,
 				`INSERT INTO character_equipment
 				 (character_id, item_id, slot, attack, defense, strength, agility, quality, enhance, enhance_path,
-				  custom_name, attack_pct, strength_pct, agility_pct, forge_request)
-				 VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
+				  custom_name, attack_pct, strength_pct, agility_pct, forge_request, durability, max_durability)
+				 VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id`,
 				args...).Scan(&e.ID); err != nil {
 				return err
 			}
@@ -212,8 +212,9 @@ func writeEquipment(ctx context.Context, tx pgx.Tx, characterID int64, equipment
 		tag, err := tx.Exec(ctx,
 			`UPDATE character_equipment SET item_id = $2, slot = NULLIF($3, ''), attack = $4, defense = $5,
 			 strength = $6, agility = $7, quality = $8, enhance = $9, enhance_path = $10,
-			 custom_name = $11, attack_pct = $12, strength_pct = $13, agility_pct = $14, forge_request = $15
-			 WHERE character_id = $1 AND id = $16`,
+			 custom_name = $11, attack_pct = $12, strength_pct = $13, agility_pct = $14, forge_request = $15,
+			 durability = $16, max_durability = $17
+			 WHERE character_id = $1 AND id = $18`,
 			append(args, e.ID)...)
 		if err != nil {
 			return err
@@ -229,7 +230,7 @@ func writeEquipment(ctx context.Context, tx pgx.Tx, characterID int64, equipment
 func readEquipment(ctx context.Context, tx pgx.Tx, characterID int64) ([]account.Equipment, error) {
 	rows, err := tx.Query(ctx,
 		`SELECT id, item_id, COALESCE(slot, ''), attack, defense, strength, agility, quality, enhance, enhance_path,
-		        custom_name, attack_pct, strength_pct, agility_pct, forge_request
+		        custom_name, attack_pct, strength_pct, agility_pct, forge_request, durability, max_durability
 		 FROM character_equipment WHERE character_id = $1 ORDER BY id`, characterID)
 	if err != nil {
 		return nil, err
@@ -238,7 +239,7 @@ func readEquipment(ctx context.Context, tx pgx.Tx, characterID int64) ([]account
 	var e account.Equipment
 	var slot, path string
 	if _, err := pgx.ForEachRow(rows, []any{&e.ID, &e.ItemID, &slot, &e.Attack, &e.Defense, &e.Strength, &e.Agility, &e.Quality,
-		&e.Enhance, &path, &e.Name, &e.AttackPct, &e.StrengthPct, &e.AgilityPct, &e.ForgeRequest}, func() error {
+		&e.Enhance, &path, &e.Name, &e.AttackPct, &e.StrengthPct, &e.AgilityPct, &e.ForgeRequest, &e.Durability, &e.MaxDurability}, func() error {
 		e.Slot = account.Slot(slot)
 		e.EnhanceSteps = nil
 		if path != "" {

@@ -41,8 +41,11 @@ type Equipment struct {
 	Defense  int
 	Strength int
 	Agility  int
-	Quality  int // 品質百分比；製作防具與飾品時隨機，其他來源為 100
-	Enhance  int // 強化等級
+	// Durability 與 MaxDurability 只用於主手武器（CRF-10）：出手消耗，歸零就碎裂消失；其他裝備為 0。
+	Durability    int
+	MaxDurability int
+	Quality       int // 品質百分比；製作防具與飾品時隨機，其他來源為 100
+	Enhance       int // 強化等級
 	// EnhanceSteps 依序記錄每一級選的強化方向，長度等於 Enhance；失敗時從尾端還原。
 	EnhanceSteps []string
 	// Name 是命名鑄劍的自訂名稱；其他裝備為空字串。
@@ -63,6 +66,7 @@ func newEquipment(itemID string, def content.Equipment) Equipment {
 // newEquipmentAt 依道具定義與品質百分比建立一件放在背包的裝備。
 func newEquipmentAt(itemID string, def content.Equipment, quality int) Equipment {
 	return Equipment{
+		Durability: def.Durability, MaxDurability: def.Durability,
 		ItemID: itemID, Quality: quality,
 		Attack:  content.ScaleStat(def.Attack, quality),
 		Defense: content.ScaleStat(def.Defense, quality), Strength: content.ScaleStat(def.Strength, quality),

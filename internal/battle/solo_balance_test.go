@@ -104,3 +104,55 @@ func TestSoloBalance(t *testing.T) {
 		}
 	}
 }
+
+// soloWear 以固定亂數種子重複模擬單人打一關，回傳每場消耗的平均耐久。
+func soloWear(t *testing.T, c *content.Content, l soloLoadout, weapon string, runs int) float64 {
+	t.Helper()
+	const big = 1 << 20
+	total := 0
+	for seed := range uint64(runs) {
+		h := l.hero(c, weapon)
+		h.Weapon = &HeroWeapon{EquipmentID: 1, Name: weapon, Durability: big, MaxDurability: big, Attack: l.weapon}
+		room, err := New(c, []Hero{h}, rand.New(rand.NewPCG(seed+1, 1)), WithFloor(l.stage))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range instantTicks {
+			room.battle.Step()
+			if _, ended := room.battle.Outcome(); ended {
+				break
+			}
+		}
+		d, _ := room.battle.Durability(PlayerID(0))
+		total += big - d
+	}
+	return float64(total) / float64(runs)
+}
+
+// 武器耐久平衡（CRF-10）：鐵製武器在第 1 層第 1～9 關單人可打至少 30 關，各武器能打的關數相近。
+func TestSoloDurabilityBalance(t *testing.T) {
+	c := towerContent(t)
+	weapons := map[string]string{"sword_shield": "iron_sword", "rapier": "iron_rapier", "great_axe": "iron_great_axe", "dagger": "iron_dagger", "spear": "iron_spear"}
+	const runs = 30
+	lasts := map[string]float64{}
+	for w, item := range weapons {
+		cap := float64(c.Items[item].Equipment.Durability)
+		wear := 0.0
+		for _, l := range soloEarly {
+			wear += soloWear(t, c, l, w, runs)
+		}
+		wear /= float64(len(soloEarly))
+		lasts[w] = cap / wear
+		t.Logf("%s：耐久 %.0f，每關平均耗損 %.1f，可打 %.1f 關", w, cap, wear, lasts[w])
+	}
+	lo, hi := 1e9, 0.0
+	for _, n := range lasts {
+		lo, hi = min(lo, n), max(hi, n)
+	}
+	if lo < 30 {
+		t.Errorf("最少只能打 %.1f 關，want 至少 30", lo)
+	}
+	if hi > lo*1.3 {
+		t.Errorf("各武器關數差距過大：%.1f～%.1f，want 最大不超過最小的 1.3 倍", lo, hi)
+	}
+}
