@@ -51,7 +51,7 @@ func (b *Battle) chooseCombo(f *fighter) (Command, bool) {
 	c := Command{ActorID: f.ID, Kind: CommandSkill, TargetID: target.ID}
 	best := 0.0
 	for _, s := range f.Skills {
-		total := s.Attack.Multiplier * float64(max(1, s.Attack.Hits))
+		total := s.score(len(enemies))
 		if b.comboable(f, s) && b.tick >= f.readyAt[s.ID] && f.SP-s.SPCost >= reserve && total > best {
 			c.SkillID, best = s.ID, total
 		}

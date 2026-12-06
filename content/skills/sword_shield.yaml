@@ -41,7 +41,7 @@
   windup: 6
   hits: 2
   hit_interval: 3
-  multiplier: 1.0
+  multiplier: 1.2
   sp_cost: 22
   recovery: 8
   cooldown: 70
@@ -68,3 +68,38 @@
   blockable: true
   target: single
   combo_from: [twin_arc]
+
+# 追加劍技（CBT-24）：熟練度 250 的範圍劍技與 400 的高階劍技。
+- id: moon_sweep
+  name: 環月掃
+  motion: 旋身一圈，劍鋒掃出滿月般的弧光
+  attack_type: slash
+  windup: 7
+  hits: 1
+  hit_interval: 1
+  multiplier: 1.2
+  sp_cost: 28
+  recovery: 9
+  cooldown: 80
+  interruptible: true
+  parryable: true
+  blockable: true
+  target: area
+
+- id: oath_crush
+  name: 誓盾崩擊
+  motion: 高舉盾緣，以全身重量朝敵人砸落
+  attack_type: blunt
+  windup: 11
+  hits: 1
+  hit_interval: 1
+  multiplier: 3.2
+  sp_cost: 42
+  recovery: 12
+  cooldown: 150
+  interruptible: true
+  parryable: true
+  blockable: true
+  target: single
+  inflict: {status: stun, chance: 0.4}
+  combo_from: [headwind_slash]

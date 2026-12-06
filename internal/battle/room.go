@@ -243,6 +243,7 @@ type Room struct {
 	observer Observer
 	saving   time.Duration
 	hits     map[string]int            // 這一關：角色 ID → 命中的段數
+	hitAt    map[string]combat.Tick    // 角色 ID → 最近一次計入熟練度的 tick；範圍劍技同一段打中多人只算一次
 	used     map[string]map[string]int // 這一關：角色 ID → 道具 ID → 消耗數量
 	// drunk 是整備點喝掉、尚未在結算扣除的藥水：角色 ID → 道具 ID → 數量。
 	drunk  map[string]map[string]int
@@ -289,6 +290,7 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand, opts ...Option) (*Ro
 		acts:     map[string]Act{},
 		subs:     map[*Subscriber]bool{},
 		hits:     map[string]int{},
+		hitAt:    map[string]combat.Tick{},
 		used:     map[string]map[string]int{},
 		drunk:    map[string]map[string]int{},
 		refill:   map[string]int{},
@@ -762,7 +764,10 @@ func (r *Room) advance(ctx context.Context) {
 			r.strikes.started(e.ActorID)
 			r.acts[e.ActorID] = Act{SkillID: e.SkillID, Name: r.actionName(e.SkillID, e.ItemID), Telegraph: e.Telegraph, TargetID: e.TargetID}
 		case combat.EventHit:
-			r.hits[e.ActorID]++
+			if r.hitAt[e.ActorID] != e.Tick {
+				r.hits[e.ActorID]++
+				r.hitAt[e.ActorID] = e.Tick
+			}
 			r.strikes.resolved(e, r.acts[e.ActorID].Name)
 		case combat.EventParried, combat.EventDodged:
 			r.strikes.resolved(e, r.acts[e.ActorID].Name)
@@ -878,6 +883,7 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 		r.gained[id] = saved[i]
 	}
 	r.hits = map[string]int{}
+	r.hitAt = map[string]combat.Tick{}
 	r.used = map[string]map[string]int{}
 	clear(r.drunk)
 

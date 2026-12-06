@@ -7,3 +7,7 @@
 - {id: reverse_edge, name: 逆刃挑, motion: 反握短刀自下向上猛挑, attack_type: slash, windup: 3, hits: 1, hit_interval: 1, multiplier: 1.5, sp_cost: 17, recovery: 4, cooldown: 55, interruptible: false, parryable: true, blockable: true, target: single, inflict: {status: bleed, chance: 0.35}, combo_from: [twin_fang]}
 
 - {id: flurry_dance, name: 亂影舞, motion: 繞著目標疾轉，刀光接連閃落, attack_type: slash, windup: 5, hits: 5, hit_interval: 2, multiplier: 0.6, sp_cost: 32, recovery: 8, cooldown: 110, interruptible: true, parryable: true, blockable: true, target: single, combo_from: [reverse_edge]}
+
+# 追加劍技（CBT-24）：熟練度 250 的範圍劍技與 400 的高階劍技。
+- {id: leaf_scatter, name: 散葉, motion: 雙刀旋出，淬毒的刀光如落葉四散, attack_type: pierce, windup: 4, hits: 2, hit_interval: 2, multiplier: 0.55, sp_cost: 24, recovery: 6, cooldown: 70, interruptible: true, parryable: true, blockable: true, target: area, inflict: {status: poison, chance: 0.3}}
+- {id: breath_sever, name: 斷息, motion: 無聲滑到敵人身後，刀鋒橫過咽喉, attack_type: slash, windup: 6, hits: 1, hit_interval: 1, multiplier: 2.8, sp_cost: 36, recovery: 8, cooldown: 130, interruptible: true, parryable: true, blockable: true, target: single, combo_from: [flurry_dance]}

@@ -68,3 +68,7 @@
   blockable: true
   target: single
   combo_from: [triple_thrust]
+
+# 追加劍技（CBT-24）：熟練度 250 的範圍劍技與 400 的高階劍技。
+- {id: needle_rain, name: 針雨, motion: 劍尖連點，無數細小的刺擊如雨灑落, attack_type: pierce, windup: 6, hits: 2, hit_interval: 2, multiplier: 0.6, sp_cost: 26, recovery: 8, cooldown: 80, interruptible: true, parryable: true, blockable: true, target: area}
+- {id: star_fall, name: 星墜, motion: 縱身躍起，劍尖如流星自上垂直墜下, attack_type: pierce, windup: 7, hits: 1, hit_interval: 1, multiplier: 3.0, sp_cost: 40, recovery: 10, cooldown: 140, interruptible: true, parryable: true, blockable: true, target: single, combo_from: [heart_pierce]}

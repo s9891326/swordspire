@@ -72,3 +72,12 @@ func (s Skill) validate() error {
 	}
 	return s.Attack.validate()
 }
+
+// score 是自動戰鬥比較劍技用的分數：總倍率乘上打得到的敵人數（單體為 1）。
+func (s Skill) score(enemies int) float64 {
+	total := s.Attack.Multiplier * float64(max(1, s.Attack.Hits))
+	if s.Attack.Area {
+		total *= float64(enemies)
+	}
+	return total
+}

@@ -512,8 +512,16 @@ func TestLoadProjectContent(t *testing.T) {
 		t.Errorf("武器數 = %d，want 5", len(c.Weapons))
 	}
 	for id, w := range c.Weapons {
-		if len(w.SkillIDs) != 4 {
-			t.Errorf("%s 的劍技數 = %d，want 4", id, len(w.SkillIDs))
+		if len(w.SkillIDs) != 6 {
+			t.Errorf("%s 的劍技數 = %d，want 6", id, len(w.SkillIDs))
+		} else {
+			// 追加劍技（CBT-24）：熟練度 250 的範圍劍技與 400 的高階單體劍技。
+			if !slices.Equal(w.UnlockAt, []int{0, 20, 60, 140, 250, 400}) {
+				t.Errorf("%s 的解鎖熟練度 = %v", id, w.UnlockAt)
+			}
+			if a, h := c.Skills[w.SkillIDs[4]], c.Skills[w.SkillIDs[5]]; a.Target != Area || h.Target != Single || len(h.ComboFrom) != 1 {
+				t.Errorf("%s 的追加劍技 = %s（%s）、%s（%s）", id, a.ID, a.Target, h.ID, h.Target)
+			}
 		}
 	}
 }
