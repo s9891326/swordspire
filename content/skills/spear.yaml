@@ -7,3 +7,7 @@
 - {id: chain_points, name: 連環點, motion: 槍尖抖出數點寒星, attack_type: pierce, windup: 6, hits: 3, hit_interval: 3, multiplier: 0.9, sp_cost: 27, recovery: 9, cooldown: 80, interruptible: true, parryable: true, blockable: true, target: single, inflict: {status: bleed, chance: 0.2}, combo_from: [shaft_sweep]}
 
 - {id: breach_lance, name: 破陣貫, motion: 助跑踏地，人槍合一直貫而入, attack_type: pierce, windup: 12, hits: 1, hit_interval: 1, multiplier: 3.1, sp_cost: 36, recovery: 12, cooldown: 130, interruptible: true, parryable: true, blockable: true, target: single, part_multiplier: 1.5, combo_from: [chain_points]}
+
+# 追加劍技（CBT-24）：熟練度 250 的範圍劍技與 400 的高階劍技。
+- {id: sweep_array, name: 掃陣, motion: 長槍橫掃半圈，槍桿抽向陣前所有敵人, attack_type: blunt, windup: 9, hits: 1, hit_interval: 1, multiplier: 1.5, sp_cost: 32, recovery: 10, cooldown: 90, interruptible: true, parryable: true, blockable: true, target: area}
+- {id: star_pierce, name: 貫星, motion: 退步蓄力，槍尖拖著光痕直貫而出, attack_type: pierce, windup: 14, hits: 1, hit_interval: 1, multiplier: 3.8, sp_cost: 44, recovery: 14, cooldown: 160, interruptible: true, parryable: true, blockable: true, target: single, part_multiplier: 1.5, combo_from: [breach_lance]}

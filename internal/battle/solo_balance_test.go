@@ -34,6 +34,7 @@ var soloBosses = []soloLoadout{
 // 比例分配（敏捷與體力各得每級 0.75 點、無條件捨去，其餘給力量），帶起始道具。
 func (l soloLoadout) hero(c *content.Content, weapon string) Hero {
 	h := testHero(c, weapon)
+	h.SkillIDs = h.SkillIDs[:min(c.Character.SkillSlots, len(h.SkillIDs))] // 第 1 層玩家還沒解鎖追加劍技（熟練度 250、400），劍技欄也只有 4 格
 	n := l.level - 1
 	attrs := c.Rules.Attributes
 	h.HP = c.Character.Base.HP + c.Character.PerLevel.HP*n + (n*3/4)*attrs.VitalityHP

@@ -70,3 +70,7 @@
   target: single
   combo_from: [armor_crusher]
   part_multiplier: 1.5
+
+# 追加劍技（CBT-24）：熟練度 250 的範圍劍技與 400 的高階劍技。
+- {id: mountain_whirl, name: 崩山旋, motion: 雙臂掄滿，巨斧貼地旋出一圈, attack_type: slash, windup: 12, hits: 1, hit_interval: 1, multiplier: 2.0, sp_cost: 40, recovery: 14, cooldown: 110, interruptible: true, parryable: true, blockable: true, target: area}
+- {id: plate_breaker, name: 破甲墜, motion: 斧刃高舉過頂，連人帶勢砸向甲冑的接縫, attack_type: blunt, windup: 14, hits: 1, hit_interval: 1, multiplier: 3.6, sp_cost: 44, recovery: 15, cooldown: 150, interruptible: true, parryable: true, blockable: true, target: single, part_multiplier: 3.0, combo_from: [steel_cleave]}
