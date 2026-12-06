@@ -2,7 +2,7 @@
 ALTER TABLE character_equipment
     ADD COLUMN durability     integer NOT NULL DEFAULT 0 CHECK (durability >= 0),
     ADD COLUMN max_durability integer NOT NULL DEFAULT 0 CHECK (max_durability >= 0),
-    ADD CONSTRAINT character_equipment_durability_check CHECK (durability <= max_durability);
+    ADD CONSTRAINT character_equipment_durability_within_max CHECK (durability <= max_durability);
 
 -- 現有武器耐久全滿；堅韌強化出的防禦加成（CRF-09）換回耐久，每級增加道具基礎上限的 10%（至少 1）。
 UPDATE character_equipment AS e
