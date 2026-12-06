@@ -46,6 +46,8 @@ type Authenticator interface {
 type Characters interface {
 	Get(ctx context.Context, accountID int64) (account.Sheet, error)
 	Settle(ctx context.Context, accountID int64, g account.Gain) (account.Progress, error)
+	// Equip 把背包裡的裝備換到指定的裝備欄（整備點換裝，WLD-15）。
+	Equip(ctx context.Context, accountID, equipmentID int64, slot account.Slot) (account.Sheet, error)
 }
 
 // Options 是閘道的連線限制，零值欄位使用預設值。
@@ -446,7 +448,7 @@ func (s *session) handle(ctx context.Context, req request) error {
 		return s.setStyle(ctx, req)
 	case typeRunRefill:
 		return s.setRefill(ctx, req)
-	case typeRunMode, typeRunPotion, typeRunContinue, typeRunReturn, typeRunAdvance:
+	case typeRunMode, typeRunPotion, typeRunEquip, typeRunContinue, typeRunReturn, typeRunAdvance:
 		return s.handleRun(ctx, req)
 	case typePartyCreate, typePartyJoin, typePartyLeave, typePartyReady, typePartyMode, typePartyKick,
 		typePartyTransfer, typePartyFloor, typePartyDepart, typePartyList, typeChatSend:
@@ -511,15 +513,19 @@ func (s *session) startBattle(ctx context.Context, req request) error {
 // hero 是帳號角色進場時的設定。
 func (g *Gateway) hero(accountID int64, sheet account.Sheet) battle.Hero {
 	return battle.Hero{
-		Name: sheet.Name, WeaponID: sheet.WeaponID, SkillIDs: sheet.SkillIDs,
+		Name: sheet.Name, WeaponID: g.heroWeaponID(sheet), SkillIDs: sheet.SkillIDs,
 		HP: sheet.Stats.HP, SP: sheet.Stats.SP, Attack: sheet.Stats.Attack, Defense: sheet.Stats.Defense,
 		Strength: sheet.Stats.Strength, Agility: sheet.Stats.Agility, Effects: sheet.Stats.Effects,
 		Spirit: sheet.Stats.Spirit, Luck: sheet.Stats.Luck,
 		Layers:  g.content.Rules.Tower.OpenLayers(sheet.UnlockedStages),
 		Items:   maps.Clone(sheet.Items),
-		Settle:  g.settle(accountID, sheet.WeaponID),
+		Settle:  g.settle(accountID),
 		Refill:  g.refill(accountID),
 		Abandon: func() { g.parties.Expire(accountID) },
+		OffHand: offHandName(g.content, sheet),
+		Spares:  g.spares(sheet),
+		Weapon:  g.heroWeapon(sheet),
+		Equip:   g.equip(accountID),
 	}
 }
 
@@ -527,7 +533,7 @@ func (g *Gateway) hero(accountID int64, sheet account.Sheet) battle.Hero {
 func loggable(heroes []battle.Hero) []battle.Hero {
 	out := slices.Clone(heroes)
 	for i := range out {
-		out[i].Settle, out[i].Abandon = nil, nil
+		out[i].Settle, out[i].Abandon, out[i].Equip = nil, nil, nil
 	}
 	return out
 }
@@ -670,11 +676,12 @@ func (s *session) setPreference(style string) {
 }
 
 // settle 把戰鬥結果存進帳號的角色。
-func (g *Gateway) settle(accountID int64, weaponID string) battle.Settle {
+func (g *Gateway) settle(accountID int64) battle.Settle {
 	return func(ctx context.Context, r battle.Result) (battle.Settlement, error) {
 		gain := account.Gain{
-			WeaponID: weaponID, Proficiency: r.Hits,
-			Exp: r.Reward.Exp, Coins: r.Reward.Coins, Items: r.Reward.Items, Used: r.Used, Unlocks: r.Unlocks,
+			WeaponID: r.WeaponID, Proficiency: r.Hits,
+			Wear: account.Wear{EquipmentID: r.EquipmentID, Amount: r.Wear, Broken: r.Broken},
+			Exp:  r.Reward.Exp, Coins: r.Reward.Coins, Items: r.Reward.Items, Used: r.Used, Unlocks: r.Unlocks,
 			Kills: r.Kills, EventKill: r.EventKill,
 			Record: account.Record{
 				HighestFloor: r.Cleared, Damage: r.Tally.Damage, Taken: r.Tally.Taken,
@@ -699,6 +706,7 @@ func (g *Gateway) settle(accountID int64, weaponID string) battle.Settle {
 		for _, id := range p.Unlocked {
 			out.Unlocked = append(out.Unlocked, g.content.Skills[id].Name)
 		}
+		out.Broken = p.Broken
 		return out, nil
 	}
 }

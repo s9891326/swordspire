@@ -67,6 +67,7 @@ const (
 	EventStatusApplied   EventKind = "status_applied"   // ActorID 因 TargetID 陷入 Status
 	EventStatusDamage    EventKind = "status_damage"    // ActorID 受到 TargetID 施加的 Status 傷害，HP 為 TargetHP
 	EventStatusEnded     EventKind = "status_ended"     // ActorID 的 Status 結束，原因見 Cause
+	EventWeaponBroken    EventKind = "weapon_broken"    // ActorID 的武器耐久歸零而碎裂，之後徒手戰鬥
 )
 
 // RejectReason 是指令被拒絕的原因。
@@ -209,6 +210,7 @@ func (b *Battle) Step(commands ...Command) []Event {
 	events = append(events, b.flee()...)
 	events = append(events, b.advancePhases()...)
 	events = append(events, b.switchModes()...)
+	events = append(events, b.shatter()...)
 
 	for _, f := range b.order {
 		if f.guarding(CommandBlock) {
@@ -296,6 +298,11 @@ func (b *Battle) accept(c Command) []Event {
 		}
 		next.attack.Windup = b.windup(actor, next.attack.Windup, combo)
 		e.Combo = combo
+		if c.Kind == CommandSkill {
+			b.wear(actor, &skill)
+		} else {
+			b.wear(actor, nil)
+		}
 		actor.chain = chain{}
 		next.hitsLeft = max(1, next.attack.Hits)
 		next.recovery = next.attack.Recovery

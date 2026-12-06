@@ -75,7 +75,8 @@ func TestEnhanceFailureRevertsLastStepOnly(t *testing.T) {
 		}
 	}
 	before := findMainHand(store[1])
-	if before.Enhance != 3 || before.Agility != 1 || before.Defense != 1 {
+	// 堅韌：耐久上限與目前耐久各 +10%（細劍 1800 → 1980），不加防禦。
+	if before.Enhance != 3 || before.Agility != 1 || before.Defense != 0 || before.MaxDurability != 1980 || before.Durability != 1980 {
 		t.Fatalf("+3 = %+v", before)
 	}
 	roller.value = 9999
@@ -84,8 +85,8 @@ func TestEnhanceFailureRevertsLastStepOnly(t *testing.T) {
 		t.Fatalf("應失敗: %+v, %v", res, err)
 	}
 	w := findMainHand(sheet.Character)
-	// 還原的是最近一級（堅韌）：防禦回到 0，銳利與迅捷的加成保留。
-	if w.Enhance != 2 || w.Defense != 0 || w.Attack != 10 || w.Agility != 1 ||
+	// 還原的是最近一級（堅韌）：耐久回到 1800，銳利與迅捷的加成保留。
+	if w.Enhance != 2 || w.MaxDurability != 1800 || w.Durability != 1800 || w.Attack != 10 || w.Agility != 1 ||
 		!slices.Equal(w.EnhanceSteps, []string{"sharp", "swift"}) {
 		t.Errorf("失敗後 = %+v", w)
 	}

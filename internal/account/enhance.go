@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/s9891326/swordspire/internal/content"
@@ -41,7 +42,8 @@ func (s *Characters) Enhance(ctx context.Context, accountID int64, requestID str
 			return &InputError{Message: "沒有這件裝備"}
 		}
 		e := &c.Equipment[i]
-		if def := s.content.Items[e.ItemID].Equipment; def == nil || def.Slot != content.SlotMainHand {
+		def := s.content.Items[e.ItemID].Equipment
+		if def == nil || def.Slot != content.SlotMainHand {
 			return &InputError{Message: "只有武器可以強化"}
 		}
 		if e.Enhance >= rules.MaxLevel() {
@@ -63,12 +65,12 @@ func (s *Characters) Enhance(ctx context.Context, accountID int64, requestID str
 		ok := float64(s.rollN(10000)) < rate*10000
 		if ok {
 			e.EnhanceSteps = append(e.EnhanceSteps, dir.ID)
-			applyStep(e, dir, 1)
+			applyStep(e, dir, 1, def.Durability)
 		} else if n := len(e.EnhanceSteps); n > 0 {
 			last := e.EnhanceSteps[n-1]
 			e.EnhanceSteps = e.EnhanceSteps[:n-1]
 			if prev, known := rules.Direction(last); known {
-				applyStep(e, prev, -1)
+				applyStep(e, prev, -1, def.Durability)
 			}
 		}
 		e.Enhance = len(e.EnhanceSteps)
@@ -83,9 +85,20 @@ func (s *Characters) Enhance(ctx context.Context, accountID int64, requestID str
 }
 
 // applyStep 把一級強化的加成加到裝備上（sign 為 1），或還原（sign 為 -1）。
-func applyStep(e *Equipment, d content.EnhanceDirection, sign int) {
+func applyStep(e *Equipment, d content.EnhanceDirection, sign, baseDurability int) {
 	e.Attack = max(0, e.Attack+sign*d.Attack)
 	e.Defense = max(0, e.Defense+sign*d.Defense)
 	e.Strength = max(0, e.Strength+sign*d.Strength)
 	e.Agility = max(0, e.Agility+sign*d.Agility)
+	if d.DurabilityPct > 0 && e.MaxDurability > 0 {
+		// 堅韌：耐久上限與目前耐久各增加道具基礎上限的一定比例（CRF-10）；還原時目前耐久最少剩 1。
+		n := max(1, int(math.Round(float64(baseDurability*d.DurabilityPct)/100)))
+		if sign > 0 {
+			e.MaxDurability += n
+			e.Durability += n
+		} else {
+			e.MaxDurability = max(1, e.MaxDurability-n)
+			e.Durability = min(e.MaxDurability, max(1, e.Durability-n))
+		}
+	}
 }

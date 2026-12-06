@@ -126,6 +126,8 @@ type Equipment struct {
 	Defense  int
 	Strength int
 	Agility  int
+	// Durability 是主手武器的耐久上限（CRF-10）；其他部位沒有耐久，為 0。
+	Durability int
 	// Effects 是飾品特效，只有飾品可以設定。
 	Effects Effects
 }
@@ -252,6 +254,11 @@ func parseEquipment(parent *object, key string) *Equipment {
 	e.Defense = o.integer("defense", 0)
 	e.Strength = o.integer("strength", 0)
 	e.Agility = o.integer("agility", 0)
+	if e.Slot == SlotMainHand {
+		e.Durability = o.integer("durability", 1)
+	} else if _, ok := o.fields["durability"]; ok {
+		o.failField("durability", "只有主手武器有耐久")
+	}
 	if fx := o.optionalObject("effects"); fx != nil {
 		if e.Slot != SlotAccessory {
 			o.failField("effects", "只有飾品可以設定特效")

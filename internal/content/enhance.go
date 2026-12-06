@@ -13,6 +13,8 @@ type EnhanceDirection struct {
 	Defense  int
 	Strength int
 	Agility  int
+	// DurabilityPct 是每級增加的耐久，佔道具基礎耐久上限的百分比（CRF-10）。
+	DurabilityPct int
 	// SuccessPenalty 是選這個方向時成功率的減少量（0～1）。
 	SuccessPenalty float64
 }
@@ -100,7 +102,8 @@ func parseEnhance(parent *object, c *Content) EnhanceRules {
 		if _, ok := d.fields["success_penalty"]; ok {
 			dir.SuccessPenalty = d.ratio("success_penalty")
 		}
-		if dir.Attack+dir.Defense+dir.Strength+dir.Agility == 0 {
+		dir.DurabilityPct = d.optionalInteger("durability_pct", 1)
+		if dir.Attack+dir.Defense+dir.Strength+dir.Agility+dir.DurabilityPct == 0 {
 			d.fail("至少要增加一項屬性")
 		}
 		if slices.ContainsFunc(r.Directions, func(p EnhanceDirection) bool { return p.ID == dir.ID }) {

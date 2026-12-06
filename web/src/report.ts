@@ -16,6 +16,7 @@ const KEY_TAGS: ReadonlySet<LineTag> = new Set<LineTag>([
   "revived",
   "phase",
   "enrage",
+  "weapon",
   "clear",
   "wipe",
 ]);

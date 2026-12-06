@@ -35,6 +35,7 @@ const (
 	typeRunReturn   = "run.return"   // 隊長讓全隊回城
 	typeRunAdvance  = "run.advance"  // 隊長讓全隊連續推進
 	typeRunPotion   = "run.potion"   // 整備點對自己喝回復藥水
+	typeRunEquip    = "run.equip"    // 整備點更換自己的主手武器或副手
 	typeRunRefill   = "run.refill"   // 設定自己的自動補給門檻，任何時候都可送
 )
 
@@ -67,6 +68,7 @@ const (
 	codeFullHP           = "full_hp"        // HP 已滿，不需喝藥
 	codeNoPotion         = "no_potion"      // 沒有回復藥水
 	codePotionChanged    = "potion_changed" // 指令依據的藥水數量已過時
+	codeEquipRejected    = "equip_rejected" // 整備點換裝被拒絕，訊息說明原因
 	codeNotFriends       = "not_friends"
 	codeEventClosed      = "event_closed"
 	codeFriendBusy       = "friend_busy" // 好友組隊中或爬塔中
@@ -172,6 +174,12 @@ type runMode struct {
 type runPotion struct {
 	// Have 是送出時看到的剩餘藥水數量，用來擋掉重送。
 	Have int `json:"have"`
+}
+
+type runEquip struct {
+	// EquipmentID 是背包裡要換上的裝備；Slot 是 main_hand 或 off_hand。
+	EquipmentID int64  `json:"equipment_id"`
+	Slot        string `json:"slot"`
 }
 
 type runRefill struct {

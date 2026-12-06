@@ -41,6 +41,7 @@ const (
 	TagRevived   Tag = "revived"   // 起身與復活
 	TagPhase     Tag = "phase"     // BOSS 階段轉換
 	TagEnrage    Tag = "enrage"    // 狂暴
+	TagWeapon    Tag = "weapon"    // 武器碎裂
 	TagClear     Tag = "clear"     // 過關
 	TagWipe      Tag = "wipe"      // 全滅
 	TagStage     Tag = "stage"     // 開始新的一關，畫面顯示成分隔標題
@@ -198,6 +199,8 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 		key, category = "phase_change", Warning
 	case combat.EventEnraged:
 		key, category = "enrage", Warning
+	case combat.EventWeaponBroken:
+		key, category = "weapon_broken", Warning
 	case combat.EventPartBroken:
 		key, category = "part_broken", System
 	case combat.EventSummoned:
@@ -324,6 +327,8 @@ func (n *Narrator) tags(e combat.Event) []Tag {
 		return []Tag{TagPhase}
 	case combat.EventEnraged:
 		return []Tag{TagEnrage}
+	case combat.EventWeaponBroken:
+		return []Tag{TagWeapon}
 	case combat.EventStageStarted:
 		return []Tag{TagStage}
 	case combat.EventBattleEnded:

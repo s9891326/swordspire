@@ -41,7 +41,7 @@ const (
   name: 短刃
   description: 測試用
   kind: equipment
-  equipment: {slot: main_hand, weapon: fang_blade, attack: 10, defense: 0, strength: 0, agility: 0}
+  equipment: {slot: main_hand, weapon: fang_blade, durability: 100, attack: 10, defense: 0, strength: 0, agility: 0}
 `
 	testWeapons = `- id: fang_blade
   name: 牙刃
@@ -186,7 +186,7 @@ func TestLoad(t *testing.T) {
 			"tonic": {ID: "tonic", Name: "藥水", Description: "測試用", Kind: KindConsumable, Rarity: RarityCommon,
 				Consumable: &Consumable{Effect: EffectHeal, Ratio: 0.5, Windup: 5, Recovery: 3, Cooldown: 80}},
 			"blade": {ID: "blade", Name: "短刃", Description: "測試用", Kind: KindEquipment, Rarity: RarityCommon,
-				Equipment: &Equipment{Slot: SlotMainHand, WeaponID: "fang_blade", Attack: 10}},
+				Equipment: &Equipment{Slot: SlotMainHand, WeaponID: "fang_blade", Attack: 10, Durability: 100}},
 		},
 		Monsters: map[string]Monster{"wolf": {
 			ID:         "wolf",
@@ -428,7 +428,7 @@ func TestLoadErrors(t *testing.T) {
 		},
 		{
 			"裝備武器不存在",
-			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, description: 測試用, kind: equipment, equipment: {slot: main_hand, weapon: none, attack: 1, defense: 0, strength: 0, agility: 0}}\n"},
+			map[string]string{"items/extra.yaml": "- {id: x, name: 甲, description: 測試用, kind: equipment, equipment: {slot: main_hand, weapon: none, durability: 5, attack: 1, defense: 0, strength: 0, agility: 0}}\n"},
 			[]string{`找不到武器 "none"`},
 		},
 		{

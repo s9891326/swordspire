@@ -18,6 +18,8 @@ type Skill struct {
 	Telegraph string
 	// ComboFrom 是可接續的劍技 ID。
 	ComboFrom []string
+	// Wear 大於 0 時覆寫每次施放消耗的武器耐久。
+	Wear int
 }
 
 // SkillFromContent 將資料檔的招式轉成引擎使用的定義。
@@ -41,6 +43,7 @@ func SkillFromContent(s content.Skill) Skill {
 		SPCost:    s.SPCost,
 		Cooldown:  Tick(s.Cooldown),
 		ComboFrom: s.ComboFrom,
+		Wear:      s.Wear,
 	}
 	if s.Inflict != nil {
 		skill.Attack.Inflict, skill.Attack.InflictChance = s.Inflict.Status, s.Inflict.Chance

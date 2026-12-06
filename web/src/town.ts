@@ -18,7 +18,7 @@ export interface RoleBar {
 export function roleBar(c: Character): RoleBar {
   const full = c.exp_next <= 0;
   return {
-    title: `${c.name}（${c.weapon.name}）`,
+    title: `${c.name}（${c.unarmed ? "徒手・原用" : ""}${c.weapon.name}）`,
     level: `等級 ${c.level}`,
     // 無條件捨去，沒升級前不會顯示 100%。
     exp: full ? "已滿級" : `經驗 ${Math.floor((c.exp / c.exp_next) * 100)}%`,

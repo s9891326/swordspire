@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { equipmentGroups, equipmentRows, itemTiles, levelText, loadoutTitle, profileSections, restLines, settlementLines, skillRows, skillText, statLines } from "../src/character.ts";
-import type { Character, Settlement } from "../src/protocol.ts";
+import { equipmentGroups, durabilityText, equipmentRows, gearLines, itemTiles, levelText, loadoutTitle, profileSections, restLines, settlementLines, skillRows, skillText, statLines } from "../src/character.ts";
+import type { Character, Equipment, GearView, Settlement } from "../src/protocol.ts";
 
 const settlement: Settlement = {
   saved: true,
@@ -170,4 +170,34 @@ test("背包裡能分解的裝備列出可得素材", () => {
   assert.deepEqual(rows[1]?.actions.map((x) => x.label), ["裝備", "分解"]);
   assert.deepEqual(rows[1]?.details, ["分解可得 灰狼毛皮 ×1"]);
   assert.equal(rows[1]?.reason, undefined);
+});
+
+test("武器顯示耐久，低耐久加警告，沒有耐久的裝備不顯示", () => {
+  const sword = { id: 1, item: { id: "s", name: "鐵製細劍" }, kind: "main_hand", slot: "main_hand", attack: 8, defense: 0, strength: 0, agility: 0, enhance: 0, sell_price: 0 } as Equipment;
+  assert.deepEqual(durabilityText(sword), []);
+  assert.deepEqual(durabilityText({ ...sword, durability: { current: 1000, max: 1800, low: false } }), ["耐久 1,000／1,800"]);
+  assert.deepEqual(durabilityText({ ...sword, durability: { current: 300, max: 1800, low: true } }), ["耐久 300／1,800 ⚠ 快要碎裂"]);
+  const rows = equipmentRows({ equipment: [{ ...sword, durability: { current: 300, max: 1800, low: true } }] } as unknown as Character);
+  assert.equal(rows[0]?.details[0], "耐久 300／1,800 ⚠ 快要碎裂");
+});
+
+test("耐久太低的武器仍可分解，只是拆不出素材", () => {
+  const worn = { id: 5, item: { id: "s", name: "鐵製細劍" }, kind: "main_hand", slot: "", attack: 8, defense: 0, strength: 0, agility: 0, enhance: 0, sell_price: 20, salvage: [], can_salvage: true } as Equipment;
+  const row = equipmentRows({ equipment: [worn] } as unknown as Character)[0];
+  assert.deepEqual(row?.actions.at(-1), { label: "分解" });
+  assert.ok(row?.details.includes("分解拆不出素材（耐久太低）"));
+});
+
+test("結算與整備點列出碎裂的武器與停下原因", () => {
+  const lines = settlementLines({ ...settlement, broken: ["鐵製細劍"] });
+  assert.ok(lines.includes("⚠ 武器碎裂，永久消失：鐵製細劍"), lines.join("\n"));
+  const rest = { cleared: 1, next: 2, continue_at: 0, haul: { coins: 0, items: [] }, advance: { stages: 2, reason: "weapon" as const, coins: 0, items: [] } };
+  assert.ok(restLines(rest)[0]?.includes("有武器碎裂了"), restLines(rest)[0]);
+});
+
+test("整備點的裝備列出武器耐久、副手與徒手狀態", () => {
+  const gear: GearView = { weapon: { name: "鐵製細劍", durability: 200, max_durability: 1800, low: true }, off_hand: "木盾", spares: [] };
+  assert.deepEqual(gearLines(gear), ["主手：鐵製細劍　耐久 200／1,800 ⚠ 快要碎裂", "副手：木盾"]);
+  const bare: GearView = { weapon: { name: "拳頭", durability: 0, max_durability: 0, low: false, broken: true }, spares: [] };
+  assert.deepEqual(gearLines(bare), ["主手：拳頭（沒有武器，無法使用劍技）"]);
 });

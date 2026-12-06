@@ -66,7 +66,8 @@ type Settlement struct {
 	Level        int        `json:"level"`       // 結算後的等級
 	LevelsGained int        `json:"levels_gained"`
 	PointsGained int        `json:"points_gained"`
-	Unlocked     []string   `json:"unlocked"` // 這次解鎖的劍技名稱
+	Unlocked     []string   `json:"unlocked"`         // 這次解鎖的劍技名稱
+	Broken       []string   `json:"broken,omitempty"` // 這次碎裂的武器名稱
 	// 全滅時失去的本趟晶幣與素材。
 	LostCoins int        `json:"lost_coins,omitempty"`
 	LostItems []ItemGain `json:"lost_items,omitempty"`
@@ -102,6 +103,8 @@ type Fighter struct {
 	Parts []Part `json:"parts,omitempty"`
 	// Strike 是怪物在這一關最近一次有判定結果的攻擊；玩家角色與還沒出手的怪物省略。
 	Strike *Strike `json:"strike,omitempty"`
+	// Weapon 是玩家角色的主手武器與耐久；沒有耐久資料的角色與怪物省略。
+	Weapon *WeaponView `json:"weapon,omitempty"`
 }
 
 // Strike 是一次攻擊到目前為止的判定結果。
@@ -166,6 +169,8 @@ type Intermission struct {
 	Opened *StagePreview `json:"opened,omitempty"`
 	// Advance 是停在這個整備點的連續推進彙總；此時 Gained 是推進期間的合計。
 	Advance *AdvanceSummary `json:"advance,omitempty"`
+	// Gear 是觀看者的主手、副手與背包裡可換的武器；沒有裝備資料時省略。
+	Gear *GearView `json:"gear,omitempty"`
 }
 
 // AdvanceSummary 是一次連續推進的結果，晶幣與道具是期間增加的本趟收穫。
@@ -209,6 +214,7 @@ func (s *Settlement) merge(add Settlement) {
 	s.Items = mergeGains(s.Items, add.Items)
 	s.Used = mergeGains(s.Used, add.Used)
 	s.Unlocked = append(s.Unlocked, add.Unlocked...)
+	s.Broken = append(s.Broken, add.Broken...)
 }
 
 // mergeGains 依名稱合併數量，保持第一次出現的順序。

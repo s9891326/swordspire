@@ -100,6 +100,10 @@
       - "✚ {actor}捏碎{skill}，柔和的光芒裹住{target}，把人從昏迷中拉了回來 [{skill}｜{target} HP {hp}/{max_hp}]"
       - "✚ {skill}在{actor}掌中碎裂，{target}猛然睜眼、撐起身子 [{skill}｜{target} HP {hp}/{max_hp}]"
       - "✚ {actor}將{skill}按在{target}胸口，微光流轉，倒下的人重新握住兵器 [{skill}｜{target} HP {hp}/{max_hp}]"
+    weapon_broken:
+      - "⚠ {actor}的武器應聲碎裂，之後只能徒手應戰 [武器碎裂]"
+      - "⚠ 刃身崩成碎片，{actor}失去了武器 [武器碎裂]"
+      - "⚠ 一聲脆響，{actor}手中的武器化為碎屑 [武器碎裂]"
     revived:
       - "◆ {actor}撐著地面慢慢站了起來 [起身｜{actor} HP {hp}/{max_hp}]"
       - "◆ {actor}晃了晃腦袋，重新握緊兵器 [起身｜{actor} HP {hp}/{max_hp}]"

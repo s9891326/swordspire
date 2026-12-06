@@ -98,6 +98,10 @@ type Sheet struct {
 	Stats    Stats
 	ExpNext  int      // 升到下一級需要的經驗；已滿級時為 0
 	SkillIDs []string // 目前武器出戰時使用的劍技（劍技欄）
+	// MainHand 是穿在主手的武器；主手空著（武器碎裂後）時為 nil，這時以拳頭出戰。
+	MainHand *Equipment
+	// Unarmed 為 true 代表主手空著，以拳頭出戰。
+	Unarmed bool
 }
 
 // Gain 是一場戰鬥結束時要存進角色的收穫。
@@ -108,8 +112,10 @@ type Gain struct {
 	Items       map[string]int
 	Proficiency int
 	Used        map[string]int // 戰鬥中消耗掉的道具
-	Record      Record         // 要累加的戰鬥紀錄
-	Kills       map[string]int // 擊倒的怪物 ID → 數量，累計到任務進度
+	// Wear 是主手武器的磨損與碎裂；EquipmentID 為 0 時不處理。
+	Wear   Wear
+	Record Record         // 要累加的戰鬥紀錄
+	Kills  map[string]int // 擊倒的怪物 ID → 數量，累計到任務進度
 	// Unlocks 是擊敗樓層 BOSS 而解鎖的起始關（全塔序號）；只會往上調整，不會降低。
 	Unlocks []int
 	// EventKill 表示擊倒了限時活動魔王：當天第一次擊倒另外取得活動獎勵（MON-07）。
@@ -125,6 +131,8 @@ type Progress struct {
 	Unlocked     []string // 這次解鎖的劍技
 	// Bonus 是當天第一次擊倒活動魔王另外取得的道具；沒有時是 nil。
 	Bonus map[string]int
+	// Broken 是這次碎裂的武器名稱。
+	Broken []string
 }
 
 // Characters 是角色操作，可由多個 goroutine 同時使用。
@@ -272,6 +280,13 @@ func (s *Characters) apply(c *Character, g Gain) Progress {
 		}
 	}
 
+	if name := s.wear(c, g.Wear); name != "" {
+		p.Broken = append(p.Broken, name)
+	}
+
+	if g.WeaponID == "" { // 徒手出戰沒有熟練度
+		return p
+	}
 	if c.Proficiency == nil {
 		c.Proficiency = map[string]int{}
 	}
@@ -360,7 +375,12 @@ func (s *Characters) sheet(c Character) (Sheet, error) {
 		sheet.Stats.Defense += c.VitalityPoints / attr.VitalityPerDefense
 	}
 	sheet.Stats.Effects.DodgeChance = min(1, sheet.Stats.Effects.DodgeChance)
-	sheet.SkillIDs = s.equippedSkills(c, w)
+	if main, ok := c.MainHand(); ok {
+		sheet.MainHand = &main
+		sheet.SkillIDs = s.equippedSkills(c, w)
+	} else {
+		sheet.Unarmed = true
+	}
 	return sheet, nil
 }
 

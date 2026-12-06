@@ -51,6 +51,9 @@ type Rules struct {
 	// Status 是狀態異常的數值；Combo 是連擊的數值。
 	Status content.StatusRules
 	Combo  content.ComboRules
+	// BasicWear 與 SkillWear 是普通攻擊與劍技每次出手消耗的武器耐久；劍技可用 Skill.Wear 覆寫。
+	BasicWear int
+	SkillWear int
 }
 
 // RulesFromContent 將資料檔的戰鬥數值轉成引擎使用的定義。
@@ -77,6 +80,9 @@ func RulesFromContent(r content.CombatRules) Rules {
 
 		Status: r.Status,
 		Combo:  r.Combo,
+
+		BasicWear: r.Durability.BasicWear,
+		SkillWear: r.Durability.SkillWear,
 	}
 }
 
@@ -148,6 +154,8 @@ type Fighter struct {
 	FleeAfter Tick
 	// Immune 是不會陷入的狀態異常。
 	Immune []content.Status
+	// Gear 非 nil 時，主手武器有耐久：出手消耗、歸零後碎裂並改用拳頭（CRF-10）。
+	Gear *Gear
 }
 
 // ParryBoost 是招架成功後的攻擊提升。
@@ -225,6 +233,9 @@ type fighter struct {
 	pending []pending  // 已決定、等待下指令的防禦
 	holding []incoming // 目前格擋架勢要擋的攻擊
 	seq     int        // 已被接受的攻擊次數，用來辨認某一次攻擊
+	// 以下只用於有武器耐久的角色。
+	durability int  // 剩餘耐久
+	unarmed    bool // 武器已碎裂，改用拳頭
 }
 
 type action struct {
@@ -291,6 +302,9 @@ func (b *Battle) enlist(f Fighter) *fighter {
 	}
 	if f.Auto != nil {
 		entry.mode = f.Auto.Mode
+	}
+	if f.Gear != nil {
+		entry.durability = f.Gear.Durability
 	}
 	if f.Carry != nil {
 		entry.HP, entry.SP = f.Carry.HP, f.Carry.SP
@@ -368,6 +382,11 @@ func (f Fighter) validate() error {
 		return errors.New("SP、攻擊力、力量、防禦不可為負")
 	case f.Carry != nil && (f.Carry.HP < 1 || f.Carry.HP > f.MaxHP || f.Carry.SP < 0 || f.Carry.SP > f.MaxSP):
 		return errors.New("帶入的 HP 需介於 1 與上限，SP 需介於 0 與上限")
+	}
+	if f.Gear != nil {
+		if err := f.Gear.validate(); err != nil {
+			return err
+		}
 	}
 	if len(f.Moves) == 0 || f.BasicAttack != (Attack{}) {
 		if err := f.BasicAttack.validate(); err != nil {

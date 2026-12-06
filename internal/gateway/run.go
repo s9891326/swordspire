@@ -22,6 +22,8 @@ var runCodes = []struct {
 	{battle.ErrFullHP, codeFullHP},
 	{battle.ErrNoPotion, codeNoPotion},
 	{battle.ErrPotionChanged, codePotionChanged},
+	{battle.ErrNoEquip, codeInvalidData},
+	{battle.ErrNoPlayer, codeNoBattle},
 	{battle.ErrClosed, codeNoBattle},
 }
 
@@ -68,6 +70,16 @@ func (s *session) handleRun(ctx context.Context, req request) error {
 		if err = w.room.SetMode(ctx, w.sub.Player(), data.Mode); err == nil {
 			// 回到城鎮後沿用這次的選擇；不在隊伍中時沒有記錄可更新。
 			_ = s.gateway.parties.SetRunMode(s.party, data.Mode)
+		}
+	case typeRunEquip:
+		var data runEquip
+		if decodeStrict(req.Data, &data) != nil || data.EquipmentID < 1 || (data.Slot != "main_hand" && data.Slot != "off_hand") {
+			return s.fail(ctx, req.Seq, codeInvalidData, "run.equip 需要 equipment_id 與 slot（main_hand 或 off_hand）")
+		}
+		err = w.room.Equip(ctx, w.sub.Player(), data.EquipmentID, data.Slot)
+		var rejected *battle.EquipError
+		if errors.As(err, &rejected) {
+			return s.fail(ctx, req.Seq, codeEquipRejected, rejected.Message)
 		}
 	case typeRunPotion:
 		var data runPotion
