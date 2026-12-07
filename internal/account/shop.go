@@ -78,6 +78,9 @@ func (s *Characters) SellItem(ctx context.Context, accountID int64, requestID, i
 		return Sheet{}, &InputError{Message: "商店不收購這個道具"}
 	}
 	c, err := s.store.UpdateCharacterOnce(ctx, accountID, requestID, func(c *Character) error {
+		if c.itemLocked(itemID) {
+			return errLocked(item.Name)
+		}
 		if c.Items[itemID] < quantity {
 			return &InputError{Message: "道具數量不足"}
 		}
@@ -105,6 +108,8 @@ func (s *Characters) SellEquipment(ctx context.Context, accountID int64, request
 		switch {
 		case e.Slot != SlotNone:
 			return &InputError{Message: "穿在身上的裝備不能賣，請先卸下"}
+		case e.Locked:
+			return errLocked(s.content.Items[e.ItemID].Name)
 		case s.content.Items[e.ItemID].SellPrice <= 0:
 			return &InputError{Message: "商店不收購這件裝備"}
 		}

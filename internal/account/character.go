@@ -53,6 +53,8 @@ type Character struct {
 	Proficiency    map[string]int // 武器 ID → 熟練度
 	Items          map[string]int // 素材與消耗品的道具 ID → 數量
 	Equipment      []Equipment    // 持有的裝備，含穿在身上的
+	// LockedItems 是已鎖定的道具 ID（由小到大）：不能賣出，也不會被製作與強化消耗。
+	LockedItems []string
 	// Loadouts 是武器 ID → 配置在劍技欄的劍技；沒有該武器的項目代表使用預設。
 	Loadouts map[string][]string
 	Record   Record // 戰鬥紀錄統計

@@ -495,13 +495,38 @@ button.primary {
   margin: 0;
 }
 
+/* 劍技與隊伍列表：每一項是一張有框的卡片，項與項之間留出間距。 */
+#sheet-skills {
+  display: grid;
+  gap: var(--space-md);
+  margin: var(--space-md) 0;
+}
+
+.skill,
+#party-list li,
+#party-members li {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-md) var(--space-lg);
+}
+
 .skill {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-sm);
-  margin: var(--space-sm) 0;
+  gap: var(--space-sm) var(--space-lg);
+  margin: 0;
+}
+
+.skill > span:first-child {
+  font-weight: bold;
+}
+
+.skill .move-detail {
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--border);
 }
 
 .move-detail {
@@ -610,7 +635,11 @@ button.primary {
   color: var(--muted);
 }
 
-.item-tile button {
+.item-tile {
+  position: relative;
+}
+
+.item-tile > button:first-child {
   position: relative;
   display: flex;
   justify-content: center;
@@ -1102,14 +1131,22 @@ button.primary {
 }
 
 .friend-rows,
-#party ul {
+#party-list,
+#party-members {
   margin: var(--space-md) 0;
   padding: 0;
   list-style: none;
 }
 
+#party-list,
+#party-members {
+  display: grid;
+  gap: var(--space-md);
+}
+
 .friend-rows li,
-#party li {
+#party-list li,
+#party-members li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1117,7 +1154,13 @@ button.primary {
   margin: var(--space-xs) 0;
 }
 
-#party li span {
+#party-list li,
+#party-members li {
+  margin: 0;
+}
+
+#party-list li span,
+#party-members li span {
   margin-right: auto;
 }
 
@@ -1416,4 +1459,27 @@ button.primary {
   align-items: center;
   justify-content: space-between;
   padding: var(--space-xs) 0;
+}
+
+/* 鎖定：格子右上角的鎖頭；鎖定的格子換成亮框。 */
+.item-lock {
+  position: absolute;
+  top: var(--space-2xs);
+  right: var(--space-2xs);
+  padding: 0 var(--space-xs);
+  font-size: var(--font-sm);
+  line-height: 1.4;
+  background: var(--bg);
+  border-color: var(--border);
+}
+
+.item-tile.is-locked > button:first-child {
+  border-color: var(--accent);
+}
+
+.sort-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin: var(--space-md) 0;
 }

@@ -85,10 +85,10 @@ export function buyRows(items: ShopItem[], c: Character): ShopRow[] {
   });
 }
 
-/** 可賣的列表：素材與消耗品依數量，裝備只列在背包裡的（穿著的要先卸下）。 */
+/** 可賣的列表：素材與消耗品依數量，裝備只列在背包裡的（穿著的要先卸下）；鎖定的不列出。 */
 export function sellRows(c: Character): ShopRow[] {
   const stacks = c.items
-    .filter((i) => i.sell_price > 0)
+    .filter((i) => i.sell_price > 0 && !i.locked)
     .map((i) => ({
       key: i.id,
       title: `${i.name} ×${i.quantity}`,
@@ -96,7 +96,7 @@ export function sellRows(c: Character): ShopRow[] {
       actions: i.quantity > 1 ? [{ label: "賣 1", quantity: 1 }, { label: "賣全部", quantity: i.quantity }] : [{ label: "賣 1", quantity: 1 }],
     }));
   const gear = c.equipment
-    .filter((e) => e.slot === "" && e.sell_price > 0)
+    .filter((e) => e.slot === "" && e.sell_price > 0 && !e.locked)
     .map((e) => ({
       key: String(e.id),
       equipmentId: e.id,

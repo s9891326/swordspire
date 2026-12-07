@@ -127,20 +127,62 @@ export interface ItemTile {
   name: string;
   /** 格子右下角的持有個數。 */
   count: string;
+  /** 已鎖定：不能賣出，也不會被製作與強化消耗。 */
+  locked: boolean;
   /** 格子的朗讀名稱。 */
   label: string;
   /** 提示框內名稱以下的各行：類別、說明、效果與收購價。 */
   lines: string[];
 }
 
+export type PackSort = "default" | "kind" | "count" | "name";
+export type GearSort = "default" | "kind" | "enhance" | "name";
+
+export const packSortNames: Record<PackSort, string> = { default: "取得順序", kind: "依種類", count: "依數量", name: "依名稱" };
+export const gearSortNames: Record<GearSort, string> = { default: "取得順序", kind: "依部位與稀有度", enhance: "依強化等級", name: "依名稱" };
+
+const zh = (a: string, b: string) => a.localeCompare(b, "zh-Hant");
+const rarityRank = (e: Equipment) => Object.keys(rarityNames).indexOf(e.rarity ?? "common");
+
+/** 整理後的順序；排序時鎖定的排在最前面，「取得順序」維持伺服器給的順序。 */
+export function sortItems(items: Character["items"], sort: PackSort): Character["items"] {
+  if (sort === "default") return items;
+  const kinds = Object.keys(kindNames);
+  const by = {
+    kind: (a: (typeof items)[number], b: (typeof items)[number]) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || zh(a.name, b.name),
+    count: (a: (typeof items)[number], b: (typeof items)[number]) => b.quantity - a.quantity || zh(a.name, b.name),
+    name: (a: (typeof items)[number], b: (typeof items)[number]) => zh(a.name, b.name),
+  }[sort];
+  return [...items].sort((a, b) => Number(b.locked ?? false) - Number(a.locked ?? false) || by(a, b));
+}
+
+export function sortGear(gear: Equipment[], sort: GearSort): Equipment[] {
+  if (sort === "default") return gear;
+  const slots = ["main_hand", "off_hand", "body", "accessory"];
+  const by = {
+    kind: (a: Equipment, b: Equipment) =>
+      slots.indexOf(a.kind) - slots.indexOf(b.kind) || rarityRank(b) - rarityRank(a) || b.enhance - a.enhance || zh(a.item.name, b.item.name),
+    enhance: (a: Equipment, b: Equipment) => b.enhance - a.enhance || rarityRank(b) - rarityRank(a) || zh(a.item.name, b.item.name),
+    name: (a: Equipment, b: Equipment) => zh(a.item.name, b.item.name) || b.enhance - a.enhance,
+  }[sort];
+  return [...gear].sort((a, b) => Number(b.locked ?? false) - Number(a.locked ?? false) || by(a, b));
+}
+
+/** 鎖定或解鎖一件裝備（equipment_id）或一種道具（item_id）。 */
+export function setLock(target: { equipmentId: number } | { itemId: string }, locked: boolean): Promise<Character> {
+  const body = "itemId" in target ? { item_id: target.itemId } : { equipment_id: target.equipmentId };
+  return post("/api/character/lock", { ...body, locked });
+}
+
 /** 背包裡的素材與消耗品，一種一格。 */
-export function itemTiles(c: Character): ItemTile[] {
-  return c.items.map((i) => ({
+export function itemTiles(c: Character, sort: PackSort = "default"): ItemTile[] {
+  return sortItems(c.items, sort).map((i) => ({
     id: i.id,
+    locked: i.locked ?? false,
     kind: i.kind,
     name: i.name,
     count: num(i.quantity),
-    label: `${i.name} ×${num(i.quantity)}`,
+    label: `${i.locked ? "已鎖定・" : ""}${i.name} ×${num(i.quantity)}`,
     lines: [
       kindNames[i.kind],
       ...(i.description ? [i.description] : []),
@@ -164,6 +206,8 @@ export interface EquipmentAction {
   label: string;
   /** 要放進的欄位，空字串為卸下；分解沒有這個欄位。 */
   slot?: Slot | "";
+  /** 鎖定或解鎖，值是要設成的狀態。 */
+  lock?: boolean;
   disabled?: boolean;
 }
 
@@ -187,23 +231,30 @@ export function equipmentRows(c: Character): EquipmentRow[] {
   return sortedEquipment(c).map(equipmentRow);
 }
 
+/** 背包裡的裝備要不要依整理方式重排。 */
+export function storedGear(c: Character, sort: GearSort): Equipment[] {
+  return sortGear(sortedEquipment(c).filter((e) => !e.slot), sort);
+}
+
 /** 裝備分頁分成身上與背包兩區，各自維持 equipmentRows 的順序。 */
-export function equipmentGroups(c: Character): { worn: EquipmentRow[]; stored: EquipmentRow[] } {
-  const sorted = sortedEquipment(c);
+export function equipmentGroups(c: Character, sort: GearSort = "default"): { worn: EquipmentRow[]; stored: EquipmentRow[] } {
   return {
-    worn: sorted.filter((e) => e.slot).map(equipmentRow),
-    stored: sorted.filter((e) => !e.slot).map(equipmentRow),
+    worn: sortedEquipment(c).filter((e) => e.slot).map(equipmentRow),
+    stored: storedGear(c, sort).map(equipmentRow),
   };
 }
 
 function equipmentRow(e: Equipment): EquipmentRow {
-  const actions = equipmentActions(e);
+  const locked = e.locked ?? false;
+  const lock: EquipmentAction = { label: locked ? "解鎖" : "鎖定", lock: !locked };
+  const actions = [...equipmentActions(e), lock];
   const details = equipmentDetails(e);
-  const row = { id: e.id, title: `${equipmentTitle(e)}（${placeName(e)}）`, details, actions };
+  const row = { id: e.id, title: `${locked ? "🔒 " : ""}${equipmentTitle(e)}（${placeName(e)}）`, details, actions };
   if (e.slot === "main_hand") return { ...row, reason: "主手只能替換，不能卸下" };
   if (e.slot) return row;
   const back = salvageText(e);
   const can = e.can_salvage ?? back !== "";
+  if (locked) return { ...row, details: [...details, back ? `分解可得 ${back}` : "分解拆不出素材"], actions: [...actions, { label: "分解", disabled: true }], reason: "已鎖定，解鎖後才能分解或賣出" };
   if (can && !back) return { ...row, details: [...details, "分解拆不出素材（耐久太低）"], actions: [...actions, { label: "分解" }] };
   if (!can) return { ...row, actions: [...actions, { label: "分解", disabled: true }], reason: "沒有可拆回的素材，不能分解" };
   return { ...row, details: [...details, `分解可得 ${back}`], actions: [...actions, { label: "分解" }] };

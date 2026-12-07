@@ -68,6 +68,7 @@ func NewHandler(service *Service, opts HandlerOptions) http.Handler {
 		mux.HandleFunc("POST /api/character/attributes", a.idle(a.allocate))
 		mux.HandleFunc("POST /api/character/equipment", a.idle(a.equip))
 		mux.HandleFunc("POST /api/character/skills", a.idle(a.loadout))
+		mux.HandleFunc("POST /api/character/lock", a.lock)
 		mux.HandleFunc("GET /api/moves", a.moves)
 		mux.HandleFunc("GET /api/quests", a.quests)
 		mux.HandleFunc("POST /api/quests/claim", a.idle(a.claimQuest))

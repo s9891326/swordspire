@@ -6,14 +6,14 @@ import { placeTip } from "./tooltip.ts";
 
 const svgNS = "http://www.w3.org/2000/svg";
 
-export function renderPack(tiles: ItemTile[]): void {
+export function renderPack(tiles: ItemTile[], onLock: (id: string, locked: boolean) => void): void {
   byId("sheet-items").replaceChildren(
-    ...(tiles.length > 0 ? tiles.map(tileElement) : [make("li", "empty", "背包裡沒有素材與消耗品")]),
+    ...(tiles.length > 0 ? tiles.map((t) => tileElement(t, onLock)) : [make("li", "empty", "背包裡沒有素材與消耗品")]),
   );
 }
 
-function tileElement(tile: ItemTile): HTMLElement {
-  const item = make("li", "item-tile");
+function tileElement(tile: ItemTile, onLock: (id: string, locked: boolean) => void): HTMLElement {
+  const item = make("li", tile.locked ? "item-tile is-locked" : "item-tile");
   const button = document.createElement("button");
   button.type = "button";
   button.setAttribute("aria-label", tile.label);
@@ -53,7 +53,16 @@ function tileElement(tile: ItemTile): HTMLElement {
   button.addEventListener("focus", show);
   button.addEventListener("blur", hide);
   button.addEventListener("click", show);
-  item.append(button, tip);
+  // 鎖頭是獨立的按鈕：鎖定的道具不能賣出，也不會被製作與強化消耗。
+  const lock = document.createElement("button");
+  lock.type = "button";
+  lock.className = "item-lock";
+  lock.textContent = tile.locked ? "🔒" : "🔓";
+  lock.setAttribute("aria-pressed", String(tile.locked));
+  lock.setAttribute("aria-label", `${tile.locked ? "解鎖" : "鎖定"}${tile.name}`);
+  lock.addEventListener("click", () => onLock(tile.id, !tile.locked));
+  tip.append(make("span", "", tile.locked ? "已鎖定：不能賣出，也不會被製作與強化消耗" : "未鎖定"));
+  item.append(button, tip, lock);
   return item;
 }
 

@@ -1,7 +1,7 @@
 import "./style.css";
 import { currentUser, disconnect, logout, submitCredentials } from "./auth.ts";
 import { bindChat, clearChat, receiveChat, showChat } from "./chat.ts";
-import { type Attribute, allocate, createCharacter, dismantle, equip, equipmentName, fetchCharacter, setLoadout, settlementLines, statLines } from "./character.ts";
+import { type Attribute, allocate, createCharacter, dismantle, equip, equipmentName, fetchCharacter, setLoadout, setLock, settlementLines, statLines } from "./character.ts";
 import { byId, make, reveal } from "./dom.ts";
 import { clearFighters, renderFighters } from "./fighters.ts";
 import { rememberFocus } from "./focus.ts";
@@ -19,7 +19,7 @@ import type { Catalog, Character, EnhanceOutcome, EnhanceRules, Option as Choice
 import { bindRest, renderRest } from "./restView.ts";
 import { claimQuest, fetchQuests } from "./quests.ts";
 import { renderQuests } from "./questView.ts";
-import { renderSheet } from "./sheet.ts";
+import { bindSort, renderSheet } from "./sheet.ts";
 import { craft, fetchRecipes, forgedText } from "./craft.ts";
 import { renderCraft } from "./craftView.ts";
 import { enhance, fetchEnhanceRules, outcomeText } from "./enhance.ts";
@@ -162,6 +162,7 @@ function showCharacter(next: Character | null): void {
       equip: (id, slot) => void save(() => equip(id, slot), "裝備已更換。"),
       loadout: (skills) => void save(() => setLoadout(skills), "劍技欄已更新。"),
       dismantle: (equipmentId) => void trade(`dismantle:${equipmentId}`, (id) => dismantle(equipmentId, id), "分解完成。"),
+      lock: (target, locked) => void save(() => setLock(target, locked), locked ? "已鎖定。" : "已解鎖。"),
     });
   }
   renderTown();
@@ -646,6 +647,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-log-fil
 filterLines(loadFilter(storage));
 byId("log-clear").addEventListener("click", clearEarlierStages);
 bindParty(send);
+bindSort();
 bindRest(send);
 bindMenu(byId<HTMLDetailsElement>("settings"));
 bindPack();
