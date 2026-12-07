@@ -25,7 +25,6 @@ export function renderSheet(c: Character, actions: SheetActions): void {
   byId("sheet-points").textContent =
     c.unspent_points > 0 ? `未分配屬性點 ${c.unspent_points}` : "沒有未分配的屬性點，升級後可再分配。";
   byId("sheet-loadout").textContent = loadoutTitle(c);
-  byId("sheet-defense").replaceChildren(...c.defense_help.map((line) => make("li", "", line)));
   const basic = make("li", "skill");
   basic.append(make("span", "", c.basic_attack.name), moveDetail(c.basic_attack));
   byId("sheet-skills").replaceChildren(

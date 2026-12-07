@@ -1,4 +1,4 @@
-// 組隊的顯示規則與文字：不碰 DOM 與網路，供單元測試。權限與準備狀態一律由伺服器判定。
+// 組隊的顯示規則與文字：不碰 DOM 與網路，供單元測試。權限一律由伺服器判定。
 import type { Party, PartyState, PartySummary } from "./protocol.ts";
 import { modeName } from "./state.ts";
 import { destination } from "./tower.ts";
@@ -13,19 +13,18 @@ export function isLeader(party: Party): boolean {
   return self(party)?.leader === true;
 }
 
-/** 隊長在城鎮、全員準備且至少一人自動戰鬥時才能出發。 */
+/** 隊長在城鎮、沒有成員離線且至少一人自動戰鬥時就能出發，不需要先準備。 */
 export function canDepart(party: Party): boolean {
   return (
     isLeader(party) &&
     !party.in_battle &&
-    party.members.every((m) => m.ready) &&
+    party.members.every((m) => !m.offline) &&
     party.members.some((m) => m.mode === "attack")
   );
 }
 
 export function memberText(m: Member): string {
-  const status = m.offline ? "離線" : m.ready ? "已準備" : "未準備";
-  const tags = [m.leader ? "隊長" : "", modeName(m.mode), status].filter(Boolean);
+  const tags = [m.leader ? "隊長" : "", modeName(m.mode), m.offline ? "離線" : ""].filter(Boolean);
   return `${m.name}・等級 ${m.level}・${m.weapon}（${tags.join("、")}）`;
 }
 
@@ -35,7 +34,7 @@ export function titleText(party: Party): string {
 }
 
 export function summaryText(s: PartySummary): string {
-  return `${s.leader} 的隊伍・${destination(s.floor)}・${s.members}/${s.max} 人`;
+  return `隊長 ${s.leader}・${destination(s.floor)}・${s.members}/${s.max} 人`;
 }
 
 /** 隊伍狀態改變時要顯示的提示；出發與回城由戰鬥畫面呈現，不另外提示。 */

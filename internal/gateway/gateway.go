@@ -450,7 +450,7 @@ func (s *session) handle(ctx context.Context, req request) error {
 		return s.setRefill(ctx, req)
 	case typeRunMode, typeRunPotion, typeRunEquip, typeRunContinue, typeRunReturn, typeRunAdvance:
 		return s.handleRun(ctx, req)
-	case typePartyCreate, typePartyJoin, typePartyLeave, typePartyReady, typePartyMode, typePartyKick,
+	case typePartyCreate, typePartyJoin, typePartyLeave, typePartyMode, typePartyKick,
 		typePartyTransfer, typePartyFloor, typePartyDepart, typePartyList, typeChatSend:
 		return s.handleParty(ctx, req)
 	case typeFriendInvite:

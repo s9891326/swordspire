@@ -330,7 +330,7 @@ func TestCharacterHandler(t *testing.T) {
 	check(token, "POST", "/api/character/equipment", `{"equipment_id":"1"}`, 400, "invalid_input")
 	check(token, "POST", "/api/character/equipment", `{"equipment_id":2,"slot":""}`, 200, `"slot":""`)
 	check(token, "GET", "/api/character", "", 200, `"quantity":2`)
-	check(token, "GET", "/api/character", "", 200, `"attribute_help":{"strength":"每 1 點`)
+	check(token, "GET", "/api/character", "", 200, `"attribute_help":{"strength":"攻擊力 +2`)
 }
 
 // UpdateCharacterOnce 以請求編號記錄已執行的更新；change 失敗時不記錄。

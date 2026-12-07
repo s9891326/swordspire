@@ -17,6 +17,9 @@
   --system: #b9a6ff;
   --hp: #4fbf6b;
   --sp: #4f8fe0;
+  --glow: rgb(224 187 116 / 0.22);
+  --glow-strong: rgb(224 187 116 / 0.45);
+  --shade: rgb(0 0 0 / 0.22);
 
   /* 字型與字級 */
   --font-body: system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
@@ -28,6 +31,7 @@
   --font-xl: 1.25rem;
   --font-2xl: 1.5rem;
   --font-damage: 1.15em;
+  --font-hero: 2.4rem;
 
   /* 間距 */
   --space-2xs: 0.15rem;
@@ -100,7 +104,6 @@ h3 {
 #role-bar,
 #log,
 #chat-log,
-#auth-intro,
 #auth-form,
 #create-form {
   background: var(--panel);
@@ -248,8 +251,7 @@ main,
   gap: var(--space-lg);
 }
 
-#create-form,
-#auth-form {
+#create-form {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
@@ -268,19 +270,109 @@ main,
   margin-top: 0;
 }
 
+/* 登入頁：標題區有塔影與微光，帳號密碼在下，登入與註冊兩顆按鈕並排。 */
 #auth-intro {
   margin-bottom: var(--space-lg);
-  padding: var(--space-lg) var(--space-xl);
+  padding: var(--space-2xl) var(--space-xl) var(--space-xl);
   text-align: center;
+  background:
+    radial-gradient(ellipse at 50% 0%, var(--glow), transparent 70%),
+    var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+}
+
+.auth-tower {
+  width: 3.5rem;
+  color: var(--accent);
+  filter: drop-shadow(0 0 0.75rem var(--glow-strong));
+}
+
+.auth-kicker {
+  margin: var(--space-md) 0 0;
+  color: var(--accent);
+  font-size: var(--font-sm);
+  letter-spacing: 0.2em;
 }
 
 #auth-intro h2 {
-  margin: 0;
-  font-size: var(--font-2xl);
+  margin: var(--space-xs) 0 0;
+  font-family: var(--font-title);
+  font-size: var(--font-hero);
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
 }
 
-#auth-intro p {
+.auth-lead {
   margin: var(--space-md) 0 0;
+  color: var(--muted);
+}
+
+.auth-features {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-md);
+  margin: var(--space-xl) 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.auth-features li {
+  display: grid;
+  gap: var(--space-2xs);
+  padding: var(--space-md) var(--space-lg);
+  background: var(--shade);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.auth-features strong {
+  color: var(--accent);
+}
+
+.auth-features span {
+  color: var(--muted);
+  font-size: var(--font-sm);
+}
+
+#auth-form {
+  display: grid;
+  gap: var(--space-lg);
+  padding: var(--space-2xl) var(--space-xl);
+}
+
+#auth-form label {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+#auth-form input {
+  padding: var(--space-md) var(--space-lg);
+}
+
+.auth-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-lg);
+}
+
+.auth-actions button {
+  padding: var(--space-md) var(--space-lg);
+  font-size: var(--font-lg);
+}
+
+button.primary {
+  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: bold;
+}
+
+#auth-form .hint {
+  margin: 0;
+  font-size: var(--font-sm);
+  text-align: center;
 }
 
 #lobby {
@@ -419,22 +511,27 @@ main,
 }
 
 .move-detail p {
+  margin: 0 0 var(--space-sm);
+}
+
+.move-detail dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-xs) var(--space-lg);
   margin: 0;
 }
 
-.move-detail ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-lg);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.move-detail dt {
+  color: var(--muted);
 }
 
-#sheet-defense {
+.move-detail dd {
   margin: 0;
-  padding-left: var(--space-2xl);
-  font-size: var(--font-sm);
+}
+
+.move-detail .move-note {
+  grid-column: 1 / -1;
+  color: var(--muted);
 }
 
 /* 戰報裡可點開說明的招式名稱：看起來是文字，以點線底線標示。 */
@@ -476,10 +573,6 @@ main,
   justify-content: space-between;
   align-items: center;
   gap: var(--space-lg);
-}
-
-#move-card .move-detail ul {
-  flex-direction: column;
 }
 
 .skill.locked {
@@ -1032,6 +1125,48 @@ main,
   width: 6rem;
 }
 
+/* 建隊表單：名稱與簡介各佔一行；公開隊伍列表每列有名稱、條件與簡介。 */
+#party-create {
+  display: grid;
+  gap: var(--space-md);
+}
+
+#party-create label {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+#party-create label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+#party-heading {
+  margin: 0;
+  font-size: var(--font-lg);
+  color: var(--accent);
+}
+
+#party-about,
+.party-about {
+  margin: var(--space-2xs) 0;
+  overflow-wrap: anywhere;
+}
+
+.party-listing > div {
+  display: grid;
+  gap: var(--space-2xs);
+  margin-right: auto;
+  min-width: 0;
+}
+
+#party li.party-listing span {
+  margin-right: 0;
+  color: var(--muted);
+  font-size: var(--font-sm);
+}
+
 #chat-log {
   height: 7rem;
   overflow-y: auto;
@@ -1141,17 +1276,19 @@ main,
     overflow: visible;
   }
 
-  #auth-form,
   #create-form {
     flex-direction: column;
     padding: var(--space-xl);
+  }
+
+  .auth-features {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   #auth {
     margin-top: 0;
   }
 
-  #auth-form label,
   #create-form label {
     display: grid;
   }

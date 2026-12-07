@@ -6,8 +6,8 @@ import type { Friend, Party } from "../src/protocol.ts";
 const friend: Friend = { name: "小雪", level: 3, weapon: "細劍", status: "town" };
 
 function party(members: number, inBattle = false): Party {
-  const member = { id: "p1", name: "我", level: 1, weapon: "劍", mode: "attack" as const, ready: false, leader: true, offline: false };
-  return { code: "AAAAAA", public: false, floor: 1, floors: [1], you: "p1", in_battle: inBattle, members: Array.from({ length: members }, () => member) };
+  const member = { id: "p1", name: "我", level: 1, weapon: "劍", mode: "attack" as const, leader: true, offline: false };
+  return { code: "AAAAAA", name: "我的隊伍", description: "", public: false, floor: 1, floors: [1], you: "p1", in_battle: inBattle, members: Array.from({ length: members }, () => member) };
 }
 
 test("好友列顯示狀態，邀請中的對象沒有狀態", () => {

@@ -85,11 +85,6 @@ func TestEventBossParty(t *testing.T) {
 		t.Fatalf("目的地 = %d", got)
 	}
 	member.partyState()
-	for _, c := range []*client{leader, member} {
-		c.send(`{"type":"party.ready","seq":4,"data":{"ready":true}}`)
-		leader.partyState()
-		member.partyState()
-	}
 
 	set(ordinaryDay)
 	leader.send(`{"type":"party.depart","seq":5,"data":{}}`)

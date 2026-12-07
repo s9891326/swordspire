@@ -118,9 +118,6 @@ func TestChatHistory(t *testing.T) {
 	check("新成員", late, 6, 55)
 
 	// 戰鬥中也能聊天；斷線的成員接回後取得期間的訊息。
-	for _, c := range []*Client{leader, member, late} {
-		must(t, s.SetReady(c, true))
-	}
 	must(t, depart(s, leader))
 	s.Disconnect(member)
 	must(t, s.Say(leader, "打起來了"))

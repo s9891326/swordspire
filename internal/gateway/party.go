@@ -24,7 +24,8 @@ var partyCodes = []struct {
 	{party.ErrFull, "party_full"},
 	{party.ErrKicked, "party_kicked"},
 	{party.ErrNotLeader, codeNotLeader},
-	{party.ErrNotReady, "not_ready"},
+	{party.ErrBadInfo, codeInvalidData},
+	{party.ErrMemberOffline, "member_offline"},
 	{party.ErrFloorLocked, "floor_locked"},
 	{party.ErrEventClosed, codeEventClosed},
 	{party.ErrNoMember, "no_member"},
@@ -44,13 +45,13 @@ func (s *session) handleParty(ctx context.Context, req request) error {
 	case typePartyCreate:
 		var data partyCreate
 		if err := decodeStrict(req.Data, &data); err != nil {
-			return s.fail(ctx, req.Seq, codeInvalidData, "party.create 只接受 public")
+			return s.fail(ctx, req.Seq, codeInvalidData, "party.create 只接受 public、name、description")
 		}
 		if s.fighting() {
 			return s.fail(ctx, req.Seq, codeBattleInProgress, "戰鬥進行中")
 		}
 		return s.enterParty(ctx, req, func(p party.Profile) error {
-			return parties.Create(s.party, p, data.Public)
+			return parties.CreateWithInfo(s.party, p, data.Public, party.Info{Name: data.Name, Description: data.Description})
 		})
 	case typePartyJoin:
 		var data partyJoin
@@ -71,18 +72,6 @@ func (s *session) handleParty(ctx context.Context, req request) error {
 		return s.write(ctx, response{Type: typePartyList, Data: partyListData{
 			Floor: data.Floor, Parties: parties.List(data.Floor),
 		}})
-	case typePartyReady:
-		var data partyReady
-		if err := decodeStrict(req.Data, &data); err != nil || data.Ready == nil {
-			return s.fail(ctx, req.Seq, codeInvalidData, "party.ready 需要 ready")
-		}
-		if data.Style != "" {
-			if _, ok := s.gateway.content.Styles[data.Style]; !ok {
-				return s.fail(ctx, req.Seq, codeInvalidData, "未知的戰報風格")
-			}
-			s.setPreference(data.Style)
-		}
-		return s.partyResult(ctx, req, parties.SetReady(s.party, *data.Ready))
 	case typePartyMode:
 		var data partyMode
 		if err := decodeStrict(req.Data, &data); err != nil {

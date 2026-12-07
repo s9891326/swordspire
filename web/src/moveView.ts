@@ -3,11 +3,18 @@ import { byId, make } from "./dom.ts";
 import type { MoveInfo } from "./protocol.ts";
 import { placeTip } from "./tooltip.ts";
 
-/** 招式的描述與各項數值。 */
+/** 招式的描述與各項數值：每行「標籤：內容」拆成兩欄；沒有標籤的行（如註記）橫跨兩欄。 */
 export function moveDetail(move: MoveInfo): HTMLElement {
   const detail = make("div", "move-detail");
-  const list = make("ul", "");
-  list.append(...move.lines.map((line) => make("li", "", line)));
+  const list = make("dl", "");
+  for (const line of move.lines) {
+    const at = line.indexOf("：");
+    if (at < 0) {
+      list.append(make("dd", "move-note", line));
+      continue;
+    }
+    list.append(make("dt", "", line.slice(0, at)), make("dd", "", line.slice(at + 1)));
+  }
   detail.append(make("p", "", move.description), list);
   return detail;
 }

@@ -37,7 +37,6 @@ func TestInvite(t *testing.T) {
 		t.Errorf("被移出 err = %v", err)
 	}
 
-	must(t, s.SetReady(leader, true))
 	if err := depart(s, leader); err != nil {
 		t.Fatal(err)
 	}

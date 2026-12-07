@@ -19,6 +19,16 @@ function row(text: string, ...actions: HTMLButtonElement[]): HTMLElement {
   return item;
 }
 
+/** 公開隊伍的一列：名稱與條件在上，簡介在下，加入鈕在右。 */
+function listing(s: PartySummary, join: HTMLButtonElement): HTMLElement {
+  const item = make("li", "party-listing");
+  const text = make("div", "");
+  text.append(make("strong", "", s.name), make("span", "", summaryText(s)));
+  if (s.description) text.append(make("p", "party-about", s.description));
+  item.append(text, join);
+  return item;
+}
+
 /** 填入公開隊伍的起始關篩選選項，塔的結構取得後呼叫一次。 */
 export function renderStartFilter(): void {
   const options = allStartStages().map((n) => new Option(stageName(n), String(n)));
@@ -26,10 +36,14 @@ export function renderStartFilter(): void {
 }
 
 /** 綁定組隊畫面的固定操作，只需呼叫一次。 */
-export function bindParty(send: Send, current: () => Party | null, style: () => string): void {
+export function bindParty(send: Send): void {
   byId<HTMLFormElement>("party-create").addEventListener("submit", (event) => {
     event.preventDefault();
-    send("party.create", { public: byId<HTMLInputElement>("party-public").checked });
+    send("party.create", {
+      public: byId<HTMLInputElement>("party-public").checked,
+      name: byId<HTMLInputElement>("party-name").value.trim(),
+      description: byId<HTMLInputElement>("party-description").value.trim(),
+    });
   });
   byId<HTMLFormElement>("party-join").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -39,10 +53,6 @@ export function bindParty(send: Send, current: () => Party | null, style: () => 
     event.preventDefault();
     // 「全部」是 0，代表不篩選。
     send("party.list", { floor: Number(byId<HTMLSelectElement>("party-filter").value) });
-  });
-  byId("party-ready").addEventListener("click", () => {
-    const party = current();
-    if (party) send("party.ready", { ready: !self(party)?.ready, style: style() });
   });
   byId<HTMLSelectElement>("party-mode").addEventListener("change", (event) => {
     send("party.mode", { mode: (event.target as HTMLSelectElement).value });
@@ -59,6 +69,9 @@ export function renderParty(party: Party | null, connected: boolean, send: Send)
   byId("party-own").hidden = party === null;
   if (party) {
     const leader = isLeader(party);
+    byId("party-heading").textContent = party.name;
+    byId("party-about").textContent = party.description;
+    byId("party-about").hidden = party.description === "";
     byId("party-title").textContent = titleText(party);
     byId("party-members").replaceChildren(
       ...party.members.map((m) => {
@@ -72,7 +85,6 @@ export function renderParty(party: Party | null, connected: boolean, send: Send)
     floor.replaceChildren(...party.floors.map((f) => new Option(stageName(f), String(f))));
     floor.value = String(party.floor);
     byId<HTMLSelectElement>("party-mode").value = self(party)?.mode ?? "attack";
-    byId("party-ready").textContent = self(party)?.ready ? "取消準備" : "準備";
     byId("party-depart").hidden = !leader;
   }
   const controls = byId("party").querySelectorAll<HTMLButtonElement>("button, select, input");
@@ -81,17 +93,13 @@ export function renderParty(party: Party | null, connected: boolean, send: Send)
     const inTown = connected && !party.in_battle;
     byId<HTMLSelectElement>("party-floor").disabled = !inTown || !isLeader(party);
     byId<HTMLSelectElement>("party-mode").disabled = !inTown;
-    byId<HTMLButtonElement>("party-ready").disabled = !inTown;
     byId<HTMLButtonElement>("party-depart").disabled = !connected || !canDepart(party);
   }
 }
 
 export function renderPartyList(parties: PartySummary[], send: Send): void {
   const items = parties.map((s) =>
-    row(
-      summaryText(s),
-      button("加入", () => send("party.join", { code: s.code })),
-    ),
+    listing(s, button("加入", () => send("party.join", { code: s.code }))),
   );
   byId("party-list").replaceChildren(...(items.length > 0 ? items : [make("li", "", "沒有符合的公開隊伍。")]));
 }
