@@ -18,7 +18,6 @@ const (
 	typePartyCreate   = "party.create"
 	typePartyJoin     = "party.join"
 	typePartyLeave    = "party.leave"
-	typePartyReady    = "party.ready"
 	typePartyMode     = "party.mode"
 	typePartyKick     = "party.kick"
 	typePartyTransfer = "party.transfer"
@@ -105,7 +104,9 @@ type reportStyle struct {
 }
 
 type partyCreate struct {
-	Public bool `json:"public"` // 是否列在公開隊伍列表
+	Public      bool   `json:"public"`      // 是否列在公開隊伍列表
+	Name        string `json:"name"`        // 隊伍名稱，留空用預設
+	Description string `json:"description"` // 隊伍簡介
 }
 
 type partyJoin struct {
@@ -114,11 +115,6 @@ type partyJoin struct {
 
 type partyList struct {
 	Floor int `json:"floor"` // 省略或 0 時不篩選
-}
-
-type partyReady struct {
-	Ready *bool  `json:"ready"`
-	Style string `json:"style"` // 出發後使用的戰報風格，省略時沿用目前的
 }
 
 type partyMode struct {

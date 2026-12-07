@@ -60,16 +60,9 @@ func TestPartyFlow(t *testing.T) {
 
 	member.send(`{"type":"party.depart","seq":3,"data":{}}`)
 	member.wantError(3, "not_leader")
-	leader.send(`{"type":"party.depart","seq":2,"data":{}}`)
-	leader.wantError(2, "not_ready")
 	leader.send(`{"type":"party.floor","seq":3,"data":{"floor":6}}`)
 	leader.wantError(3, "floor_locked")
 
-	for i, c := range []*client{leader, member} {
-		c.send(fmt.Sprintf(`{"type":"party.ready","seq":%d,"data":{"ready":true}}`, 10+i))
-		leader.partyState()
-		member.partyState()
-	}
 	leader.send(`{"type":"party.depart","seq":20,"data":{}}`)
 	// 隊伍狀態與戰鬥快照由不同 goroutine 送出，先後不固定。
 	for i, c := range []*client{leader, member} {
@@ -143,16 +136,6 @@ func formParty(t *testing.T, clients ...*client) {
 			joined.partyState()
 		}
 	}
-	for i, c := range clients {
-		style := content.StyleMixed
-		if i == 1 {
-			style = content.StyleBrief
-		}
-		c.send(fmt.Sprintf(`{"type":"party.ready","seq":2,"data":{"ready":true,"style":%q}}`, style))
-		for _, other := range clients {
-			other.partyState()
-		}
-	}
 }
 
 // partyBattle 讀到戰鬥結束且隊伍回到城鎮，回傳各批更新。
@@ -197,24 +180,10 @@ func TestPartyBattle(t *testing.T) {
 	players[0].wantError(3, codeInParty)
 
 	for round := range 2 {
-		if round == 1 {
-			for i, p := range players {
-				p.send(`{"type":"party.ready","seq":10,"data":{"ready":true}}`)
-				for _, other := range players {
-					if got := other.partyState().Party; !got.Members[i].Ready {
-						t.Fatalf("準備 = %+v", got)
-					}
-				}
-			}
-		}
 		players[0].send(`{"type":"party.depart","seq":20,"data":{}}`)
 		for i, p := range players {
 			_, snap := p.departure()
-			wantStyle := content.StyleMixed
-			if i == 1 {
-				wantStyle = content.StyleBrief
-			}
-			if snap.Style != wantStyle || snap.You != battle.PlayerID(i) || snap.Fighters[2].Mode != "defend" {
+			if snap.Style != content.StyleMixed || snap.You != battle.PlayerID(i) || snap.Fighters[2].Mode != "defend" {
 				t.Fatalf("成員 %d 快照 = %+v", i, snap)
 			}
 		}
@@ -357,15 +326,13 @@ func TestPartyInvalid(t *testing.T) {
 	tests := []struct {
 		kind, data, code string
 	}{
-		{typePartyCreate, `{"name":"x"}`, codeInvalidData},
+		{typePartyCreate, `{"title":"x"}`, codeInvalidData},
+		{typePartyCreate, `{"name":"超過二十個字的隊伍名稱超過二十個字的隊伍名稱"}`, codeInvalidData},
 		{typePartyJoin, `{}`, codeInvalidData},
 		{typePartyJoin, `{"code":"ZZZZZZ"}`, "party_not_found"},
 		{typePartyList, `{"floor":-1}`, codeInvalidData},
-		{typePartyReady, `{}`, codeInvalidData},
-		{typePartyReady, `{"ready":true,"style":"epic"}`, codeInvalidData},
 		{typePartyMode, `{}`, codeInvalidData},
 		{typePartyMode, `{"mode":"attack"}`, "not_in_party"},
-		{typePartyReady, `{"ready":true}`, "not_in_party"},
 		{typePartyKick, `{}`, codeInvalidData},
 		{typePartyTransfer, `{"member_id":""}`, codeInvalidData},
 		{typePartyFloor, `{"floor":0}`, codeInvalidData},

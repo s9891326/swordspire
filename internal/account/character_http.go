@@ -92,8 +92,6 @@ type characterBody struct {
 	SkillSlots int         `json:"skill_slots"` // 劍技欄位數
 	// AttributeHelp 是各能力值的效果說明。
 	AttributeHelp attributeHelpBody `json:"attribute_help"`
-	// DefenseHelp 是防禦力與招架、迴避、格擋的說明。
-	DefenseHelp []string `json:"defense_help"`
 	// BasicAttack 是目前武器普通攻擊的說明，供與劍技比較。
 	BasicAttack moveBody `json:"basic_attack"`
 	// Proficiencies 是各武器的熟練度，包含沒有練過的武器。
@@ -258,7 +256,6 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		Equipment:  []equipmentBody{},
 		SkillSlots: s.content.Character.SkillSlots, Record: sheet.Record, Unarmed: sheet.Unarmed,
 		AttributeHelp: attributeHelp(s.content.Rules),
-		DefenseHelp:   defenseHelp(s.content.Rules, fighting),
 		BasicAttack:   basicHelp(s.content, fighting),
 	}
 	tower := s.content.Rules.Tower

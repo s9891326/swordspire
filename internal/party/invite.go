@@ -52,6 +52,7 @@ func (s *Service) CreateAndInvite(c *Client, p Profile, target int64, name strin
 		return ErrBusy
 	}
 	t := s.newTeam(false, slices.Max(append([]int{firstFloor}, p.Floors...)))
+	t.name = p.Name + "的隊伍"
 	s.add(t, c, p)
 	// 建立者跟不上進度時 add 已把隊伍收掉。
 	if s.joined[c.account] != t {

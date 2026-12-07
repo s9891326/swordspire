@@ -31,14 +31,27 @@
     <main>
       <section id="auth" aria-labelledby="auth-title" hidden>
         <div id="auth-intro">
+          <svg class="auth-tower" viewBox="0 0 64 96" aria-hidden="true" focusable="false">
+            <path d="M32 2 L36 14 H28 Z M24 14 H40 V24 H44 V34 H20 V24 H24 Z M18 34 H46 V52 H50 V68 H14 V52 H18 Z M10 68 H54 V94 H10 Z" fill="currentColor" />
+            <path d="M32 42 V58 M27 62 H37" stroke="var(--bg)" stroke-width="3" stroke-linecap="round" fill="none" />
+          </svg>
+          <p class="auth-kicker">多人組隊・自動戰鬥 RPG</p>
           <h2 id="auth-title">踏入劍塔</h2>
-          <p>舉起你的劍，一關一關向塔頂攀登。角色依你選的戰鬥模式自動出招與防禦，你決定裝備與劍技，以及何時繼續深入、何時帶著收穫回城。可以單人出戰，也能邀朋友組隊。</p>
+          <p class="auth-lead">舉起你的劍，一關一關向塔頂攀登。</p>
+          <ul class="auth-features">
+            <li><strong>自動出招</strong><span>選好戰鬥模式，角色自己出招與防禦</span></li>
+            <li><strong>鍛造強化</strong><span>打造裝備，搭配屬於你的劍技</span></li>
+            <li><strong>組隊攻塔</strong><span>邀朋友同行，或加入公開隊伍</span></li>
+          </ul>
         </div>
         <form id="auth-form">
           <label>帳號 <input id="auth-username" autocomplete="username" required /></label>
           <label>密碼 <input id="auth-password" type="password" autocomplete="current-password" required /></label>
-          <button type="submit" value="login">登入</button>
-          <button type="submit" value="register">註冊</button>
+          <div class="auth-actions">
+            <button class="primary" type="submit" value="login">登入</button>
+            <button type="submit" value="register">註冊新帳號</button>
+          </div>
+          <p class="hint">第一次來？輸入想用的帳號與密碼，按「註冊新帳號」即可直接進入。</p>
         </form>
       </section>
       <section id="invitations" aria-label="組隊邀請" hidden>
@@ -107,8 +120,6 @@
                 </div>
                 <p id="help-luck" class="attribute-help hint"></p>
                 <p id="sheet-points"></p>
-                <h3 id="defense-title">防禦力與防禦動作</h3>
-                <ul id="sheet-defense" class="hint" aria-labelledby="defense-title"></ul>
               </section>
               <section id="town-profile" aria-label="角色資訊"></section>
             </div>
@@ -207,7 +218,9 @@
             <h3>組隊</h3>
             <div id="party-none">
               <form id="party-create">
-                <label><input id="party-public" type="checkbox" /> 公開隊伍</label>
+                <label>隊伍名稱 <input id="party-name" autocomplete="off" maxlength="20" placeholder="例如：三樓練功隊" /></label>
+                <label>隊伍簡介 <input id="party-description" autocomplete="off" maxlength="60" placeholder="這隊要做什麼？例如：新手歡迎，慢慢推進" /></label>
+                <label><input id="party-public" type="checkbox" /> 公開隊伍（列在公開隊伍列表）</label>
                 <button type="submit">建立隊伍</button>
               </form>
               <form id="party-join">
@@ -221,6 +234,8 @@
               <ul id="party-list" aria-label="公開隊伍"></ul>
             </div>
             <div id="party-own" hidden>
+              <h4 id="party-heading"></h4>
+              <p id="party-about" class="hint"></p>
               <p id="party-title"></p>
               <ul id="party-members" aria-label="隊伍成員"></ul>
               <label>起始關 <select id="party-floor"></select></label>
@@ -235,7 +250,6 @@
                 <select id="party-refill" data-refill></select>
               </label>
               <div class="actions">
-                <button id="party-ready" type="button">準備</button>
                 <button id="party-depart" type="button">出發</button>
                 <button id="party-leave" type="button">離開隊伍</button>
               </div>

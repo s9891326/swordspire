@@ -9,9 +9,6 @@ import (
 func departed(t *testing.T, s *Service, n int) ([]*Client, *Departure) {
 	t.Helper()
 	clients, _ := group(t, s, n, false)
-	for _, c := range clients {
-		must(t, s.SetReady(c, true))
-	}
 	d, err := s.Depart(clients[0])
 	must(t, err)
 	return clients, d
@@ -44,8 +41,7 @@ func TestDisconnectInBattleKeepsSeat(t *testing.T) {
 	if got := latest(t, clients[1]).Party; got.InBattle || !got.Members[1].Offline {
 		t.Fatalf("結束後 = %+v", got)
 	}
-	must(t, s.SetReady(clients[1], true))
-	if err := depart(s, clients[1]); !errors.Is(err, ErrNotReady) {
+	if err := depart(s, clients[1]); !errors.Is(err, ErrMemberOffline) {
 		t.Errorf("有離線成員時出發 = %v", err)
 	}
 	s.Expire(2) // 在線帳號無作用

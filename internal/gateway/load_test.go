@@ -133,12 +133,6 @@ func TestLoad(t *testing.T) {
 			conns = append(conns, member)
 		}
 		await(leaderStates, func(v *party.Party) bool { return len(v.Members) == size })
-		for _, conn := range conns {
-			send(conn, `{"type":"party.ready","seq":2,"data":{"ready":true}}`)
-		}
-		await(leaderStates, func(v *party.Party) bool {
-			return !slices.ContainsFunc(v.Members, func(m party.Member) bool { return !m.Ready })
-		})
 		send(leader, `{"type":"party.depart","seq":3,"data":{}}`)
 		await(leaderStates, func(v *party.Party) bool { return v.InBattle })
 	}

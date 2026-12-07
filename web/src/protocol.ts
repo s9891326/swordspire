@@ -101,8 +101,6 @@ export interface Character {
   skills: (Option & { unlock_at: number; unlocked: boolean; equipped: boolean; info: MoveInfo })[];
   /** 目前武器普通攻擊的說明。 */
   basic_attack: MoveInfo;
-  /** 防禦力與招架、迴避、格擋的說明。 */
-  defense_help: string[];
   /** 劍技欄位數。 */
   skill_slots: number;
   /** 各能力值的效果說明，由伺服器依遊戲數值產生。 */
@@ -292,6 +290,9 @@ export type BattleMode = "attack" | "defend";
 /** party.state 中的隊伍，欄位定義以 internal/party/party.go 為準。 */
 export interface Party {
   code: string;
+  /** 隊長設定的隊伍名稱與簡介。 */
+  name: string;
+  description: string;
   public: boolean;
   floor: number;
   /** 全員都解鎖、可選的起始關（全塔序號）。 */
@@ -306,9 +307,8 @@ export interface Party {
     level: number;
     weapon: string;
     mode: BattleMode;
-    ready: boolean;
     leader: boolean;
-  offline: boolean;
+    offline: boolean;
   }[];
 }
 
@@ -319,6 +319,8 @@ export interface PartyState {
 
 export interface PartySummary {
   code: string;
+  name: string;
+  description: string;
   floor: number;
   leader: string;
   members: number;

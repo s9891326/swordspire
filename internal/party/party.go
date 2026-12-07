@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/s9891326/swordspire/internal/combat"
 	"github.com/s9891326/swordspire/internal/content"
@@ -29,6 +31,9 @@ const (
 	listLimit = 50
 	// clientBuffer 是客戶端可累積未讀的訊息數，超過即視為過慢。
 	clientBuffer = 64
+	// MaxNameRunes 與 MaxDescriptionRunes 是隊伍名稱與簡介的字數上限。
+	MaxNameRunes        = 20
+	MaxDescriptionRunes = 60
 )
 
 var (
@@ -44,8 +49,10 @@ var (
 	ErrKicked = errors.New("你已被移出這個隊伍")
 	// ErrNotLeader 表示只有隊長能執行。
 	ErrNotLeader = errors.New("只有隊長能執行這個操作")
-	// ErrNotReady 表示還有成員沒有準備。
-	ErrNotReady = errors.New("還有成員沒有準備")
+	// ErrMemberOffline 表示有成員斷線中，不能出發。
+	ErrMemberOffline = errors.New("有成員離線中")
+	// ErrBadInfo 表示隊伍名稱或簡介不合規定。
+	ErrBadInfo = errors.New("隊伍名稱或簡介不合規定")
 	// ErrEventClosed 表示隊伍選了限時活動挑戰，但活動目前沒有開放。
 	ErrEventClosed = errors.New("限時活動目前沒有開放")
 	// ErrFloorLocked 表示有成員尚未解鎖該起始關。
@@ -102,13 +109,21 @@ type State struct {
 	Invited        string      `json:"-"` // 建立隊伍時一併邀請成功的好友名稱
 }
 
+// Info 是隊長替隊伍寫的名稱與簡介，讓找隊伍的人知道這隊要做什麼。名稱留空時用「隊長名的隊伍」。
+type Info struct {
+	Name        string
+	Description string
+}
+
 // Party 是隊伍目前的內容。
 type Party struct {
-	Code   string `json:"code"`
-	Public bool   `json:"public"`
-	Floor  int    `json:"floor"`  // 起始關（全塔序號）
-	Floors []int  `json:"floors"` // 全員都解鎖、可選的起始關
-	You    string `json:"you"`    // 收到訊息的成員 ID
+	Code        string `json:"code"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Public      bool   `json:"public"`
+	Floor       int    `json:"floor"`  // 起始關（全塔序號）
+	Floors      []int  `json:"floors"` // 全員都解鎖、可選的起始關
+	You         string `json:"you"`    // 收到訊息的成員 ID
 	// InBattle 表示隊伍正在戰鬥中，期間只能轉移隊長與離開。
 	InBattle bool `json:"in_battle"`
 	// Members 依加入順序排列。
@@ -122,7 +137,6 @@ type Member struct {
 	Level  int         `json:"level"`
 	Weapon string      `json:"weapon"`
 	Mode   combat.Mode `json:"mode"` // 出發時使用的戰鬥模式
-	Ready  bool        `json:"ready"`
 	Leader bool        `json:"leader"`
 	// Offline 表示成員斷線中，位置保留到重連時限為止。
 	Offline bool `json:"offline"`
@@ -130,11 +144,13 @@ type Member struct {
 
 // Summary 是公開列表中的一個隊伍。
 type Summary struct {
-	Code    string `json:"code"`
-	Floor   int    `json:"floor"`
-	Leader  string `json:"leader"`
-	Members int    `json:"members"`
-	Max     int    `json:"max"`
+	Code        string `json:"code"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Floor       int    `json:"floor"`
+	Leader      string `json:"leader"`
+	Members     int    `json:"members"`
+	Max         int    `json:"max"`
 }
 
 // Client 是一條連線在組隊系統中的身分。
@@ -164,6 +180,8 @@ type Service struct {
 type team struct {
 	order   int
 	code    string
+	name    string
+	desc    string
 	public  bool
 	floor   int
 	leader  *member
@@ -181,7 +199,6 @@ type member struct {
 	client  *Client
 	profile Profile
 	mode    combat.Mode
-	ready   bool
 	offline bool // 斷線中，不可再傳送給 client
 }
 
@@ -275,15 +292,44 @@ func (s *Service) Expire(accountID int64) {
 	}
 }
 
-// Create 建立隊伍，建立者是隊長。
+// Create 建立隊伍，建立者是隊長；名稱用預設值、沒有簡介。
 func (s *Service) Create(c *Client, p Profile, public bool) error {
+	return s.CreateWithInfo(c, p, public, Info{})
+}
+
+// CreateWithInfo 建立有名稱與簡介的隊伍，建立者是隊長。名稱與簡介不合規定時回傳 ErrBadInfo。
+func (s *Service) CreateWithInfo(c *Client, p Profile, public bool, info Info) error {
+	info, err := cleanInfo(info, p.Name)
+	if err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.canEnter(c); err != nil {
 		return err
 	}
-	s.add(s.newTeam(public, firstFloor), c, p)
+	t := s.newTeam(public, firstFloor)
+	t.name, t.desc = info.Name, info.Description
+	s.add(t, c, p)
 	return nil
+}
+
+// cleanInfo 去掉前後空白並檢查長度與控制字元；名稱留空時補預設值。
+func cleanInfo(info Info, leader string) (Info, error) {
+	info.Name = strings.TrimSpace(info.Name)
+	info.Description = strings.TrimSpace(info.Description)
+	if info.Name == "" {
+		info.Name = leader + "的隊伍"
+	}
+	if utf8.RuneCountInString(info.Name) > MaxNameRunes || utf8.RuneCountInString(info.Description) > MaxDescriptionRunes {
+		return Info{}, ErrBadInfo
+	}
+	for _, r := range info.Name + info.Description {
+		if unicode.IsControl(r) {
+			return Info{}, ErrBadInfo
+		}
+	}
+	return info, nil
 }
 
 // Join 用邀請碼加入隊伍；邀請碼不分大小寫。
@@ -327,22 +373,6 @@ func (s *Service) Joined(c *Client) bool {
 	defer s.mu.Unlock()
 	_, _, err := s.find(c)
 	return err == nil
-}
-
-// SetReady 設定自己是否準備好。
-func (s *Service) SetReady(c *Client, ready bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	t, m, err := s.find(c)
-	if err != nil {
-		return err
-	}
-	if t.battle {
-		return ErrInBattle
-	}
-	m.ready = ready
-	s.broadcast(t, "")
-	return nil
 }
 
 // SetMode 設定自己下次出發使用的戰鬥模式，只能在城鎮更改。
@@ -440,10 +470,7 @@ func (s *Service) SetFloor(c *Client, floor int) error {
 	if !slices.Contains(s.floors(t), floor) {
 		return ErrFloorLocked
 	}
-	if floor != t.floor {
-		t.floor = floor
-		t.unready()
-	}
+	t.floor = floor
 	s.broadcast(t, "")
 	return nil
 }
@@ -484,7 +511,7 @@ func (d *Departure) end(reason Reason) {
 	})
 }
 
-// Depart 由隊長在全員準備後出發，且至少一人使用自動戰鬥。出發後準備狀態清除，
+// Depart 由隊長在城鎮出發，且至少一人使用自動戰鬥；不需要成員先「準備」。
 // 呼叫端需在戰鬥結束時呼叫 Departure 的 Finish 或 Abort。
 func (s *Service) Depart(c *Client) (*Departure, error) {
 	s.mu.Lock()
@@ -498,8 +525,8 @@ func (s *Service) Depart(c *Client) (*Departure, error) {
 		return nil, ErrNotLeader
 	case t.battle:
 		return nil, ErrInBattle
-	case slices.ContainsFunc(t.members, func(m *member) bool { return !m.ready }):
-		return nil, ErrNotReady
+	case slices.ContainsFunc(t.members, func(m *member) bool { return m.offline }):
+		return nil, ErrMemberOffline
 	case !slices.ContainsFunc(t.members, func(m *member) bool { return m.mode == combat.ModeAttack }):
 		return nil, ErrNoAttacker
 	}
@@ -512,7 +539,6 @@ func (s *Service) Depart(c *Client) (*Departure, error) {
 		d.Members = append(d.Members, Departing{AccountID: m.client.account, Mode: m.mode})
 	}
 	t.battle = true
-	t.unready()
 	s.broadcast(t, ReasonDeparted)
 	return d, nil
 }
@@ -531,7 +557,7 @@ func (s *Service) List(floor int) []Summary {
 	out := make([]Summary, 0, min(len(found), listLimit))
 	for _, t := range found[:min(len(found), listLimit)] {
 		out = append(out, Summary{
-			Code: t.code, Floor: t.floor, Leader: t.leader.profile.Name,
+			Code: t.code, Name: t.name, Description: t.desc, Floor: t.floor, Leader: t.leader.profile.Name,
 			Members: len(t.members), Max: MaxMembers,
 		})
 	}
@@ -615,7 +641,7 @@ func (s *Service) drop(accountID int64) {
 		return
 	}
 	m := t.member(accountID)
-	m.offline, m.ready = true, false
+	m.offline = true
 	if t.leader == m {
 		t.leader = t.successor()
 	}
@@ -654,7 +680,7 @@ func (s *Service) broadcast(t *team, reason Reason) {
 	for i, m := range t.members {
 		members[i] = Member{
 			ID: m.id, Name: m.profile.Name, Level: m.profile.Level, Weapon: m.profile.Weapon,
-			Mode: m.mode, Ready: m.ready, Leader: m == t.leader, Offline: m.offline,
+			Mode: m.mode, Leader: m == t.leader, Offline: m.offline,
 		}
 	}
 	// 傳送失敗會改動成員，先複製名單避免走訪中被修改。
@@ -669,7 +695,7 @@ func (s *Service) broadcast(t *team, reason Reason) {
 		s.send(m.client, State{
 			Reason: reason,
 			Party: &Party{
-				Code: t.code, Public: t.public, Floor: t.floor, Floors: floors,
+				Code: t.code, Name: t.name, Description: t.desc, Public: t.public, Floor: t.floor, Floors: floors,
 				You: m.id, InBattle: t.battle, Members: members,
 			},
 		})
@@ -721,12 +747,6 @@ func (t *team) floors() []int {
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
-}
-
-func (t *team) unready() {
-	for _, m := range t.members {
-		m.ready = false
-	}
 }
 
 func unlocked(p Profile, floor int) bool {

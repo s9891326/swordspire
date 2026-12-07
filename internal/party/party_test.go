@@ -130,6 +130,43 @@ func TestCreateAndJoin(t *testing.T) {
 	must(t, s.Join(clients[5], profile("角色6"), " bbbbbb "))
 }
 
+func TestCreateWithInfo(t *testing.T) {
+	tests := []struct {
+		name     string
+		info     Info
+		wantName string
+		wantDesc string
+		wantErr  error
+	}{
+		{"留空用預設名稱", Info{}, "甲的隊伍", "", nil},
+		{"去掉前後空白", Info{Name: "  爬塔練功  ", Description: " 新手歡迎 "}, "爬塔練功", "新手歡迎", nil},
+		{"名稱上限", Info{Name: strings.Repeat("字", MaxNameRunes)}, strings.Repeat("字", MaxNameRunes), "", nil},
+		{"名稱太長", Info{Name: strings.Repeat("字", MaxNameRunes+1)}, "", "", ErrBadInfo},
+		{"簡介太長", Info{Description: strings.Repeat("字", MaxDescriptionRunes+1)}, "", "", ErrBadInfo},
+		{"控制字元", Info{Name: "a\nb"}, "", "", ErrBadInfo},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := NewService(sequence("AAAAAA"))
+			c := s.Connect(1)
+			err := s.CreateWithInfo(c, profile("甲"), true, tt.info)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("err = %v，want %v", err, tt.wantErr)
+			}
+			if err != nil {
+				return
+			}
+			got := latest(t, c).Party
+			if got.Name != tt.wantName || got.Description != tt.wantDesc {
+				t.Errorf("Party = %q / %q", got.Name, got.Description)
+			}
+			if l := s.List(0); len(l) != 1 || l[0].Name != tt.wantName || l[0].Description != tt.wantDesc {
+				t.Errorf("List = %+v", l)
+			}
+		})
+	}
+}
+
 func TestList(t *testing.T) {
 	s := NewService(sequence("PUB111", "PRIV11", "PUB611"))
 	a, b, c := s.Connect(1), s.Connect(2), s.Connect(3)
@@ -159,7 +196,7 @@ func TestList(t *testing.T) {
 			t.Errorf("List(%d) = %v，want %v", tt.floor, got, tt.want)
 		}
 	}
-	if got := s.List(1)[0]; got != (Summary{Code: "PUB111", Floor: 1, Leader: "甲", Members: 1, Max: MaxMembers}) {
+	if got := s.List(1)[0]; got != (Summary{Code: "PUB111", Name: "甲的隊伍", Floor: 1, Leader: "甲", Members: 1, Max: MaxMembers}) {
 		t.Errorf("Summary = %+v", got)
 	}
 	// 可直接加入列表中的隊伍。
@@ -198,7 +235,7 @@ func TestLeaderOnly(t *testing.T) {
 	}
 	outsider := s.Connect(50)
 	for _, err := range []error{
-		s.Leave(outsider), s.SetReady(outsider, true), s.Kick(outsider, "p1"),
+		s.Leave(outsider), s.SetMode(outsider, combat.ModeAttack), s.Kick(outsider, "p1"),
 		s.Transfer(outsider, "p1"), s.SetFloor(outsider, 1), depart(s, outsider),
 	} {
 		if !errors.Is(err, ErrNotInParty) {
@@ -230,26 +267,18 @@ func TestKickAndTransfer(t *testing.T) {
 	}
 }
 
-func TestReadyAndDepart(t *testing.T) {
+func TestDepart(t *testing.T) {
 	s := NewService(nil)
 	clients, _ := group(t, s, 3, false)
 	leader := clients[0]
 
-	for i, c := range clients {
-		if err := depart(s, leader); !errors.Is(err, ErrNotReady) {
-			t.Fatalf("%d 人準備時出發 = %v", i, err)
-		}
-		must(t, s.SetReady(c, true))
+	if err := depart(s, clients[1]); !errors.Is(err, ErrNotLeader) {
+		t.Fatalf("非隊長出發 = %v", err)
 	}
-	must(t, s.SetReady(clients[2], false))
-	if err := depart(s, leader); !errors.Is(err, ErrNotReady) {
-		t.Fatalf("取消準備後出發 = %v", err)
-	}
-	must(t, s.SetReady(clients[2], true))
+	// 不需要先準備，隊長可直接出發。
 	must(t, depart(s, leader))
 	for _, c := range clients {
-		got := latest(t, c)
-		if got.Reason != ReasonDeparted || slices.ContainsFunc(got.Party.Members, func(m Member) bool { return m.Ready }) {
+		if got := latest(t, c); got.Reason != ReasonDeparted || !got.Party.InBattle {
 			t.Errorf("出發通知 = %+v", got)
 		}
 	}
@@ -270,7 +299,6 @@ func TestBattleModes(t *testing.T) {
 	}
 	for _, c := range clients {
 		must(t, s.SetMode(c, combat.ModeDefend))
-		must(t, s.SetReady(c, true))
 	}
 	if err := depart(s, leader); !errors.Is(err, ErrNoAttacker) {
 		t.Fatalf("全員自動防禦 = %v", err)
@@ -288,9 +316,6 @@ func TestInBattle(t *testing.T) {
 	s := NewService(sequence("AAAAAA"))
 	clients, code := group(t, s, 3, true)
 	leader, member := clients[0], clients[1]
-	for _, c := range clients {
-		must(t, s.SetReady(c, true))
-	}
 	d, err := s.Depart(leader)
 	must(t, err)
 	if !latest(t, member).Party.InBattle {
@@ -300,7 +325,6 @@ func TestInBattle(t *testing.T) {
 	outsider := s.Connect(9)
 	rejected := map[string]error{
 		"出發":  depart(s, leader),
-		"準備":  s.SetReady(member, true),
 		"改模式": s.SetMode(member, combat.ModeDefend),
 		"踢人":  s.Kick(leader, "p2"),
 		"選層":  s.SetFloor(leader, 1),
@@ -336,7 +360,6 @@ func TestInBattle(t *testing.T) {
 func TestFinishAfterDisband(t *testing.T) {
 	s := NewService(nil)
 	clients, _ := group(t, s, 1, false)
-	must(t, s.SetReady(clients[0], true))
 	d, err := s.Depart(clients[0])
 	must(t, err)
 	must(t, s.Leave(clients[0]))
@@ -363,13 +386,8 @@ func TestFloors(t *testing.T) {
 			t.Errorf("SetFloor(%d) = %v，want ErrFloorLocked", floor, err)
 		}
 	}
-	must(t, s.SetReady(b, true))
-	must(t, s.SetFloor(a, 1)) // 沒有改變時保留準備
-	if got := latest(t, a).Party; !got.Members[1].Ready {
-		t.Error("起始層未變不應清除準備")
-	}
 	must(t, s.SetFloor(a, 6))
-	if got := latest(t, a).Party; got.Floor != 6 || got.Members[1].Ready {
+	if got := latest(t, a).Party; got.Floor != 6 {
 		t.Errorf("換層後 = %+v", got)
 	}
 	if err := s.Join(c, profile("丙"), "AAAAAA"); !errors.Is(err, ErrFloorLocked) {
@@ -432,7 +450,7 @@ func TestSlowClientRemoved(t *testing.T) {
 	leader, slow := clients[0], clients[1]
 	latest(t, slow)
 	for i := range clientBuffer + 1 {
-		must(t, s.SetReady(leader, i%2 == 0))
+		must(t, s.SetMode(leader, []combat.Mode{combat.ModeAttack, combat.ModeDefend}[i%2]))
 		latest(t, leader)
 	}
 	n := 0
@@ -442,7 +460,7 @@ func TestSlowClientRemoved(t *testing.T) {
 	if n != clientBuffer {
 		t.Errorf("收到 %d 則", n)
 	}
-	must(t, s.SetReady(leader, true))
+	must(t, s.SetMode(leader, combat.ModeAttack))
 	if got := latest(t, leader).Party; len(got.Members) != 1 {
 		t.Errorf("成員 = %+v", got.Members)
 	}
@@ -462,7 +480,7 @@ func TestConcurrentOperations(t *testing.T) {
 		writers.Go(func() {
 			for n := range 200 {
 				// 有些操作依時序被拒絕，只要求不出錯或損壞狀態。
-				_ = s.SetReady(c, n%2 == 0)
+				_ = s.SetMode(c, []combat.Mode{combat.ModeAttack, combat.ModeDefend}[n%2])
 				_ = s.Transfer(c, fmt.Sprintf("p%d", n%MaxMembers+1))
 				_ = s.SetFloor(c, 1)
 				if d, err := s.Depart(c); err == nil {
@@ -498,9 +516,6 @@ func TestRunLeaderAndMode(t *testing.T) {
 	// 還沒出發時不能用整備點的改模式。
 	if err := s.SetRunMode(member, combat.ModeDefend); !errors.Is(err, ErrNotInBattle) {
 		t.Errorf("城鎮改整備點模式 = %v，want ErrNotInBattle", err)
-	}
-	for _, c := range clients {
-		must(t, s.SetReady(c, true))
 	}
 	d, err := s.Depart(leader)
 	must(t, err)

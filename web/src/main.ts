@@ -645,7 +645,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-log-fil
 }
 filterLines(loadFilter(storage));
 byId("log-clear").addEventListener("click", clearEarlierStages);
-bindParty(send, () => party, () => styleSelect.value);
+bindParty(send);
 bindRest(send);
 bindMenu(byId<HTMLDetailsElement>("settings"));
 bindPack();
