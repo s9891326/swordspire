@@ -101,6 +101,9 @@ func (s *Characters) Craft(ctx context.Context, accountID int64, o CraftOrder) (
 			return &InputError{Message: "晶幣不足"}
 		}
 		for _, m := range r.Materials {
+			if c.itemLocked(m.ItemID) {
+				return errLocked(s.content.Items[m.ItemID].Name)
+			}
 			if c.Items[m.ItemID] < m.Quantity*quantity {
 				return &InputError{Message: fmt.Sprintf("%s不足", s.content.Items[m.ItemID].Name)}
 			}

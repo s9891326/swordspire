@@ -112,12 +112,12 @@ func (s *Store) update(ctx context.Context, accountID int64, requestID string, c
 		if _, err := tx.Exec(ctx,
 			`UPDATE characters SET level = $2, exp = $3, unspent_points = $4,
 			 strength_points = $5, agility_points = $6, coins = $7, weapon_id = $8,
-			 vitality_points = $18, spirit_points = $19, luck_points = $20,
+			 vitality_points = $18, spirit_points = $19, luck_points = $20, locked_items = $21,
 			 unlocked_stages = $9, forging = $10, record_clears = $11, record_wipes = $12, record_floor = $13,
 			 record_damage = $14, record_taken = $15, record_parries = $16, record_switches = $17 WHERE id = $1`,
 			id, c.Level, c.Exp, c.UnspentPoints, c.StrengthPoints, c.AgilityPoints, c.Coins, c.WeaponID, unlockedStages(c), c.Forging,
 			c.Record.Clears, c.Record.Wipes, c.Record.HighestFloor, c.Record.Damage, c.Record.Taken, c.Record.Parries, c.Record.Switches,
-			c.VitalityPoints, c.SpiritPoints, c.LuckPoints); err != nil {
+			c.VitalityPoints, c.SpiritPoints, c.LuckPoints, lockedItems(c)); err != nil {
 			return err
 		}
 		for weapon, points := range c.Proficiency {
@@ -197,13 +197,13 @@ func writeEquipment(ctx context.Context, tx pgx.Tx, characterID int64, equipment
 		}
 		args := []any{characterID, e.ItemID, string(e.Slot), e.Attack, e.Defense, e.Strength, e.Agility,
 			quality, e.Enhance, strings.Join(e.EnhanceSteps, ","),
-			e.Name, e.AttackPct, e.StrengthPct, e.AgilityPct, e.ForgeRequest, e.Durability, e.MaxDurability}
+			e.Name, e.AttackPct, e.StrengthPct, e.AgilityPct, e.ForgeRequest, e.Durability, e.MaxDurability, e.Locked}
 		if e.ID == 0 {
 			if err := tx.QueryRow(ctx,
 				`INSERT INTO character_equipment
 				 (character_id, item_id, slot, attack, defense, strength, agility, quality, enhance, enhance_path,
-				  custom_name, attack_pct, strength_pct, agility_pct, forge_request, durability, max_durability)
-				 VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id`,
+				  custom_name, attack_pct, strength_pct, agility_pct, forge_request, durability, max_durability, locked)
+				 VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING id`,
 				args...).Scan(&e.ID); err != nil {
 				return err
 			}
@@ -213,8 +213,8 @@ func writeEquipment(ctx context.Context, tx pgx.Tx, characterID int64, equipment
 			`UPDATE character_equipment SET item_id = $2, slot = NULLIF($3, ''), attack = $4, defense = $5,
 			 strength = $6, agility = $7, quality = $8, enhance = $9, enhance_path = $10,
 			 custom_name = $11, attack_pct = $12, strength_pct = $13, agility_pct = $14, forge_request = $15,
-			 durability = $16, max_durability = $17
-			 WHERE character_id = $1 AND id = $18`,
+			 durability = $16, max_durability = $17, locked = $18
+			 WHERE character_id = $1 AND id = $19`,
 			append(args, e.ID)...)
 		if err != nil {
 			return err
@@ -230,7 +230,7 @@ func writeEquipment(ctx context.Context, tx pgx.Tx, characterID int64, equipment
 func readEquipment(ctx context.Context, tx pgx.Tx, characterID int64) ([]account.Equipment, error) {
 	rows, err := tx.Query(ctx,
 		`SELECT id, item_id, COALESCE(slot, ''), attack, defense, strength, agility, quality, enhance, enhance_path,
-		        custom_name, attack_pct, strength_pct, agility_pct, forge_request, durability, max_durability
+		        custom_name, attack_pct, strength_pct, agility_pct, forge_request, durability, max_durability, locked
 		 FROM character_equipment WHERE character_id = $1 ORDER BY id`, characterID)
 	if err != nil {
 		return nil, err
@@ -239,7 +239,7 @@ func readEquipment(ctx context.Context, tx pgx.Tx, characterID int64) ([]account
 	var e account.Equipment
 	var slot, path string
 	if _, err := pgx.ForEachRow(rows, []any{&e.ID, &e.ItemID, &slot, &e.Attack, &e.Defense, &e.Strength, &e.Agility, &e.Quality,
-		&e.Enhance, &path, &e.Name, &e.AttackPct, &e.StrengthPct, &e.AgilityPct, &e.ForgeRequest, &e.Durability, &e.MaxDurability}, func() error {
+		&e.Enhance, &path, &e.Name, &e.AttackPct, &e.StrengthPct, &e.AgilityPct, &e.ForgeRequest, &e.Durability, &e.MaxDurability, &e.Locked}, func() error {
 		e.Slot = account.Slot(slot)
 		e.EnhanceSteps = nil
 		if path != "" {
@@ -259,15 +259,18 @@ func readCharacter(ctx context.Context, tx pgx.Tx, accountID int64, lock string)
 	var c account.Character
 	err := tx.QueryRow(ctx,
 		`SELECT id, name, weapon_id, level, exp, unspent_points, strength_points, agility_points, vitality_points, spirit_points, luck_points, coins, unlocked_stages, forging,
-		 record_clears, record_wipes, record_floor, record_damage, record_taken, record_parries, record_switches
+		 record_clears, record_wipes, record_floor, record_damage, record_taken, record_parries, record_switches, locked_items
 		 FROM characters WHERE account_id = $1 `+lock, accountID).
 		Scan(&id, &c.Name, &c.WeaponID, &c.Level, &c.Exp, &c.UnspentPoints, &c.StrengthPoints, &c.AgilityPoints, &c.VitalityPoints, &c.SpiritPoints, &c.LuckPoints, &c.Coins, &c.UnlockedStages, &c.Forging,
-			&c.Record.Clears, &c.Record.Wipes, &c.Record.HighestFloor, &c.Record.Damage, &c.Record.Taken, &c.Record.Parries, &c.Record.Switches)
+			&c.Record.Clears, &c.Record.Wipes, &c.Record.HighestFloor, &c.Record.Damage, &c.Record.Taken, &c.Record.Parries, &c.Record.Switches, &c.LockedItems)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, account.Character{}, account.ErrNoCharacter
 	}
 	if err != nil {
 		return 0, account.Character{}, err
+	}
+	if len(c.LockedItems) == 0 {
+		c.LockedItems = nil // 沒有鎖定時是 nil
 	}
 	if c.Proficiency, err = readCounts(ctx, tx,
 		`SELECT weapon_id, points FROM character_proficiency WHERE character_id = $1`, id); err != nil {
@@ -341,4 +344,12 @@ func unlockedStages(c account.Character) []int {
 		return []int{1}
 	}
 	return c.UnlockedStages
+}
+
+// lockedItems 是要寫進資料庫的鎖定道具；沒有時是空陣列而不是 NULL。
+func lockedItems(c account.Character) []string {
+	if c.LockedItems == nil {
+		return []string{}
+	}
+	return c.LockedItems
 }

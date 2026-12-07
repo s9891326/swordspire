@@ -54,6 +54,8 @@ type Equipment struct {
 	AttackPct   int
 	StrengthPct int
 	AgilityPct  int
+	// Locked 表示已鎖定：不能賣出或分解。
+	Locked bool
 	// ForgeRequest 是鑄造這把武器的請求編號，重送時用來回傳第一次的結果。
 	ForgeRequest string
 }

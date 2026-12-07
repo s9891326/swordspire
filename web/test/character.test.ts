@@ -88,8 +88,8 @@ test("裝備卡片與可用操作，停用的按鈕附原因", () => {
     ],
   } as unknown as Character;
   assert.deepEqual(equipmentRows(c), [
-    { id: 3, title: "細劍（主手）", details: ["攻擊 +8"], actions: [{ label: "卸下", slot: "", disabled: true }], reason: "主手只能替換，不能卸下" },
-    { id: 2, title: "護衣（身體）", details: ["防禦力 +2"], actions: [{ label: "卸下", slot: "" }] },
+    { id: 3, title: "細劍（主手）", details: ["攻擊 +8"], actions: [{ label: "卸下", slot: "", disabled: true }, { label: "鎖定", lock: true }], reason: "主手只能替換，不能卸下" },
+    { id: 2, title: "護衣（身體）", details: ["防禦力 +2"], actions: [{ label: "卸下", slot: "" }, { label: "鎖定", lock: true }] },
     {
       id: 1,
       title: "護符（背包）",
@@ -97,6 +97,7 @@ test("裝備卡片與可用操作，停用的按鈕附原因", () => {
       actions: [
         { label: "放到飾品一", slot: "accessory_1" },
         { label: "放到飾品二", slot: "accessory_2" },
+        { label: "鎖定", lock: true },
         { label: "分解", disabled: true },
       ],
       reason: "沒有可拆回的素材，不能分解",
@@ -114,8 +115,8 @@ test("背包格列出個數、朗讀名稱與提示內容", () => {
     ],
   } as unknown as Character;
   assert.deepEqual(itemTiles(c), [
-    { id: "p", kind: "consumable", name: "回復藥水", count: "3", label: "回復藥水 ×3", lines: ["消耗品", "紅色藥水。", "回復 HP 40%", "收購價 每個 10 晶幣"] },
-    { id: "j", kind: "material", name: "雜物", count: "1", label: "雜物 ×1", lines: ["素材", "商店不收購"] },
+    { id: "p", locked: false, kind: "consumable", name: "回復藥水", count: "3", label: "回復藥水 ×3", lines: ["消耗品", "紅色藥水。", "回復 HP 40%", "收購價 每個 10 晶幣"] },
+    { id: "j", locked: false, kind: "material", name: "雜物", count: "1", label: "雜物 ×1", lines: ["素材", "商店不收購"] },
   ]);
 });
 
@@ -166,8 +167,8 @@ test("背包裡能分解的裝備列出可得素材", () => {
   const base = { attack: 0, defense: 0, strength: 0, agility: 0, enhance: 0, kind: "body", item: { id: "b", name: "護衣" } };
   const salvage = [{ item: { id: "wolf_pelt", name: "灰狼毛皮" }, quantity: 1 }];
   const rows = equipmentRows({ equipment: [{ ...base, id: 1, slot: "body", salvage }, { ...base, id: 2, slot: "", salvage }] } as unknown as Character);
-  assert.deepEqual(rows[0]?.actions.map((x) => x.label), ["卸下"]);
-  assert.deepEqual(rows[1]?.actions.map((x) => x.label), ["裝備", "分解"]);
+  assert.deepEqual(rows[0]?.actions.map((x) => x.label), ["卸下", "鎖定"]);
+  assert.deepEqual(rows[1]?.actions.map((x) => x.label), ["裝備", "鎖定", "分解"]);
   assert.deepEqual(rows[1]?.details, ["分解可得 灰狼毛皮 ×1"]);
   assert.equal(rows[1]?.reason, undefined);
 });
@@ -200,4 +201,27 @@ test("整備點的裝備列出武器耐久、副手與徒手狀態", () => {
   assert.deepEqual(gearLines(gear), ["主手：鐵製細劍　耐久 200／1,800 ⚠ 快要碎裂", "副手：木盾"]);
   const bare: GearView = { weapon: { name: "拳頭", durability: 0, max_durability: 0, low: false, broken: true }, spares: [] };
   assert.deepEqual(gearLines(bare), ["主手：拳頭（沒有武器，無法使用劍技）"]);
+});
+
+test("鎖定的裝備可解鎖，不能分解", () => {
+  const gear = { id: 7, item: { id: "s", name: "鐵劍" }, kind: "body", slot: "", attack: 0, defense: 1, strength: 0, agility: 0, enhance: 0, sell_price: 5, locked: true, salvage: [{ item: { id: "m", name: "皮" }, quantity: 1 }] } as Equipment;
+  const row = equipmentRows({ equipment: [gear] } as unknown as Character)[0];
+  assert.equal(row?.title.startsWith("🔒"), true);
+  assert.deepEqual(row?.actions.filter((a) => a.lock !== undefined || a.label === "分解"), [{ label: "解鎖", lock: false }, { label: "分解", disabled: true }]);
+});
+
+test("整理：鎖定的排前面，依種類、數量、強化與名稱排序", () => {
+  const item = (id: string, name: string, kind: string, quantity: number, locked = false) => ({ id, name, kind, quantity, locked, sell_price: 0 });
+  const c = { items: [item("a", "乙素材", "material", 1), item("b", "丙藥水", "consumable", 9), item("c", "甲素材", "material", 5, true)] } as unknown as Character;
+  const ids = (sort: "default" | "kind" | "count" | "name") => itemTiles(c, sort).map((t) => t.id);
+  assert.deepEqual(ids("default"), ["a", "b", "c"]);
+  assert.deepEqual(ids("kind"), ["c", "a", "b"]);
+  assert.deepEqual(ids("count"), ["c", "b", "a"]);
+  const gear = (id: number, enhance: number, rarity: string, kind: string, name: string) =>
+    ({ id, enhance, rarity, kind, item: { id: name, name }, slot: "", attack: 0, defense: 0, strength: 0, agility: 0, sell_price: 0 }) as unknown as Equipment;
+  const g = { equipment: [gear(1, 1, "common", "body", "護衣"), gear(2, 5, "common", "main_hand", "鐵劍"), gear(3, 0, "rare", "main_hand", "銀劍")] } as unknown as Character;
+  const order = (sort: "default" | "kind" | "enhance" | "name") => equipmentGroups(g, sort).stored.map((r) => r.id);
+  assert.deepEqual(order("default"), [1, 2, 3]);
+  assert.deepEqual(order("kind"), [3, 2, 1]);
+  assert.deepEqual(order("enhance"), [2, 1, 3]);
 });

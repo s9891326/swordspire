@@ -22,6 +22,13 @@ type allocation struct {
 	Luck     int `json:"luck"`
 }
 
+// lockRequest 鎖定或解鎖一件裝備（equipment_id）或一種道具（item_id），兩者擇一。
+type lockRequest struct {
+	EquipmentID int64  `json:"equipment_id"`
+	ItemID      string `json:"item_id"`
+	Locked      *bool  `json:"locked"`
+}
+
 type equipRequest struct {
 	EquipmentID int64 `json:"equipment_id"`
 	Slot        Slot  `json:"slot"` // 空字串代表卸下
@@ -41,6 +48,7 @@ type equipmentBody struct {
 	EnhanceSteps []string          `json:"enhance_steps"` // 依序每一級選的強化方向 ID
 	Forged       *forgedBody       `json:"forged,omitempty"`
 	SellPrice    int               `json:"sell_price"` // 商店收購價，0 代表不收購
+	Locked       bool              `json:"locked"`     // 已鎖定：不能賣出或分解
 	Rarity       content.Rarity    `json:"rarity"`
 	Effects      []string          `json:"effects"` // 飾品特效說明，沒有特效時為空
 	Salvage      []stackBody       `json:"salvage"` // 分解可拆回的素材，空代表不能分解
@@ -121,6 +129,7 @@ type itemBody struct {
 	Kind        content.ItemKind `json:"kind"`
 	Quantity    int              `json:"quantity"`
 	SellPrice   int              `json:"sell_price"`      // 商店收購價，0 代表不收購
+	Locked      bool             `json:"locked"`          // 已鎖定：不能賣出，也不會被製作與強化消耗
 	Stats       []string         `json:"stats,omitempty"` // 屬性說明
 }
 
@@ -213,6 +222,33 @@ func (a *api) equip(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, a.opts.Characters.body(sheet))
 }
 
+func (a *api) lock(w http.ResponseWriter, r *http.Request) {
+	identity, err := a.service.Authenticate(r.Context(), Token(r))
+	if err != nil {
+		writeFailure(w, err)
+		return
+	}
+	var in lockRequest
+	if !readJSON(w, r, &in, "內容必須是含 locked 與 equipment_id 或 item_id 的 JSON 物件") {
+		return
+	}
+	if in.Locked == nil || (in.EquipmentID == 0) == (in.ItemID == "") {
+		writeFailure(w, &InputError{Message: "需要 locked，以及 equipment_id 或 item_id 擇一"})
+		return
+	}
+	var sheet Sheet
+	if in.ItemID != "" {
+		sheet, err = a.opts.Characters.SetItemLock(r.Context(), identity.Account.ID, in.ItemID, *in.Locked)
+	} else {
+		sheet, err = a.opts.Characters.SetEquipmentLock(r.Context(), identity.Account.ID, in.EquipmentID, *in.Locked)
+	}
+	if err != nil {
+		writeFailure(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, a.opts.Characters.body(sheet))
+}
+
 func (a *api) loadout(w http.ResponseWriter, r *http.Request) {
 	identity, err := a.service.Authenticate(r.Context(), Token(r))
 	if err != nil {
@@ -273,7 +309,7 @@ func (s *Characters) body(sheet Sheet) characterBody {
 			ID: e.ID, Item: namedBody{ID: e.ItemID, Name: e.ItemID}, Slot: e.Slot,
 			Attack: e.Attack, Defense: e.Defense, Strength: e.Strength, Agility: e.Agility,
 			Quality: cmp.Or(e.Quality, 100), Enhance: e.Enhance, EnhanceSteps: append([]string{}, e.EnhanceSteps...),
-			SellPrice: e.worn(item.SellPrice), Rarity: item.Rarity, Effects: []string{}, Salvage: []stackBody{},
+			SellPrice: e.worn(item.SellPrice), Locked: e.Locked, Rarity: item.Rarity, Effects: []string{}, Salvage: []stackBody{},
 		}
 		if e.MaxDurability > 0 {
 			body.Durability = &durabilityBody{Current: e.Durability, Max: e.MaxDurability, Low: e.DurabilityLow(s.content.Rules.Durability)}
@@ -300,7 +336,7 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		if item, ok := s.content.Items[id]; ok {
 			name, kind = item.Name, item.Kind
 		}
-		out.Items = append(out.Items, itemBody{namedBody: namedBody{ID: id, Name: name}, Description: s.content.Items[id].Description, Kind: kind, Quantity: sheet.Items[id], SellPrice: s.content.Items[id].SellPrice, Stats: s.itemStats(id)})
+		out.Items = append(out.Items, itemBody{namedBody: namedBody{ID: id, Name: name}, Description: s.content.Items[id].Description, Kind: kind, Quantity: sheet.Items[id], SellPrice: s.content.Items[id].SellPrice, Locked: slices.Contains(sheet.LockedItems, id), Stats: s.itemStats(id)})
 	}
 	for i, id := range weapon.SkillIDs {
 		out.Skills = append(out.Skills, skillBody{

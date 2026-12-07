@@ -53,6 +53,9 @@ func (s *Characters) Enhance(ctx context.Context, accountID int64, requestID str
 		if c.Coins < cost {
 			return &InputError{Message: "晶幣不足"}
 		}
+		if boosters > 0 && c.itemLocked(rules.Boost.ItemID) {
+			return errLocked(s.content.Items[rules.Boost.ItemID].Name)
+		}
 		if boosters > 0 && c.Items[rules.Boost.ItemID] < boosters {
 			return &InputError{Message: fmt.Sprintf("%s不足", s.content.Items[rules.Boost.ItemID].Name)}
 		}

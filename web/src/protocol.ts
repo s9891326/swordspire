@@ -52,6 +52,8 @@ export interface Equipment {
   forged?: { name: string; attack_pct: number; strength_pct: number; agility_pct: number };
   /** 商店收購價，0 代表不收購。 */
   sell_price: number;
+  /** 已鎖定：不能賣出或分解。舊資料沒有這個欄位。 */
+  locked?: boolean;
   /** 稀有度；舊資料沒有這個欄位時視為普通。 */
   rarity?: "common" | "fine" | "rare" | "epic" | "legendary";
   /** 飾品特效說明。 */
@@ -90,7 +92,7 @@ export interface Character {
   strength: number;
   agility: number;
   coins: number;
-  items: (Option & { kind: "material" | "consumable"; description?: string; quantity: number; sell_price: number; stats?: string[] })[];
+  items: (Option & { kind: "material" | "consumable"; description?: string; quantity: number; sell_price: number; locked?: boolean; stats?: string[] })[];
   equipment: Equipment[];
   proficiency: number;
   /** 主手空著（武器碎裂後）：以拳頭出戰，沒有劍技。 */

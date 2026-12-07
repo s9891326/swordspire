@@ -59,6 +59,9 @@ func (s *Characters) Dismantle(ctx context.Context, accountID int64, requestID s
 		if e.Slot != SlotNone {
 			return &InputError{Message: "穿在身上的裝備不能分解，請先卸下"}
 		}
+		if e.Locked {
+			return errLocked(s.content.Items[e.ItemID].Name)
+		}
 		back, ok := s.SalvageOf(e)
 		if !ok {
 			return &InputError{Message: "這件裝備不能分解"}

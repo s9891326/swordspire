@@ -42,6 +42,7 @@ func saved(c Character) Character {
 	}
 	c.Loadouts = maps.Clone(c.Loadouts)
 	c.Counters, c.Quests = maps.Clone(c.Counters), maps.Clone(c.Quests)
+	c.LockedItems = slices.Clone(c.LockedItems)
 	maps.DeleteFunc(c.Items, func(_ string, n int) bool { return n == 0 })
 	return c
 }
@@ -55,6 +56,7 @@ func (m memCharacters) Character(_ context.Context, id int64) (Character, error)
 	c.Equipment = slices.Clone(c.Equipment)
 	c.Loadouts = maps.Clone(c.Loadouts)
 	c.Counters, c.Quests = maps.Clone(c.Counters), maps.Clone(c.Quests)
+	c.LockedItems = slices.Clone(c.LockedItems)
 	return c, nil
 }
 
