@@ -23,3 +23,15 @@ func TestStartFloors(t *testing.T) {
 		}
 	}
 }
+
+// 單人出戰只能從已解鎖的起始關開始；沒解鎖的被拒絕，第 1 關與省略 floor 照常。
+func TestSoloStartFloor(t *testing.T) {
+	_, url := serve(t, slowTicks)
+	c := dial(t, url)
+	c.send(`{"type":"battle.start","seq":1,"data":{"floor":11}}`)
+	c.wantError(1, codeFloorLocked)
+	c.send(`{"type":"battle.start","seq":2,"data":{"floor":1}}`)
+	if got := c.snapshot(); got.Floor != 1 {
+		t.Errorf("起始關 = %d", got.Floor)
+	}
+}

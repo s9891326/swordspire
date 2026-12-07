@@ -32,6 +32,13 @@ type towerOption struct {
 	Layers         int `json:"layers"`
 	StagesPerLayer int `json:"stages_per_layer"`
 	BossEvery      int `json:"boss_every"`
+	// LayerInfo 的第 i 項是第 i+1 層的名稱與說明。
+	LayerInfo []layerOption `json:"layer_info"`
+}
+
+type layerOption struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
 }
 
 type weaponOption struct {
@@ -43,7 +50,10 @@ type weaponOption struct {
 func (g *Gateway) ServeCatalog(w http.ResponseWriter, _ *http.Request) {
 	out := catalog{TickMS: g.opts.TickInterval.Milliseconds(), RefillPercents: g.content.Rules.RefillPercents}
 	tower := g.content.Rules.Tower
-	out.Tower = towerOption{Layers: len(tower.Layers), StagesPerLayer: tower.StagesPerLayer, BossEvery: tower.BossEvery}
+	out.Tower = towerOption{Layers: len(tower.Layers), StagesPerLayer: tower.StagesPerLayer, BossEvery: tower.BossEvery, LayerInfo: []layerOption{}}
+	for _, l := range tower.Layers {
+		out.Tower.LayerInfo = append(out.Tower.LayerInfo, layerOption{Name: l.Name, Description: l.Description})
+	}
 	out.AdvanceStages = g.content.Rules.AdvanceStages
 	all := slices.Repeat([]int{tower.StagesPerLayer}, len(tower.Layers))
 	for _, floor := range tower.StartStages(all) {

@@ -13,7 +13,7 @@ export interface Catalog {
   /** 自動補給可選的 HP 百分比門檻，不含「關閉」。 */
   refill_percents: number[];
   /** 塔的結構；畫面用它把全塔序號換算成層與關。 */
-  tower: { layers: number; stages_per_layer: number; boss_every: number };
+  tower: { layers: number; stages_per_layer: number; boss_every: number; layer_info?: { name: string; description: string }[] };
   /** 整備點「連續推進」最多打的關數。 */
   advance_stages: number;
   /** 所有可能當起始關的關卡資訊。 */
@@ -107,6 +107,10 @@ export interface Character {
   skill_slots: number;
   /** 各能力值的效果說明，由伺服器依遊戲數值產生。 */
   attribute_help: Record<"strength" | "agility" | "vitality" | "spirit" | "luck", string>;
+  /** 由能力值與武器換算出的暴擊率、功速、招架與閃避等數值，由伺服器計算。 */
+  /** 可選的起始關（全塔序號，遞增），第 1 關一定有。 */
+  start_floors?: number[];
+  derived?: { name: string; value: string; cap: string; note: string }[];
   /** 各武器的熟練度，包含沒有練過的武器。 */
   proficiencies: { weapon: Option; points: number }[];
   record: CharacterRecord;

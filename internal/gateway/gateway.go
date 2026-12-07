@@ -494,6 +494,13 @@ func (s *session) startBattle(ctx context.Context, req request) error {
 		return s.fail(ctx, req.Seq, codeInternal, "無法開始戰鬥")
 	}
 
+	if data.Floor != 0 && !data.Event {
+		if !slices.Contains(s.gateway.content.Rules.Tower.StartStages(sheet.UnlockedStages), data.Floor) {
+			return s.fail(ctx, req.Seq, codeFloorLocked, "這個起始關尚未解鎖")
+		}
+		floor = data.Floor
+	}
+
 	hero := s.gateway.hero(s.accountID, sheet)
 	room, seeds, err := s.gateway.newRoom([]battle.Hero{hero}, floor)
 	if err != nil {

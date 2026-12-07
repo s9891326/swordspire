@@ -59,6 +59,7 @@ const (
 	codeNoBattle         = "no_battle"
 	codeNoCharacter      = "no_character"
 	codeInParty          = "in_party"
+	codeFloorLocked      = "floor_locked" // 起始關尚未解鎖
 	codeNotLeader        = "not_leader"
 	codeNotResting       = "not_resting" // 不在整備點
 	codeTooSoon          = "too_soon"    // 整備點停留時間不夠
@@ -97,6 +98,7 @@ type errorData struct {
 type battleStart struct {
 	Style string `json:"style"`           // 省略時使用混合風格
 	Event bool   `json:"event,omitempty"` // 挑戰限時活動魔王
+	Floor int    `json:"floor,omitempty"` // 單人的起始關（全塔序號），省略時從第 1 關；需已解鎖
 }
 
 type reportStyle struct {

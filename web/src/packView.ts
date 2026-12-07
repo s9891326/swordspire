@@ -6,10 +6,12 @@ import { placeTip } from "./tooltip.ts";
 
 const svgNS = "http://www.w3.org/2000/svg";
 
+/** 背包分成「消耗品」與「素材」兩區，各一個格子表。 */
 export function renderPack(tiles: ItemTile[], onLock: (id: string, locked: boolean) => void): void {
-  byId("sheet-items").replaceChildren(
-    ...(tiles.length > 0 ? tiles.map((t) => tileElement(t, onLock)) : [make("li", "empty", "背包裡沒有素材與消耗品")]),
-  );
+  const fill = (id: string, group: ItemTile[], empty: string) =>
+    byId(id).replaceChildren(...(group.length > 0 ? group.map((t) => tileElement(t, onLock)) : [make("li", "empty", empty)]));
+  fill("sheet-items", tiles.filter((t) => t.kind !== "material"), "沒有消耗品");
+  fill("sheet-materials", tiles.filter((t) => t.kind === "material"), "沒有素材");
 }
 
 function tileElement(tile: ItemTile, onLock: (id: string, locked: boolean) => void): HTMLElement {

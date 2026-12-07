@@ -92,35 +92,51 @@
               <button type="button" id="tab-hero-pack" role="tab" aria-controls="hero-pack" aria-selected="false" tabindex="-1">背包</button>
             </div>
             <div id="hero-stats" role="tabpanel" aria-labelledby="tab-hero-stats" class="columns">
-              <section aria-label="配點">
-                <h3>配點</h3>
-                <div class="attribute">
-                  <span id="sheet-strength"></span>
-                  <button type="button" data-attribute="strength" aria-label="力量加一點" aria-describedby="help-strength">＋</button>
+              <div class="stats-col">
+                <section aria-label="配點">
+                  <h3>配點</h3>
+                  <p id="sheet-points" class="points-note"></p>
+                <div class="attr-card">
+                  <div class="attribute">
+                    <span id="sheet-strength"></span>
+                    <button type="button" data-attribute="strength" aria-label="力量加一點" aria-describedby="help-strength">＋</button>
+                  </div>
+                  <p id="help-strength" class="attribute-help hint"></p>
                 </div>
-                <p id="help-strength" class="attribute-help hint"></p>
-                <div class="attribute">
-                  <span id="sheet-agility"></span>
-                  <button type="button" data-attribute="agility" aria-label="敏捷加一點" aria-describedby="help-agility">＋</button>
+                <div class="attr-card">
+                  <div class="attribute">
+                    <span id="sheet-agility"></span>
+                    <button type="button" data-attribute="agility" aria-label="敏捷加一點" aria-describedby="help-agility">＋</button>
+                  </div>
+                  <p id="help-agility" class="attribute-help hint"></p>
                 </div>
-                <p id="help-agility" class="attribute-help hint"></p>
-                <div class="attribute">
-                  <span id="sheet-vitality"></span>
-                  <button type="button" data-attribute="vitality" aria-label="體力加一點" aria-describedby="help-vitality">＋</button>
+                <div class="attr-card">
+                  <div class="attribute">
+                    <span id="sheet-vitality"></span>
+                    <button type="button" data-attribute="vitality" aria-label="體力加一點" aria-describedby="help-vitality">＋</button>
+                  </div>
+                  <p id="help-vitality" class="attribute-help hint"></p>
                 </div>
-                <p id="help-vitality" class="attribute-help hint"></p>
-                <div class="attribute">
-                  <span id="sheet-spirit"></span>
-                  <button type="button" data-attribute="spirit" aria-label="精神加一點" aria-describedby="help-spirit">＋</button>
+                <div class="attr-card">
+                  <div class="attribute">
+                    <span id="sheet-spirit"></span>
+                    <button type="button" data-attribute="spirit" aria-label="精神加一點" aria-describedby="help-spirit">＋</button>
+                  </div>
+                  <p id="help-spirit" class="attribute-help hint"></p>
                 </div>
-                <p id="help-spirit" class="attribute-help hint"></p>
-                <div class="attribute">
-                  <span id="sheet-luck"></span>
-                  <button type="button" data-attribute="luck" aria-label="幸運加一點" aria-describedby="help-luck">＋</button>
+                <div class="attr-card">
+                  <div class="attribute">
+                    <span id="sheet-luck"></span>
+                    <button type="button" data-attribute="luck" aria-label="幸運加一點" aria-describedby="help-luck">＋</button>
+                  </div>
+                  <p id="help-luck" class="attribute-help hint"></p>
                 </div>
-                <p id="help-luck" class="attribute-help hint"></p>
-                <p id="sheet-points"></p>
-              </section>
+                </section>
+                <section aria-label="戰鬥數值">
+                  <h3>戰鬥數值</h3>
+                  <ul id="sheet-derived" class="derived-list"></ul>
+                </section>
+              </div>
               <section id="town-profile" aria-label="角色資訊"></section>
             </div>
             <div id="hero-skills" role="tabpanel" aria-labelledby="tab-hero-skills" hidden>
@@ -141,7 +157,14 @@
             <div id="hero-pack" role="tabpanel" aria-labelledby="tab-hero-pack" hidden>
               <label class="sort-bar">整理 <select id="pack-sort"></select></label>
               <p class="hint">點格子看說明，點鎖頭鎖定：鎖定的道具不能賣出，也不會被製作與強化消耗。</p>
-              <ul id="sheet-items" class="item-grid" aria-label="道具"></ul>
+              <section class="pack-group" aria-labelledby="pack-use-title">
+                <h3 id="pack-use-title">消耗品</h3>
+                <ul id="sheet-items" class="item-grid" aria-labelledby="pack-use-title"></ul>
+              </section>
+              <section class="pack-group" aria-labelledby="pack-material-title">
+                <h3 id="pack-material-title">素材</h3>
+                <ul id="sheet-materials" class="item-grid" aria-labelledby="pack-material-title"></ul>
+              </section>
             </div>
           </div>
           <div id="town-shop" role="tabpanel" aria-labelledby="tab-town-shop" hidden>
@@ -199,17 +222,27 @@
               <ul id="friend-outgoing" class="friend-rows"></ul>
             </section>
           </div>
-          <div id="town-depart" role="tabpanel" aria-labelledby="tab-town-depart" class="columns" hidden>
-            <section aria-label="單人出戰">
+          <div id="town-depart" role="tabpanel" aria-labelledby="tab-town-depart" hidden>
+            <section id="location" class="depart-panel" aria-label="移動到">
+              <h3>移動到</h3>
+              <div id="layer-nav" class="layer-nav" role="group" aria-label="樓層"></div>
+              <h4 id="layer-name"></h4>
+              <p id="layer-desc" class="hint"></p>
+              <p id="layer-progress" class="hint"></p>
+              <label class="depart-option">起始關
+                <select id="location-floor"></select>
+              </label>
+            </section>
+            <section class="depart-panel" aria-label="單人出戰">
               <h3>單人出戰</h3>
+              <ul id="depart-stage" aria-label="出發資訊"></ul>
+              <label class="depart-option">自動補給
+                <select id="depart-refill" data-refill></select>
+              </label>
+              <p id="depart-note" class="hint"></p>
               <form id="start-form">
                 <button id="start" type="submit" disabled>出戰</button>
               </form>
-              <p id="depart-note" class="hint"></p>
-              <label>自動補給
-                <select id="depart-refill" data-refill></select>
-              </label>
-              <ul id="depart-stage" aria-label="出發資訊"></ul>
               <div id="event-entry" hidden>
                 <h3>限時活動</h3>
                 <ul id="event-info" aria-label="活動魔王資訊"></ul>
@@ -217,7 +250,7 @@
                 <button id="event-start" type="button" disabled>挑戰活動魔王</button>
               </div>
             </section>
-          <section id="party" aria-label="組隊">
+          <section id="party" class="depart-panel" aria-label="組隊">
             <h3>組隊</h3>
             <div id="party-none">
               <form id="party-create">

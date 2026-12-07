@@ -85,15 +85,21 @@ export function loadoutTitle(c: Character): string {
   return `劍技欄 ${count}/${c.skill_slots}${note}`;
 }
 
+/** 戰鬥數值表最前面的基本數值：HP、SP、攻擊力、防禦力，沒有上限。 */
+export function baseStats(c: Character): { name: string; value: string; cap: string; note: string }[] {
+  return [
+    { name: "HP", value: num(c.hp), cap: "", note: "生命值，歸零就倒下。體力每點增加最大 HP。" },
+    { name: "SP", value: num(c.sp), cap: "", note: "施放劍技與防禦消耗的點數。精神每點增加最大 SP。" },
+    { name: "攻擊力", value: num(c.attack), cap: "", note: "傷害公式的基礎，含武器、裝備與力量的加成。" },
+    { name: "防禦力", value: num(c.defense), cap: "", note: "減少承受的傷害，含裝備與體力的加成。" },
+  ];
+}
+
 /** 角色資訊頁的各段內容。 */
 export function profileSections(c: Character): { title: string; lines: string[] }[] {
   const worn = sortedEquipment(c).filter((e) => e.slot);
   const r = c.record;
   return [
-    {
-      title: "屬性",
-      lines: [levelText(c), `HP ${num(c.hp)}・SP ${num(c.sp)}`, `武器攻擊力 ${c.attack}・防禦力 ${c.defense}`, `力量 ${c.strength}・敏捷 ${c.agility}`, `體力 ${c.vitality}・精神 ${c.spirit}・幸運 ${c.luck}`],
-    },
     { title: "裝備", lines: worn.map(equipmentLabel) },
     {
       title: "熟練度",

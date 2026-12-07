@@ -473,9 +473,130 @@ button.primary {
   margin: var(--space-xs) 0;
 }
 
-#sheet p.attribute-help {
-  margin: 0 0 var(--space-md);
+/* 能力頁：一欄緊湊的屬性表，列與列之間用細線分開；說明在滑鼠移上或聚焦時才浮出。 */
+.stats-col,
+#town-profile {
+  display: grid;
+  gap: var(--space-md);
+  align-content: start;
+}
+
+.stats-col h3,
+#town-profile h3 {
+  margin: var(--space-lg) 0 var(--space-xs);
+}
+
+#town-profile h3 {
+  margin-top: 0;
+}
+
+.profile-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-xs) var(--space-lg);
+}
+
+.stats-col section,
+.derived-list {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-xs) var(--space-lg) var(--space-sm);
+}
+
+.stats-col h3 {
+  margin-top: 0;
+}
+
+.stats-col section > h3 {
+  padding-top: var(--space-sm);
+}
+
+.attr-card {
+  position: relative;
+  border-bottom: 1px solid var(--border);
+  padding: var(--space-xs) 0;
+  cursor: help;
+}
+
+.attr-card .attribute {
+  margin: 0;
+  font-weight: bold;
+}
+
+.attr-card button {
+  min-width: 3rem;
+  padding: 0 var(--space-md);
+}
+
+#sheet p.points-note {
+  margin: 0 0 var(--space-xs);
+  color: var(--warning);
   font-size: var(--font-sm);
+}
+
+/* 戰鬥數值：兩欄的名稱＋數值表，目前值旁邊寫「／上限」。 */
+.derived-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-xl);
+  margin: 0;
+  list-style: none;
+}
+
+.derived {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-sm);
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--font-sm);
+  cursor: help;
+}
+
+.derived-name {
+  color: var(--muted);
+}
+
+.derived-value {
+  margin-left: auto;
+}
+
+.derived-cap {
+  color: var(--muted);
+}
+
+.derived-note,
+#sheet p.attribute-help {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 100%;
+  width: max(100%, 14rem);
+  max-width: 20rem;
+  margin: var(--space-xs) 0 0;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--font-sm);
+  font-weight: normal;
+}
+
+.derived:hover .derived-note,
+.derived:focus .derived-note,
+.attr-card:hover .attribute-help,
+.attr-card:focus-within .attribute-help {
+  display: block;
+}
+
+.profile-card .profile li {
+  padding: var(--space-xs) 0;
 }
 
 .quest-done {
@@ -713,15 +834,17 @@ button.primary {
   color: var(--muted);
 }
 
-/* 裝備分頁：身上與背包各自一區，背包用虛線框區分。 */
-.gear-group {
+/* 裝備與背包分頁：各分成兩區，第二區用虛線框區分。 */
+.gear-group,
+.pack-group {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 0 var(--space-lg);
   margin: var(--space-lg) 0;
 }
 
-.gear-group + .gear-group {
+.gear-group + .gear-group,
+.pack-group + .pack-group {
   border-style: dashed;
 }
 
@@ -788,10 +911,65 @@ button.primary {
   font-size: var(--font-md);
 }
 
+/* 出發頁：單人出戰與組隊上下排列，各是一張有框的面板。 */
+.depart-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-md) var(--space-xl) var(--space-xl);
+  margin: var(--space-lg) 0;
+}
+
+.depart-panel h3 {
+  margin: var(--space-sm) 0 var(--space-md);
+}
+
+/* 樓層按鈕：目前所在的層有框，未開放的層停用。 */
+.layer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.layer-nav button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 -3px var(--accent);
+  color: var(--accent);
+  font-weight: bold;
+}
+
+#layer-name {
+  margin: var(--space-sm) 0 var(--space-xs);
+}
+
+#layer-desc,
+#layer-progress {
+  margin: var(--space-xs) 0;
+}
+
+#depart-stage li {
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.depart-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-lg);
+  margin: var(--space-md) 0;
+}
+
 #start-form {
   display: flex;
-  justify-content: center;
-  padding: var(--space-xl) 0;
+  margin-top: var(--space-md);
+}
+
+#start-form button {
+  flex: 1;
+  padding: var(--space-md) var(--space-xl);
+  font-size: var(--font-lg);
 }
 
 #settlement {

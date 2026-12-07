@@ -100,6 +100,10 @@ type characterBody struct {
 	SkillSlots int         `json:"skill_slots"` // 劍技欄位數
 	// AttributeHelp 是各能力值的效果說明。
 	AttributeHelp attributeHelpBody `json:"attribute_help"`
+	// Derived 是由能力值與武器換算出的暴擊率、功速、招架與閃避等數值。
+	Derived []derivedBody `json:"derived"`
+	// StartFloors 是可選的起始關（全塔序號，遞增），第 1 關一定有。
+	StartFloors []int `json:"start_floors"`
 	// BasicAttack 是目前武器普通攻擊的說明，供與劍技比較。
 	BasicAttack moveBody `json:"basic_attack"`
 	// Proficiencies 是各武器的熟練度，包含沒有練過的武器。
@@ -292,6 +296,8 @@ func (s *Characters) body(sheet Sheet) characterBody {
 		Equipment:  []equipmentBody{},
 		SkillSlots: s.content.Character.SkillSlots, Record: sheet.Record, Unarmed: sheet.Unarmed,
 		AttributeHelp: attributeHelp(s.content.Rules),
+		StartFloors:   s.content.Rules.Tower.StartStages(sheet.UnlockedStages),
+		Derived:       derivedStats(s.content.Rules, fighting, sheet.Stats.Strength, sheet.Stats.Agility, sheet.Stats.Spirit, sheet.Stats.Luck),
 		BasicAttack:   basicHelp(s.content, fighting),
 	}
 	tower := s.content.Rules.Tower

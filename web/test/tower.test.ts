@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allStartStages, departLines, destination, previewLines, progressName, setTower, stageName } from "../src/tower.ts";
+import { allStartStages, departLines, destination, layerOf, layerOpen, layerStarts, previewLines, progressName, setTower, stageName } from "../src/tower.ts";
 
 test("全塔序號換算成層與關", () => {
   setTower({ layers: 2, stages_per_layer: 100, boss_every: 10 });
@@ -37,4 +37,14 @@ test("進度與出發資訊", () => {
   assert.equal(departLines(stages, 1, 0).length, 3);
   assert.equal(departLines(stages, 1, 101).length, 6);
   assert.equal(departLines(stages, 101, 101).length, 3);
+});
+
+test("各層的起始關與是否開放", () => {
+  setTower({ layers: 2, stages_per_layer: 100, boss_every: 10 });
+  const starts = [1, 11, 21, 101];
+  assert.deepEqual([layerOf(1), layerOf(100), layerOf(101)], [1, 1, 2]);
+  assert.deepEqual(layerStarts(starts, 1), [1, 11, 21]);
+  assert.deepEqual(layerStarts(starts, 2), [101]);
+  assert.equal(layerOpen([1, 11], 2), false);
+  assert.equal(layerOpen(starts, 2), true);
 });

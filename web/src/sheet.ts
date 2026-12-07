@@ -1,5 +1,6 @@
 // 城鎮的角色列與「角色」分頁。
 import {
+  baseStats,
   equipmentGroups,
   type EquipmentRow,
   type GearSort,
@@ -74,12 +75,22 @@ export function renderSheet(c: Character, actions: SheetActions): void {
       return item;
     }),
   );
+  byId("sheet-derived").replaceChildren(
+    ...[...baseStats(c), ...(c.derived ?? [])].map((d) => {
+      const item = make("li", "derived");
+      item.tabIndex = 0;
+      item.append(make("span", "derived-name", d.name), make("strong", "derived-value", d.value), make("small", "derived-cap", d.cap === "無上限" ? "" : `／${d.cap}`), make("span", "derived-note", d.note));
+      return item;
+    }),
+  );
   byId("town-profile").replaceChildren(
-    ...profileSections(c).flatMap((section) => {
+    ...profileSections(c).map((section) => {
+      const box = make("div", "profile-card");
       const list = make("ul", "profile");
       list.setAttribute("aria-label", section.title);
       list.append(...section.lines.map((line) => make("li", "", line)));
-      return [make("h3", "", section.title), list];
+      box.append(make("h3", "", section.title), list);
+      return box;
     }),
   );
   renderPack(itemTiles(c, packSort), (id, locked) => actions.lock({ itemId: id }, locked));

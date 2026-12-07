@@ -102,7 +102,9 @@
     stats_per_stage: 0.03 # 同一層每往上一關，怪物 HP 與攻擊增加的比例
     reward_per_stage: 0.03 # 同一層每往上一關，經驗與晶幣增加的比例
     layers:
-      - multiplier: 1 # 整層的基礎倍率；層可另外用 stat_multiplier、stats_per_stage 覆寫怪物的部分
+      - name: 灰霧荒原
+        description: 塔的入口，霧氣籠罩的荒野。灰狼、岩甲蟲與荊棘野豬成群出沒，沼澤與廢棄的哨站裡藏著更難纏的敵人。樓層 BOSS 是獠牙王與泥沼女王，適合新手累積裝備與素材。
+        multiplier: 1 # 整層的基礎倍率；層可另外用 stat_multiplier、stats_per_stage 覆寫怪物的部分
         open_next_at: 50 # 擊敗本層這一關的 BOSS 開放下一層
         monsters:
           - monsters: [gray_wolf]
@@ -118,7 +120,9 @@
         bosses:
           - monsters: [fang_king]
           - monsters: [mire_queen]
-      - multiplier: 3 # 經驗與晶幣
+      - name: 餘燼熔岩區
+        description: 火山口般的灼熱樓層。餘燼蠑螈、黑曜石魔像與灰燼獵犬會輪番襲來，怪物的生命與攻擊都明顯變強，經驗與晶幣也豐厚許多。樓層 BOSS 是燼灰巨像。
+        multiplier: 3 # 經驗與晶幣
         stat_multiplier: 1.7 # 怪物 HP 與攻擊
         stats_per_stage: 0.009 # 本層每往上一關怪物 HP 與攻擊增加的比例
         monsters:

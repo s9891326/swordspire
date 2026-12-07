@@ -13,6 +13,7 @@ import { bindFriends } from "./friendView.ts";
 import { appendLines, clearEarlierStages, clearLines, filterLines, replaceLines, stayAtBottom } from "./log.ts";
 import { announcement, createNotifier } from "./notice.ts";
 import { isLeader, reasonText } from "./party.ts";
+import { bindLocation, renderLocation, selectedFloor } from "./locationView.ts";
 import { bindParty, renderParty, renderPartyList, renderStartFilter } from "./partyView.ts";
 import { loadFilter, loadGuideOpen, loadRefill, loadStyle, saveFilter, saveGuideOpen, saveRefill, saveStyle } from "./preference.ts";
 import type { Catalog, Character, EnhanceOutcome, EnhanceRules, Option as Choice, Party, Quest, Recipes, ServerMessage, Settlement, ShopItem } from "./protocol.ts";
@@ -114,11 +115,13 @@ function updateControls(): void {
   if (battle) renderRestPoint(battle);
 }
 
-/** 出發畫面的進度與下一關資訊；單人固定從第 1 關出發，組隊依隊伍的起始關。 */
+/** 出發畫面的進度與下一關資訊；單人從選好的起始關出發，組隊依隊伍的起始關。 */
 function renderDepart(): void {
   if (!catalog) return;
-  const lines = departLines(catalog.start_stages, party?.floor ?? 1, character?.new_layer_stage ?? 0, catalog.event);
-  for (const id of ["depart-stage", "party-stage"]) byId(id).replaceChildren(...lines.map((line) => make("li", "", line)));
+  renderLocation(catalog, character);
+  const lines = (floor: number) => departLines(catalog?.start_stages ?? [], floor, character?.new_layer_stage ?? 0, catalog?.event);
+  byId("depart-stage").replaceChildren(...lines(selectedFloor()).map((line) => make("li", "", line)));
+  byId("party-stage").replaceChildren(...lines(party?.floor ?? selectedFloor()).map((line) => make("li", "", line)));
   // 活動期間外不顯示入口；是否開放仍由伺服器判斷。
   byId("event-entry").hidden = !catalog.event;
   const event = catalog.event ? previewLines("挑戰目標", catalog.event) : [];
@@ -578,7 +581,7 @@ byId<HTMLFormElement>("start-form").addEventListener("submit", (event) => {
   starting = true;
   notify("");
   updateControls();
-  send("battle.start", { style: styleSelect.value });
+  send("battle.start", { style: styleSelect.value, floor: selectedFloor() });
 });
 
 styleSelect.addEventListener("change", () => {
@@ -647,6 +650,12 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-log-fil
 filterLines(loadFilter(storage));
 byId("log-clear").addEventListener("click", clearEarlierStages);
 bindParty(send);
+bindLocation(() => {
+  // 找隊伍時預設查看目前所在層選的起始關。
+  const filter = byId<HTMLSelectElement>("party-filter");
+  if ([...filter.options].some((o) => o.value === String(selectedFloor()))) filter.value = String(selectedFloor());
+  renderDepart();
+});
 bindSort();
 bindRest(send);
 bindMenu(byId<HTMLDetailsElement>("settings"));

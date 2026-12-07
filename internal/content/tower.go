@@ -26,6 +26,8 @@ type Rare struct {
 // Layer 是塔的一層。各關的敵人由輪替表決定：非 BOSS 關依序輪流取 Monsters，
 // BOSS 關依序輪流取 Bosses。每一項是一關的敵人 ID，依進場順序。
 type Layer struct {
+	// Name 與 Description 是出發畫面的層名稱與說明，資料檔可省略。
+	Name, Description string
 	// Multiplier 是整層的基礎倍率，作用在經驗與晶幣。
 	Multiplier float64
 	// StatMultiplier 是整層怪物 HP 與攻擊的基礎倍率；StatsPerStage 是本層每往上一關增加的比例。
@@ -173,6 +175,12 @@ func parseTower(parent *object, key string, c *Content) Tower {
 			continue
 		}
 		l := Layer{Multiplier: lo.positive("multiplier"), Monsters: parseRotation(lo, "monsters", c), Bosses: parseRotation(lo, "bosses", c)}
+		if lo.has("name") {
+			l.Name = lo.str("name")
+		}
+		if lo.has("description") {
+			l.Description = lo.str("description")
+		}
 		l.StatMultiplier, l.StatsPerStage = l.Multiplier, t.StatsPerStage
 		if lo.has("stat_multiplier") {
 			l.StatMultiplier = lo.positive("stat_multiplier")

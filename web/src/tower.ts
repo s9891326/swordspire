@@ -65,3 +65,18 @@ export function allStartStages(): number[] {
     (_, i) => Math.floor(i / perLayer) * tower.stages_per_layer + (i % perLayer) * tower.boss_every + 1,
   );
 }
+
+/** 全塔序號所在的層，從 1 起算。 */
+export function layerOf(n: number): number {
+  return Math.floor((n - 1) / tower.stages_per_layer) + 1;
+}
+
+/** 某一層已解鎖的起始關（全塔序號）；starts 是角色可選的所有起始關。 */
+export function layerStarts(starts: number[], layer: number): number[] {
+  return starts.filter((n) => layerOf(n) === layer);
+}
+
+/** 這一層是否已開放：至少有一個可選的起始關。 */
+export function layerOpen(starts: number[], layer: number): boolean {
+  return layerStarts(starts, layer).length > 0;
+}

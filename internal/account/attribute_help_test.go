@@ -39,3 +39,37 @@ func TestAttributeHelp(t *testing.T) {
 		t.Errorf("說明沒有跟隨設定：%s", text)
 	}
 }
+
+func TestDerivedStats(t *testing.T) {
+	rules := content.CombatRules{
+		Damage: content.DamageRules{CriticalChance: 0.05, CriticalMultiplier: 1.5},
+		Auto:   content.AutoRules{AgilityChance: 0.005, ReactionCap: 0.75},
+		Attributes: content.AttributeRules{
+			AgilityBaseline: 10, SpeedPerAgility: 0.005, SpeedCap: 0.3, CriticalPerAgility: 0.003, CriticalCap: 0.3,
+			StrengthBaseline: 4, PartPerStrength: 0.03, BreakPerStrength: 0.5, BreakCap: 20,
+			CriticalPerLuck: 0.002, LuckCriticalCap: 0.2, DropPerLuck: 0.01, DropMultiplierCap: 1.5,
+		},
+	}
+	weapon := content.Weapon{DefenseChance: content.DefenseChance{Parry: 0.2, Dodge: 0.1}}
+	got := map[string]string{}
+	for _, d := range derivedStats(rules, weapon, 14, 20, 0, 10) {
+		got[d.Name] = d.Value
+		if d.Name == "功速" && d.Cap != "-30%" {
+			t.Errorf("功速上限 = %q", d.Cap)
+		}
+	}
+	for name, want := range map[string]string{
+		"暴擊率":  "10%", // 5% + (20-10)*0.3% + 10*0.2%
+		"功速":   "-5%",
+		"招架率":  "30%", // 20% + 20*0.5%
+		"閃避率":  "20%",
+		"部位傷害": "+30%",
+	} {
+		if got[name] != want {
+			t.Errorf("%s = %q，要 %q", name, got[name], want)
+		}
+	}
+	if _, ok := got["格擋率"]; ok {
+		t.Error("武器不能格擋時不該列出格擋率")
+	}
+}
