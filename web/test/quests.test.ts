@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { eventLine } from "../src/character.ts";
 import type { Quest } from "../src/protocol.ts";
-import { currentGuide, questSections } from "../src/quests.ts";
+import { currentGuide, guideOpenByDefault, guideSummary, questSections } from "../src/quests.ts";
 
 function quest(id: string, category: Quest["category"], state: Quest["state"]): Quest {
   return {
@@ -26,6 +26,22 @@ test("任務分成未完成與已完成，隱藏未解鎖的，可領獎的排�
 test("新手引導指向第一個未完成的引導任務", () => {
   assert.equal(currentGuide([quest("a", "guide", "done"), quest("b", "guide", "ready")])?.key, "b");
   assert.equal(currentGuide([quest("a", "guide", "done"), quest("h", "hunt", "active")]), null);
+});
+
+test("新手引導摘要顯示目前任務與進度，可領獎時註明", () => {
+  assert.equal(guideSummary([quest("a", "guide", "done"), quest("b", "guide", "active")]), "新手引導：b 3/10");
+  assert.equal(guideSummary([quest("b", "guide", "ready")]), "新手引導：b 可領獎");
+  assert.equal(guideSummary([quest("a", "guide", "done"), quest("h", "hunt", "active")]), "");
+});
+
+test("完成第一個引導任務前預設展開，之後預設收合", () => {
+  const cases: [Quest[], boolean][] = [
+    [[quest("a", "guide", "active"), quest("b", "guide", "locked")], true],
+    [[quest("a", "guide", "ready")], true],
+    [[quest("h", "hunt", "done"), quest("a", "guide", "active")], true],
+    [[quest("a", "guide", "done"), quest("b", "guide", "active")], false],
+  ];
+  for (const [quests, open] of cases) assert.equal(guideOpenByDefault(quests), open);
 });
 
 test("關卡間事件列出寶箱收穫與 HP / SP 變化", () => {

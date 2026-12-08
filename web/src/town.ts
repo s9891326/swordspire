@@ -35,3 +35,18 @@ export function departNote(connected: boolean, inParty: boolean): string {
   if (!connected) return "尚未連線到伺服器，暫時不能出戰。";
   return "單人可直接出戰；要和朋友一起打請用「組隊」區塊。";
 }
+
+export interface PointsView {
+  /** 配點標題旁的剩餘點數，沒有點數時是空字串。 */
+  badge: string;
+  /** 沒有點數時的說明，有點數時是空字串。 */
+  note: string;
+  /** 是否顯示「＋」。 */
+  plus: boolean;
+}
+
+/** 配點區：有點數才顯示「＋」與剩餘點數。 */
+export function pointsView(unspent: number): PointsView {
+  if (unspent > 0) return { badge: `剩 ${unspent} 點`, note: "", plus: true };
+  return { badge: "", note: "沒有未分配的屬性點，升級後可再分配。", plus: false };
+}

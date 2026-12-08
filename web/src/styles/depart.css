@@ -82,3 +82,52 @@
   color: var(--muted);
   font-size: var(--font-sm);
 }
+
+/* 組隊區塊：沒有隊伍時收合成一行，展開後才看到建立、加入與公開隊伍。 */
+#party > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-md);
+  cursor: pointer;
+}
+
+#party > summary h3 {
+  display: inline;
+  margin: var(--space-sm) 0;
+}
+
+#party:not([open]) {
+  padding-bottom: var(--space-md);
+}
+
+/* 單人出戰：桌面左欄是樓層，右欄是起始關到「出戰」，讓 768 高的視窗不捲動就看得到「出戰」。 */
+@media (min-width: 40.0625rem) {
+  .solo-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-xl);
+    align-items: start;
+  }
+
+  .solo-go .depart-option:first-child {
+    margin-top: 0;
+  }
+}
+
+#party > summary {
+  list-style: none;
+}
+
+#party > summary::-webkit-details-marker {
+  display: none;
+}
+
+#party > summary::before {
+  content: "▸";
+  color: var(--muted);
+}
+
+#party[open] > summary::before {
+  content: "▾";
+}

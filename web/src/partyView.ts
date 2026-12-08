@@ -64,9 +64,17 @@ export function bindParty(send: Send): void {
   });
 }
 
+/** 上次畫面上是否在隊伍中；只有進出隊伍時才改變組隊區塊的展開狀態。 */
+let shownInParty: boolean | null = null;
+
 export function renderParty(party: Party | null, connected: boolean, send: Send): void {
   byId("party-none").hidden = party !== null;
   byId("party-own").hidden = party === null;
+  byId("party-summary").textContent = party ? party.name : "建立、加入或查看公開隊伍";
+  if (shownInParty !== (party !== null)) {
+    shownInParty = party !== null;
+    byId<HTMLDetailsElement>("party").open = shownInParty;
+  }
   if (party) {
     const leader = isLeader(party);
     byId("party-heading").textContent = party.name;

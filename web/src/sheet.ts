@@ -16,7 +16,7 @@ import { actionButton, byId, card, fillCards, make } from "./dom.ts";
 import { moveDetail } from "./moveView.ts";
 import { renderPack } from "./packView.ts";
 import type { Character, Slot } from "./protocol.ts";
-import { roleBar } from "./town.ts";
+import { pointsView, roleBar } from "./town.ts";
 
 export interface SheetActions {
   equip(id: number, slot: Slot | ""): void;
@@ -56,8 +56,12 @@ export function renderSheet(c: Character, actions: SheetActions): void {
   for (const attribute of ["strength", "agility", "vitality", "spirit", "luck"] as const) {
     byId(`help-${attribute}`).textContent = c.attribute_help[attribute];
   }
-  byId("sheet-points").textContent =
-    c.unspent_points > 0 ? `未分配屬性點 ${c.unspent_points}` : "沒有未分配的屬性點，升級後可再分配。";
+  const left = pointsView(c.unspent_points);
+  byId("points-left").textContent = left.badge;
+  byId("points-left").hidden = left.badge === "";
+  byId("sheet-points").textContent = left.note;
+  byId("sheet-points").hidden = left.note === "";
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-attribute]")) button.hidden = !left.plus;
   byId("sheet-loadout").textContent = loadoutTitle(c);
   const basic = make("li", "skill");
   basic.append(make("span", "", c.basic_attack.name), moveDetail(c.basic_attack));

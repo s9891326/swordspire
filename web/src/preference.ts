@@ -67,12 +67,13 @@ export function saveSound(store: () => Store, sound: SoundSettings): void {
   }
 }
 
-/** 新手引導是否展開；沒有記錄時展開。 */
-export function loadGuideOpen(store: () => Store): boolean {
+/** 新手引導是否展開；玩家沒切換過（或讀不到）時用 fallback。 */
+export function loadGuideOpen(store: () => Store, fallback: boolean): boolean {
   try {
-    return store().getItem(GUIDE_KEY) !== "false";
+    const saved = store().getItem(GUIDE_KEY);
+    return saved === null ? fallback : saved === "true";
   } catch {
-    return true;
+    return fallback;
   }
 }
 
