@@ -341,3 +341,53 @@ func TestMoveMarks(t *testing.T) {
 		})
 	}
 }
+
+// 卡片效果只看事件欄位：顯示在受到效果的參戰者上，數值是傷害或回復量。
+func TestLineEffect(t *testing.T) {
+	c := projectContent(t)
+	tests := []struct {
+		name  string
+		event combat.Event
+		want  *Effect
+	}{
+		{"一般命中", combat.Event{Kind: combat.EventHit, ActorID: "a", TargetID: "w", Damage: 31, TargetHP: 31}, &Effect{TargetID: "w", Kind: EffectDamage, Amount: 31}},
+		{"暴擊優先於格擋", combat.Event{Kind: combat.EventHit, ActorID: "a", TargetID: "w", Damage: 44, Critical: true, Blocked: true}, &Effect{TargetID: "w", Kind: EffectCritical, Amount: 44}},
+		{"格擋", combat.Event{Kind: combat.EventHit, ActorID: "w", TargetID: "a", Damage: 5, Blocked: true}, &Effect{TargetID: "a", Kind: EffectBlocked, Amount: 5}},
+		{"招架顯示在招架者", combat.Event{Kind: combat.EventParried, ActorID: "w", TargetID: "a", SkillID: "sweeping_claw"}, &Effect{TargetID: "a", Kind: EffectParry}},
+		{"迴避顯示在迴避者", combat.Event{Kind: combat.EventDodged, ActorID: "w", TargetID: "a", SkillID: "pounce_bite"}, &Effect{TargetID: "a", Kind: EffectDodge}},
+		{"破綻沒有效果", combat.Event{Kind: combat.EventBroken, ActorID: "w", TargetID: "a"}, nil},
+		{"倒地沒有效果", combat.Event{Kind: combat.EventDefeated, ActorID: "a"}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			lines := New(c, content.StyleMixed, "players", testActors()).Narrate([]combat.Event{tt.event})
+			if len(lines) != 1 {
+				t.Fatalf("行數 = %d", len(lines))
+			}
+			if !reflect.DeepEqual(lines[0].Effect, tt.want) {
+				t.Errorf("效果 = %+v，預期 %+v", lines[0].Effect, tt.want)
+			}
+		})
+	}
+}
+
+// 狀態傷害與回復道具不需要文字，直接檢查事件對應。
+func TestEffectOfStatusAndItem(t *testing.T) {
+	tests := []struct {
+		name  string
+		event combat.Event
+		want  *Effect
+	}{
+		{"狀態傷害顯示在受害者", combat.Event{Kind: combat.EventStatusDamage, ActorID: "a", TargetID: "w", Damage: 7}, &Effect{TargetID: "a", Kind: EffectDamage, Amount: 7}},
+		{"回復", combat.Event{Kind: combat.EventItemUsed, ActorID: "a", TargetID: "b", Healed: 50}, &Effect{TargetID: "b", Kind: EffectHeal, Amount: 50}},
+		{"沒有回復量", combat.Event{Kind: combat.EventItemUsed, ActorID: "a", TargetID: "b"}, nil},
+		{"零傷害", combat.Event{Kind: combat.EventHit, ActorID: "a", TargetID: "w"}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := effect(tt.event); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("效果 = %+v，預期 %+v", got, tt.want)
+			}
+		})
+	}
+}

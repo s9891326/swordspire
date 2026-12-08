@@ -79,8 +79,116 @@
   color: var(--muted);
 }
 
-#enemies .fighter[data-phase="defeated"] .bar {
-  display: none;
+/* 倒地保留歸零的 HP 條，改成灰色（UI-17）。 */
+.fighter[data-phase="defeated"] .fill {
+  background: var(--muted);
+}
+
+/* 破綻與暈眩：警示框色與倒數。 */
+.fighter[data-phase="broken"],
+.fighter[data-phase="stunned"] {
+  border-color: var(--warning);
+  box-shadow: 0 0 0 1px var(--warning);
+}
+
+.stun {
+  color: var(--warning);
+  font-size: var(--font-sm);
+  font-weight: bold;
+}
+
+/* 受擊閃爍與浮動傷害數字（UI-17）。 */
+.fighter {
+  position: relative;
+}
+
+.fighter.hurt {
+  animation: hurt-flash 0.3s ease-out;
+}
+
+@keyframes hurt-flash {
+  0% {
+    background: var(--hurt);
+  }
+
+  100% {
+    background: var(--panel);
+  }
+}
+
+.floaters {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.floater {
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--floater-bg);
+  color: var(--enemy);
+  font-weight: bold;
+  font-size: var(--font-damage);
+  line-height: 1.2;
+  white-space: nowrap;
+  animation: float-up 0.8s ease-out forwards;
+}
+
+.floater.critical {
+  color: var(--warning);
+  font-size: var(--font-xl);
+}
+
+.floater.blocked {
+  color: var(--muted);
+}
+
+.floater.heal {
+  color: var(--hp);
+}
+
+.floater.parry,
+.floater.dodge {
+  color: var(--ally);
+}
+
+@keyframes float-up {
+  0% {
+    opacity: 1;
+    transform: translateY(0.4rem);
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-1rem);
+  }
+}
+
+/* 減少動態效果：不閃爍、數字不位移，只短暫顯示。 */
+@media (prefers-reduced-motion: reduce) {
+  .fighter.hurt {
+    animation: none;
+  }
+
+  .floater {
+    animation: fade-out 0.8s steps(1, end) forwards;
+  }
+}
+
+@keyframes fade-out {
+  100% {
+    opacity: 0;
+  }
 }
 
 .fighter[data-self] {

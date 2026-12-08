@@ -95,7 +95,9 @@ type Fighter struct {
 	SP    int    `json:"sp"`
 	MaxSP int    `json:"max_sp"`
 	Phase string `json:"phase"`
-	Mode  string `json:"mode,omitempty"` // 怪物沒有戰鬥模式
+	// PhaseEnd 是破綻或暈眩結束的 tick；其他階段省略。
+	PhaseEnd int    `json:"phase_end,omitempty"`
+	Mode     string `json:"mode,omitempty"` // 怪物沒有戰鬥模式
 	// Statuses 是目前的狀態異常名稱；沒有時省略。
 	Statuses []string `json:"statuses,omitempty"`
 	Act      *Act     `json:"action,omitempty"` // 只在攻擊的前搖與判定中
@@ -151,6 +153,15 @@ type Line struct {
 	MoveID  string `json:"move_id,omitempty"`
 	MoveAt  []int  `json:"move_at,omitempty"`
 	MoveLen int    `json:"move_len,omitempty"`
+	// Effect 是這行在參戰者卡片上浮出的效果（傷害、回復、招架、迴避）；沒有時省略。
+	Effect *Effect `json:"effect,omitempty"`
+}
+
+// Effect 是參戰者卡片上的效果；Amount 是傷害或回復量，招架與迴避省略。
+type Effect struct {
+	TargetID string             `json:"target_id"`
+	Kind     narrate.EffectKind `json:"kind"`
+	Amount   int                `json:"amount,omitempty"`
 }
 
 // Intermission 是進入整備點時送給觀看者的內容；Haul 與 Gained 都是觀看者自己的。

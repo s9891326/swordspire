@@ -365,3 +365,42 @@ func returnWhenResting(t *testing.T, r *Room, u Update) {
 		}
 	}
 }
+
+// 戰報行帶卡片效果，目標是場上的參戰者；破綻與暈眩帶結束 tick，其他階段沒有。
+func TestEffectsAndPhaseEnd(t *testing.T) {
+	c := projectContent(t)
+	r, ticks := start(t, c, "rapier", 2)
+	s := join(t, r, content.StyleMixed)
+	first := snapshot(t, s)
+	ids := map[string]bool{}
+	for _, f := range first.Fighters {
+		ids[f.ID] = true
+	}
+	effects, ends := 0, 0
+	for _, u := range finish(t, r, ticks, s) {
+		for _, l := range u.Lines {
+			if l.Effect == nil {
+				continue
+			}
+			effects++
+			if !ids[l.Effect.TargetID] {
+				t.Errorf("效果目標 %q 不在場上", l.Effect.TargetID)
+			}
+		}
+		for _, f := range u.Fighters {
+			stunned := f.Phase == string(combat.PhaseBroken) || f.Phase == string(combat.PhaseStunned)
+			switch {
+			case stunned && f.PhaseEnd < u.Tick:
+				t.Errorf("%s %s 結束 tick %d 早於目前 %d", f.Name, f.Phase, f.PhaseEnd, u.Tick)
+			case !stunned && f.PhaseEnd != 0:
+				t.Errorf("%s %s 不應有結束 tick：%d", f.Name, f.Phase, f.PhaseEnd)
+			case stunned:
+				ends++
+			}
+		}
+	}
+	if effects == 0 {
+		t.Error("整場沒有任何卡片效果")
+	}
+	t.Logf("效果 %d 行，破綻狀態 %d 次", effects, ends)
+}

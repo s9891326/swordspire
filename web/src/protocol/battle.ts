@@ -31,6 +31,8 @@ export interface Fighter {
   sp: number;
   max_sp: number;
   phase: string;
+  /** 破綻或暈眩結束的 tick；其他階段省略。 */
+  phase_end?: number;
   mode?: string;
   /** 目前的狀態異常名稱；沒有時省略。 */
   statuses?: string[];
@@ -98,6 +100,17 @@ export interface Line {
   move_id?: string;
   move_at?: number[];
   move_len?: number;
+  /** 這行在參戰者卡片上浮出的效果；沒有時省略。 */
+  effect?: Effect;
+}
+
+export type EffectKind = "damage" | "critical" | "blocked" | "heal" | "parry" | "dodge";
+
+/** 卡片效果；amount 是傷害或回復量，招架與迴避省略。 */
+export interface Effect {
+  target_id: string;
+  kind: EffectKind;
+  amount?: number;
 }
 
 export interface Update {

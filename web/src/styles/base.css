@@ -20,6 +20,8 @@
   --glow: rgb(224 187 116 / 0.22);
   --glow-strong: rgb(224 187 116 / 0.45);
   --shade: rgb(0 0 0 / 0.22);
+  --hurt: rgb(255 157 138 / 0.35);
+  --floater-bg: rgb(17 19 26 / 0.85);
 
   /* 字型與字級 */
   --font-body: system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif;

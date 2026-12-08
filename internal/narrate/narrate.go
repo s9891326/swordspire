@@ -47,6 +47,59 @@ const (
 	TagStage     Tag = "stage"     // 開始新的一關，畫面顯示成分隔標題
 )
 
+// EffectKind 是參戰者卡片上浮出的效果種類。
+type EffectKind string
+
+// 卡片效果。
+const (
+	EffectDamage   EffectKind = "damage"   // 受到傷害
+	EffectCritical EffectKind = "critical" // 受到暴擊
+	EffectBlocked  EffectKind = "blocked"  // 格擋減傷後受到的傷害
+	EffectHeal     EffectKind = "heal"     // 回復 HP
+	EffectParry    EffectKind = "parry"    // 招架成功
+	EffectDodge    EffectKind = "dodge"    // 迴避成功
+)
+
+// Effect 是一行戰報在參戰者卡片上的效果：TargetID 是顯示效果的參戰者，Amount 是傷害或回復量。
+type Effect struct {
+	TargetID string
+	Kind     EffectKind
+	Amount   int
+}
+
+// effect 回傳事件在卡片上的效果；沒有時回傳 nil。
+func effect(e combat.Event) *Effect {
+	switch e.Kind {
+	case combat.EventHit:
+		if e.Damage <= 0 {
+			return nil
+		}
+		kind := EffectDamage
+		switch {
+		case e.Critical:
+			kind = EffectCritical
+		case e.Blocked:
+			kind = EffectBlocked
+		}
+		return &Effect{TargetID: e.TargetID, Kind: kind, Amount: e.Damage}
+	case combat.EventStatusDamage:
+		if e.Damage <= 0 {
+			return nil
+		}
+		return &Effect{TargetID: e.ActorID, Kind: EffectDamage, Amount: e.Damage}
+	case combat.EventItemUsed:
+		if e.Healed <= 0 {
+			return nil
+		}
+		return &Effect{TargetID: e.TargetID, Kind: EffectHeal, Amount: e.Healed}
+	case combat.EventParried:
+		return &Effect{TargetID: e.TargetID, Kind: EffectParry}
+	case combat.EventDodged:
+		return &Effect{TargetID: e.TargetID, Kind: EffectDodge}
+	}
+	return nil
+}
+
 // Actor 是戰報需要的參戰者資料。
 type Actor struct {
 	Name        string
@@ -75,6 +128,8 @@ type Line struct {
 	MoveID  string
 	MoveAt  []int
 	MoveLen int
+	// Effect 是這行在參戰者卡片上的效果；沒有時為 nil。
+	Effect *Effect
 }
 
 // Narrator 依序把一場戰鬥的事件轉成戰報。切換風格時以新的 Narrator 從第一個事件重播。
@@ -108,7 +163,7 @@ func (n *Narrator) Narrate(events []combat.Event) []Line {
 		}
 		text := n.content.Template(n.style, key, n.used[key])
 		n.used[key]++
-		line := Line{Seq: n.seq, Tick: e.Tick, Category: category, Text: fill(text, values), Tags: n.tags(e)}
+		line := Line{Seq: n.seq, Tick: e.Tick, Category: category, Text: fill(text, values), Tags: n.tags(e), Effect: effect(e)}
 		if before, _, ok := strings.Cut(text, "{damage}"); ok && e.Damage > 0 {
 			line.DamageAt = utf16Len(fill(before, values))
 			line.DamageLen = len(values["damage"])

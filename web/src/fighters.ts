@@ -1,8 +1,9 @@
 // 參戰者卡片。卡片只建立一次，之後更新內容，血條的過場動畫才不會中斷。
 import { byId, make } from "./dom.ts";
+import { type Floater, floatersByTarget, isHurt, MAX_FLOATERS, stunText } from "./effects.ts";
 import { num } from "./format.ts";
-import type { Fighter } from "./protocol.ts";
-import { lockText, modeName, partText, percent, PLAYER_TEAM, statusText, strikeText, weaponText } from "./state.ts";
+import type { Fighter, Line } from "./protocol.ts";
+import { type Anchor, lockText, modeName, partText, percent, PLAYER_TEAM, statusText, strikeText, weaponText } from "./state.ts";
 
 interface Card {
   root: HTMLElement;
@@ -10,12 +11,16 @@ interface Card {
   level: HTMLElement;
   mode: HTMLElement;
   status: HTMLElement;
+  stun: HTMLElement;
   parts: HTMLElement;
   weapon: HTMLElement;
   lock: HTMLElement;
   strike: HTMLElement;
   hp: Bar;
   sp: Bar;
+  /** 浮動傷害數字的容器。 */
+  fx: HTMLElement;
+  fighter: Fighter;
 }
 
 interface Bar {
@@ -36,22 +41,28 @@ function makeBar(kind: string, label: string): Bar {
   return { root, fill, value };
 }
 
-function makeCard(): Card {
+function makeCard(f: Fighter): Card {
   const root = make("article", "fighter");
   const head = make("div", "head");
   const level = make("span", "level");
   const name = make("strong", "name");
   const mode = make("span", "mode");
   const status = make("span", "status");
-  head.append(level, name, status, mode);
+  // 倒數每 tick 變動，不讓螢幕閱讀器反覆朗讀；狀態列已讀出「破綻」。
+  const stun = make("span", "stun");
+  stun.setAttribute("aria-hidden", "true");
+  head.append(level, name, status, stun, mode);
   const parts = make("ul", "parts");
   const hp = makeBar("hp", "HP");
   const sp = makeBar("sp", "SP");
   const weapon = make("p", "weapon");
   const lock = make("p", "lock");
   const strike = make("p", "strike");
-  root.append(head, hp.root, sp.root, weapon, parts, lock, strike);
-  return { root, name, level, mode, status, parts, weapon, lock, strike, hp, sp };
+  // 數字只是視覺效果，同樣的內容戰報已有文字。
+  const fx = make("div", "floaters");
+  fx.setAttribute("aria-hidden", "true");
+  root.append(fx, head, hp.root, sp.root, weapon, parts, lock, strike);
+  return { root, name, level, mode, status, stun, parts, weapon, lock, strike, hp, sp, fx, fighter: f };
 }
 
 function setBar(bar: Bar, value: number, max: number): void {
@@ -82,10 +93,11 @@ export function renderFighters(fighters: Fighter[], you: string): void {
   for (const f of fighters) {
     let card = cards.get(f.id);
     if (!card) {
-      card = makeCard();
+      card = makeCard(f);
       cards.set(f.id, card);
       byId(f.team === PLAYER_TEAM ? "allies" : "enemies").append(card.root);
     }
+    card.fighter = f;
     card.name.textContent = f.name;
     card.level.textContent = f.level ? `Lv.${f.level}` : "";
     card.level.hidden = !f.level;
@@ -108,5 +120,32 @@ export function renderFighters(fighters: Fighter[], you: string): void {
     if (f.id === you) card.root.setAttribute("aria-current", "true");
     setBar(card.hp, f.hp, f.max_hp);
     setBar(card.sp, f.sp, f.max_sp);
+  }
+}
+
+/** 更新破綻與暈眩的倒數，與預兆倒數同一個計時。 */
+export function updateStuns(anchor: Anchor, now: number, tickMs: number): void {
+  for (const card of cards.values()) setLine(card.stun, stunText(card.fighter, anchor, now, tickMs));
+}
+
+function addFloater(card: Card, floater: Floater): void {
+  const el = make("span", `floater ${floater.kind}`, floater.text);
+  el.addEventListener("animationend", () => el.remove());
+  card.fx.append(el);
+  while (card.fx.childElementCount > MAX_FLOATERS) card.fx.firstElementChild?.remove();
+}
+
+/** 新到的戰報在卡片上浮出傷害數字並閃爍；只用於即時送達的事件，重連與重看不呼叫。 */
+export function showEffects(lines: Line[]): void {
+  for (const [id, floaters] of floatersByTarget(lines)) {
+    const card = cards.get(id);
+    if (!card) continue;
+    for (const f of floaters) addFloater(card, f);
+    if (floaters.some(isHurt)) {
+      // 移除後重設版面再加回，連續受擊時動畫才會重播。
+      card.root.classList.remove("hurt");
+      void card.root.offsetWidth;
+      card.root.classList.add("hurt");
+    }
   }
 }
