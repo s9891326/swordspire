@@ -3,7 +3,6 @@ package combat
 import (
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 
 	"github.com/s9891326/swordspire/internal/content"
@@ -45,75 +44,6 @@ type AutoRules struct {
 	PotionHPRatio float64
 	// BleedPotionHPRatio 是出血中使用回復道具止血的 HP 比例門檻。
 	BleedPotionHPRatio float64
-}
-
-// AutoRulesFromContent 將資料檔的自動戰鬥數值轉成引擎使用的定義。
-func AutoRulesFromContent(r content.CombatRules) AutoRules {
-	return AutoRules(r.Auto)
-}
-
-// CharacterFromContent 依武器補上角色的普通攻擊、劍技、防禦動作與自動戰鬥設定。
-// base 提供 ID、隊伍與能力值；skills 需包含武器的所有劍技。
-func CharacterFromContent(base Fighter, w content.Weapon, skills map[string]content.Skill, r content.CombatRules, mode Mode, agility int) (Fighter, error) {
-	f := base
-	f.BasicAttack = Attack{
-		Type:          w.BasicAttack.AttackType,
-		Multiplier:    w.BasicAttack.Multiplier,
-		Windup:        Tick(w.BasicAttack.Windup),
-		Recovery:      Tick(w.BasicAttack.Recovery),
-		Interruptible: w.BasicAttack.Interruptible,
-	}
-	f.Skills = nil
-	for _, id := range w.SkillIDs {
-		def, ok := skills[id]
-		if !ok {
-			return Fighter{}, fmt.Errorf("武器 %q：找不到招式 %q", w.ID, id)
-		}
-		f.Skills = append(f.Skills, SkillFromContent(def))
-	}
-	f.Defenses = DefensesFromContent(r)
-	applyAttributes(&f, r.Attributes, agility)
-	f.Auto = &Auto{
-		Mode:        mode,
-		Agility:     agility,
-		ParryChance: w.DefenseChance.Parry,
-		DodgeChance: w.DefenseChance.Dodge,
-		BlockChance: w.DefenseChance.Block,
-	}
-	return f, nil
-}
-
-// applyAttributes 套用力量與敏捷超過基準值的效果：敏捷縮短攻擊的前搖與硬直並提高暴擊率，
-// 力量延長招架成功時的破綻。
-func applyAttributes(f *Fighter, r content.AttributeRules, agility int) {
-	quickness := float64(max(0, agility-r.AgilityBaseline))
-	f.CriticalBonus = min(r.CriticalCap, quickness*r.CriticalPerAgility)
-	might := float64(max(0, f.Strength-r.StrengthBaseline))
-	f.BreakBonus = Tick(min(float64(r.BreakCap), math.Floor(might*r.BreakPerStrength)))
-
-	speed := min(r.SpeedCap, quickness*r.SpeedPerAgility)
-	shorten := func(t, minimum Tick) Tick {
-		return max(minimum, Tick(math.Round(float64(t)*(1-speed))))
-	}
-	f.BasicAttack.Windup = shorten(f.BasicAttack.Windup, 1)
-	f.BasicAttack.Recovery = shorten(f.BasicAttack.Recovery, 0)
-	for i := range f.Skills {
-		f.Skills[i].Attack.Windup = shorten(f.Skills[i].Attack.Windup, 1)
-		f.Skills[i].Attack.Recovery = shorten(f.Skills[i].Attack.Recovery, 0)
-	}
-}
-
-// ApplyExtraAttributes 套用精神與幸運在戰鬥中的效果（CHR-07）：精神提高 SP 回復量，幸運提高暴擊率。
-// 體力與精神提供的最大 HP、SP 與防禦由呼叫端算進能力值。需在 CharacterFromContent 之後呼叫一次。
-func ApplyExtraAttributes(f *Fighter, r content.AttributeRules, spirit, luck int) {
-	regen := min(r.SpiritRegenCap, float64(max(0, spirit))*r.SpiritRegen)
-	f.SPRegenPct = int(math.Round(regen * 100))
-	f.CriticalBonus = min(1, f.CriticalBonus+min(r.LuckCriticalCap, float64(max(0, luck))*r.CriticalPerLuck))
-}
-
-// DropMultiplier 回傳幸運讓角色自己的掉落機率乘上的倍率，至少 1。
-func DropMultiplier(r content.AttributeRules, luck int) float64 {
-	return max(1, min(r.DropMultiplierCap, 1+float64(max(0, luck))*r.DropPerLuck))
 }
 
 func (r AutoRules) validate() error {

@@ -56,36 +56,6 @@ type Rules struct {
 	SkillWear int
 }
 
-// RulesFromContent 將資料檔的戰鬥數值轉成引擎使用的定義。
-func RulesFromContent(r content.CombatRules) Rules {
-	return Rules{
-		CriticalChance:     r.Damage.CriticalChance,
-		CriticalMultiplier: r.Damage.CriticalMultiplier,
-		WeaknessMultiplier: r.Damage.WeaknessMultiplier,
-		VarianceMin:        r.Damage.VarianceMin,
-		VarianceMax:        r.Damage.VarianceMax,
-
-		SPRegenIdle:      r.SPRegenIdle,
-		SPRegenBusy:      r.SPRegenBusy,
-		BreakDuration:    Tick(r.BreakDuration),
-		AIStaleTicks:     Tick(r.AIStaleTicks),
-		ParryThreat:      r.ParryThreat,
-		SwitchMultiplier: r.Switch.DamageMultiplier,
-		SwitchSP:         r.Switch.SPRestore,
-		ReviveRatio:      r.ReviveRatio,
-		Auto:             AutoRulesFromContent(r),
-
-		PartPerStrength:  r.Attributes.PartPerStrength,
-		StrengthBaseline: r.Attributes.StrengthBaseline,
-
-		Status: r.Status,
-		Combo:  r.Combo,
-
-		BasicWear: r.Durability.BasicWear,
-		SkillWear: r.Durability.SkillWear,
-	}
-}
-
 // Attack 是一種攻擊動作的定義。
 type Attack struct {
 	Type          content.AttackType

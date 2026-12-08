@@ -133,12 +133,6 @@ func (t Tower) OpenLayers(unlocked []int) int {
 	return n
 }
 
-// has 回報欄位是否出現在資料中。
-func (o *object) has(key string) bool {
-	_, ok := o.fields[key]
-	return ok
-}
-
 // parseTower 讀取塔的結構。
 func parseTower(parent *object, key string, c *Content) Tower {
 	o := parent.object(key)

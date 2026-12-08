@@ -99,9 +99,7 @@ func parseEnhance(parent *object, c *Content) EnhanceRules {
 			Attack: d.optionalInteger("attack", 0), Defense: d.optionalInteger("defense", 0),
 			Strength: d.optionalInteger("strength", 0), Agility: d.optionalInteger("agility", 0),
 		}
-		if _, ok := d.fields["success_penalty"]; ok {
-			dir.SuccessPenalty = d.ratio("success_penalty")
-		}
+		dir.SuccessPenalty = d.optionalRatio("success_penalty")
 		dir.DurabilityPct = d.optionalInteger("durability_pct", 1)
 		if dir.Attack+dir.Defense+dir.Strength+dir.Agility+dir.DurabilityPct == 0 {
 			d.fail("至少要增加一項屬性")

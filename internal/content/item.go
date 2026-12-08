@@ -197,7 +197,7 @@ func parseItem(o *object, id string) Item {
 
 // parseRarity 讀取稀有度；省略時為普通。
 func parseRarity(o *object) Rarity {
-	if _, ok := o.fields["rarity"]; !ok {
+	if !o.has("rarity") {
 		return RarityCommon
 	}
 	r := Rarity(o.str("rarity"))
@@ -256,7 +256,7 @@ func parseEquipment(parent *object, key string) *Equipment {
 	e.Agility = o.integer("agility", 0)
 	if e.Slot == SlotMainHand {
 		e.Durability = o.integer("durability", 1)
-	} else if _, ok := o.fields["durability"]; ok {
+	} else if o.has("durability") {
 		o.failField("durability", "只有主手武器有耐久")
 	}
 	if fx := o.optionalObject("effects"); fx != nil {
@@ -272,9 +272,7 @@ func parseEquipment(parent *object, key string) *Equipment {
 func parseEffects(o *object) Effects {
 	defer o.done()
 	var fx Effects
-	if _, ok := o.fields["dodge_chance"]; ok {
-		fx.DodgeChance = o.chance("dodge_chance")
-	}
+	fx.DodgeChance = o.optionalChance("dodge_chance")
 	fx.SPRegen = o.optionalInteger("sp_regen", 1)
 	if p := o.optionalObject("parry_attack"); p != nil {
 		fx.ParryAttack = p.positive("ratio")

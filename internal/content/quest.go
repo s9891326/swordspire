@@ -98,7 +98,7 @@ func parseQuest(o *object, id string, c *Content) Quest {
 
 func parseGoal(o *object, c *Content) Goal {
 	g := Goal{Type: GoalType(o.str("type")), Count: o.integer("count", 1)}
-	if _, ok := o.fields["target"]; ok {
+	if o.has("target") {
 		g.Target = o.str("target")
 	}
 	known := true

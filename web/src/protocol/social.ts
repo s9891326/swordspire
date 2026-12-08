@@ -1,0 +1,40 @@
+// 聊天、好友與邀請。
+
+/** chat.messages，欄位定義以 internal/party/chat.go 為準。 */
+export interface Chat {
+  /** true 是隊伍的近期訊息，取代手上的內容；false 是新訊息。 */
+  history: boolean;
+  messages: ChatMessage[];
+}
+
+export interface ChatMessage {
+  seq: number;
+  member_id: string;
+  name: string;
+  /** 未跳脫的純文字，只能以 textContent 顯示。 */
+  text: string;
+}
+
+/** /api/friends 的一個角色，欄位定義以 internal/account/friend_http.go 為準。 */
+export interface Friend {
+  name: string;
+  level: number;
+  /** 武器名稱。 */
+  weapon: string;
+  /** 只有好友才有線上狀態。 */
+  status?: "offline" | "town" | "party" | "run";
+}
+
+export interface FriendList {
+  friends: Friend[];
+  incoming: Friend[];
+  outgoing: Friend[];
+  max_friends: number;
+}
+
+/** friend.invitation，欄位定義以 internal/party/invite.go 為準。 */
+export interface Invitation {
+  name: string;
+  code: string;
+  floor: number;
+}
