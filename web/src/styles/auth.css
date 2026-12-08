@@ -1,0 +1,120 @@
+/* 登入頁：標題區有塔影與微光，帳號密碼在下，登入與註冊兩顆按鈕並排。 */
+#auth-intro {
+  margin-bottom: var(--space-lg);
+  padding: var(--space-2xl) var(--space-xl) var(--space-xl);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at 50% 0%, var(--glow), transparent 70%),
+    var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+}
+
+.auth-tower {
+  width: 3.5rem;
+  color: var(--accent);
+  filter: drop-shadow(0 0 0.75rem var(--glow-strong));
+}
+
+.auth-kicker {
+  margin: var(--space-md) 0 0;
+  color: var(--accent);
+  font-size: var(--font-sm);
+  letter-spacing: 0.2em;
+}
+
+#auth-intro h2 {
+  margin: var(--space-xs) 0 0;
+  font-family: var(--font-title);
+  font-size: var(--font-hero);
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+}
+
+.auth-lead {
+  margin: var(--space-md) 0 0;
+  color: var(--muted);
+}
+
+.auth-features {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-md);
+  margin: var(--space-xl) 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.auth-features li {
+  display: grid;
+  gap: var(--space-2xs);
+  padding: var(--space-md) var(--space-lg);
+  background: var(--shade);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.auth-features strong {
+  color: var(--accent);
+}
+
+.auth-features span {
+  color: var(--muted);
+  font-size: var(--font-sm);
+}
+
+#auth-form {
+  display: grid;
+  gap: var(--space-lg);
+  padding: var(--space-2xl) var(--space-xl);
+}
+
+#auth-form label {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+#auth-form input {
+  padding: var(--space-md) var(--space-lg);
+}
+
+.auth-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-lg);
+}
+
+.auth-actions button {
+  padding: var(--space-md) var(--space-lg);
+  font-size: var(--font-lg);
+}
+
+button.primary {
+  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: bold;
+}
+
+#auth-form .hint {
+  margin: 0;
+  font-size: var(--font-sm);
+  text-align: center;
+}
+
+#lobby {
+  overflow-y: auto;
+}
+
+#sheet {
+  width: 100%;
+}
+
+#sheet h3 {
+  margin: var(--space-lg) 0 var(--space-xs);
+}
+
+#sheet p {
+  margin: var(--space-sm) 0;
+}

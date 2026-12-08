@@ -1,0 +1,349 @@
+/* 敵人在上、各佔整列；我方自己整寬排第一，隊友排成多欄。 */
+.teams {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+#enemies {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+#allies {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.fighter {
+  min-width: 0;
+  padding: var(--space-xs) var(--space-md);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+#allies .name {
+  color: var(--ally);
+}
+
+#enemies .name {
+  color: var(--enemy);
+}
+
+.fighter[data-phase="broken"] .status,
+.fighter[data-phase="stunned"] .status {
+  color: var(--warning);
+  font-weight: bold;
+}
+
+/* 倒地以虛線框與灰色名稱表示；不降透明度，文字才維持對比。 */
+.fighter[data-phase="defeated"] {
+  border-style: dashed;
+}
+
+#allies .fighter[data-phase="defeated"] .name,
+#enemies .fighter[data-phase="defeated"] .name {
+  color: var(--muted);
+}
+
+#enemies .fighter[data-phase="defeated"] .bar {
+  display: none;
+}
+
+.fighter[data-self] {
+  grid-column: 1 / -1;
+  order: -1;
+  border: 2px solid var(--ally);
+}
+
+.fighter[data-self] .track {
+  height: 0.75rem;
+}
+
+.lock,
+.strike {
+  margin: var(--space-2xs) 0 0;
+  font-size: var(--font-sm);
+}
+
+.lock {
+  min-height: 1.3em;
+}
+
+.strike {
+  color: var(--muted);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-md);
+}
+
+.head .mode {
+  margin-left: auto;
+}
+
+.mode,
+.status,
+.bar .label,
+.bar .value {
+  color: var(--muted);
+  font-size: var(--font-sm);
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(2rem, 1fr) auto;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.bar .value {
+  min-width: 4rem;
+  text-align: right;
+}
+
+#allies .fighter:not([data-self]) .bar {
+  grid-template-columns: minmax(2rem, 1fr) auto;
+}
+
+#allies .fighter:not([data-self]) .bar .label {
+  display: none;
+}
+
+#allies .fighter:not([data-self]) .bar .value {
+  min-width: 0;
+  font-size: var(--font-xs);
+}
+
+.track {
+  height: 0.4rem;
+  background: var(--bg);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  transition: width 0.2s;
+}
+
+.hp .fill {
+  background: var(--hp);
+}
+
+.sp .fill {
+  background: var(--sp);
+}
+
+/* 沒有預兆時不佔版面；元素留著，螢幕閱讀器才讀得到之後出現的預兆。 */
+#telegraphs:empty {
+  margin-top: calc(-1 * var(--space-lg));
+}
+
+.telegraph {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--space-xl);
+  border: 2px solid var(--warning);
+  border-radius: var(--radius-md);
+  background: var(--warning-bg);
+  padding: var(--space-md) var(--space-lg);
+}
+
+.telegraph + .telegraph {
+  margin-top: var(--space-md);
+}
+
+.warning-text {
+  color: var(--warning);
+  font-size: var(--font-lg);
+  font-weight: bold;
+}
+
+.detail {
+  grid-row: 2;
+  font-size: var(--font-sm);
+}
+
+.countdown {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--warning);
+  font-size: var(--font-2xl);
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 篩選是相連的小切換鈕。 */
+#log-filter {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: calc(-1 * var(--space-sm));
+}
+
+#log-filter button {
+  padding: 0 var(--space-lg);
+  border-radius: var(--radius-none);
+  font-size: var(--font-sm);
+}
+
+#log-filter button + button {
+  border-left-width: 0;
+}
+
+#log-filter button[aria-pressed="true"] {
+  background: var(--bg);
+  box-shadow: inset 0 -2px var(--accent);
+  color: var(--accent);
+  font-weight: bold;
+}
+
+#log-filter #log-clear {
+  margin-left: var(--space-md);
+  border-left-width: 1px;
+}
+
+/* contain: size 讓戰報的內容不撐高版面，只填滿剩下的高度。 */
+#log {
+  flex: 1 0 14rem;
+  min-height: 14rem;
+  contain: size;
+  overflow-y: auto;
+  overflow-anchor: none;
+  padding: var(--space-xs) var(--space-lg);
+  font-size: var(--font-sm);
+  line-height: 1.4;
+}
+
+.line {
+  margin: var(--space-2xs) 0;
+}
+
+.line.ally {
+  color: var(--ally);
+}
+
+.line.enemy {
+  color: var(--enemy);
+}
+
+.line.warning {
+  color: var(--warning);
+}
+
+.line.system {
+  color: var(--system);
+}
+
+#log[data-filter="key"] .line:not(.key, .divider) {
+  display: none;
+}
+
+/* 關卡分隔標題：兩側橫線。 */
+.line.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin: var(--space-sm) 0 var(--space-xs);
+  font-size: var(--font-sm);
+}
+
+.line.divider::before,
+.line.divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+
+.damage {
+  font-size: var(--font-damage);
+  font-weight: 800;
+}
+
+/* 招架與破綻以粗體與左側線條（實線／雙線）區分，不只靠顏色。 */
+.line.tag-parry,
+.line.tag-broken {
+  padding-left: var(--space-md);
+  font-weight: bold;
+}
+
+.line.tag-parry {
+  border-left: 4px solid;
+}
+
+.line.tag-broken {
+  border-left: 6px double;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* 內容比畫面高時整個戰鬥畫面捲動，面板不壓縮戰報。 */
+#battle {
+  overflow-y: auto;
+}
+
+#battle > * {
+  flex-shrink: 0;
+}
+
+#result {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-xl);
+  font-size: var(--font-lg);
+}
+
+#friend-form,
+#party form,
+#party .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+  margin: var(--space-md) 0;
+}
+
+.friend-rows,
+#party-list,
+#party-members {
+  margin: var(--space-md) 0;
+  padding: 0;
+  list-style: none;
+}
+
+#party-list,
+#party-members {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.friend-rows li,
+#party-list li,
+#party-members li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+  margin: var(--space-xs) 0;
+}
+
+#party-list li,
+#party-members li {
+  margin: 0;
+}
+
+#party-list li span,
+#party-members li span {
+  margin-right: auto;
+}
+
+#party-filter {
+  width: 6rem;
+}

@@ -1,0 +1,46 @@
+/* 武器耐久（CRF-10） */
+.fighter .weapon {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--font-sm);
+  color: var(--muted);
+}
+.fighter .weapon.low,
+#rest-gear li.low {
+  color: var(--warning);
+  font-weight: 600;
+}
+#rest-spares {
+  list-style: none;
+  padding: 0;
+}
+#rest-spares .spare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-xs) 0;
+}
+
+/* 鎖定：格子右上角的鎖頭；鎖定的格子換成亮框。 */
+.item-lock {
+  position: absolute;
+  top: var(--space-2xs);
+  right: var(--space-2xs);
+  padding: 0 var(--space-xs);
+  font-size: var(--font-sm);
+  line-height: 1.4;
+  background: var(--bg);
+  border-color: var(--border);
+}
+
+.item-tile.is-locked > button:first-child {
+  border-color: var(--accent);
+}
+
+.sort-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin: var(--space-md) 0;
+}
