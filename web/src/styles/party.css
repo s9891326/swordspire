@@ -1,0 +1,120 @@
+/* 建隊表單：名稱與簡介各佔一行；公開隊伍列表每列有名稱、條件與簡介。 */
+#party-create {
+  display: grid;
+  gap: var(--space-md);
+}
+
+#party-create label {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+#party-create label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+#party-heading {
+  margin: 0;
+  font-size: var(--font-lg);
+  color: var(--accent);
+}
+
+#party-about,
+.party-about {
+  margin: var(--space-2xs) 0;
+  overflow-wrap: anywhere;
+}
+
+.party-listing > div {
+  display: grid;
+  gap: var(--space-2xs);
+  margin-right: auto;
+  min-width: 0;
+}
+
+#party li.party-listing span {
+  margin-right: 0;
+  color: var(--muted);
+  font-size: var(--font-sm);
+}
+
+#chat-log {
+  height: 7rem;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: var(--space-xs) var(--space-lg);
+}
+
+#chat-log p {
+  margin: var(--space-2xs) 0;
+}
+
+#chat-form {
+  display: flex;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+}
+
+#chat-text {
+  flex: 1;
+  min-width: 0;
+}
+
+#rest {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+#rest h3,
+#rest p {
+  margin: 0;
+}
+
+.rest-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md) var(--space-xl);
+}
+
+#rest-haul,
+#rest-next,
+#depart-stage,
+#party-stage {
+  margin: 0;
+  padding-left: var(--space-xl);
+}
+
+#rest-next:empty {
+  display: none;
+}
+
+#rest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+
+.icon {
+  margin-right: var(--space-xs);
+}
+
+.parts {
+  list-style: none;
+  margin: var(--space-xs) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-lg);
+  font-size: var(--font-sm);
+}
+
+.parts .part.broken {
+  color: var(--warning);
+  text-decoration: line-through;
+}

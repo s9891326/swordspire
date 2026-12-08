@@ -1,0 +1,147 @@
+/* 手機直向（UI-04）。戰鬥畫面高度不夠時改由整頁捲動，面板不互相重疊。 */
+@media (max-width: 40rem) {
+  body {
+    height: auto;
+    min-height: 100dvh;
+    padding: 0 var(--space-lg) var(--space-lg);
+    overflow-wrap: anywhere;
+  }
+
+  button,
+  summary,
+  select,
+  input:not([type="checkbox"]) {
+    min-height: 2.75rem;
+  }
+
+  button {
+    min-width: 2.75rem;
+    touch-action: manipulation;
+  }
+
+  main,
+  #battle {
+    flex: 1 0 auto;
+  }
+
+  #battle {
+    overflow: visible;
+  }
+
+  #create-form {
+    flex-direction: column;
+    padding: var(--space-xl);
+  }
+
+  .auth-features {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #auth {
+    margin-top: 0;
+  }
+
+  #create-form label {
+    display: grid;
+  }
+
+  .columns,
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 鍵盤移動焦點時不讓固定在底部的操作列蓋住。 */
+  :root {
+    scroll-padding-bottom: var(--dock-tall);
+  }
+
+  /* 手機由整頁捲動；大廳不能是捲動容器，角色列才黏得住。 */
+  #lobby {
+    overflow: visible;
+  }
+
+  /* 主分頁固定在畫面底部；城鎮頁面底部留出同樣的空間。 */
+  body:has(#lobby:not([hidden]) #sheet:not([hidden])) {
+    padding-bottom: calc(var(--dock) + env(safe-area-inset-bottom));
+  }
+
+  #town-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    margin: 0;
+    padding: var(--space-md) var(--space-lg) calc(var(--space-md) + env(safe-area-inset-bottom));
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+  }
+
+  #town-nav button {
+    padding-inline: var(--space-xs);
+  }
+
+  #settings summary {
+    display: flex;
+    align-items: center;
+  }
+
+  /* 敵人多時敵方區塊內捲動，自己與戰報才留在畫面上。 */
+  #enemies {
+    max-height: 30dvh;
+    overflow-y: auto;
+  }
+
+  #allies {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* 戰報工具列矮一些，仍高於 WCAG 2.5.8 的 24px。 */
+  #log-filter button {
+    min-height: 2rem;
+  }
+
+  #chat-log {
+    height: 5rem;
+  }
+
+  .rest-options,
+  .rest-options label {
+    display: grid;
+  }
+
+  /* 整備點與結算的操作固定在畫面底部；頁面底部留出同樣的空間。 */
+  body:has(#battle:not([hidden]) #rest:not([hidden]) #rest-actions:not([hidden])) {
+    padding-bottom: calc(var(--dock-tall) + env(safe-area-inset-bottom));
+  }
+
+  body:has(#battle:not([hidden]) #result:not([hidden])) {
+    padding-bottom: calc(var(--dock) + env(safe-area-inset-bottom));
+  }
+
+  #rest-actions,
+  #again {
+    position: fixed;
+    z-index: 2;
+  }
+
+  #rest-actions {
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-md);
+    padding: var(--space-md) var(--space-lg) calc(var(--space-md) + env(safe-area-inset-bottom));
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+  }
+
+  #rest-continue {
+    grid-column: 1 / -1;
+  }
+
+  #again {
+    inset: auto var(--space-lg) calc(var(--space-md) + env(safe-area-inset-bottom));
+    background: var(--panel);
+    border-color: var(--ally);
+  }
+}

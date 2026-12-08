@@ -52,6 +52,8 @@ migrations/          資料庫 migration
 
 前端只用 TypeScript 與 Vite，不用框架；畫面狀態與顯示規則（`web/src/state.ts`）與 DOM 分開，用 Node 內建的測試工具測試。
 
+前端入口 `web/src/main.ts` 只綁定事件；共用狀態在 `app.ts`（各模組經 `app` 物件讀寫），大廳與角色請求在 `lobby.ts`，連線、登入與開機流程在 `session.ts`，戰鬥畫面在 `battleScreen.ts`。樣式 `style.css` 只列出 `@import`，內容依畫面分在 `web/src/styles/`，載入順序即層疊順序，不可調換。
+
 ## HTTP API
 
 - `GET /healthz`：健康檢查。

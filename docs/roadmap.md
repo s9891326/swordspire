@@ -159,6 +159,7 @@
 | T60 | 武器耐久與碎裂、拳頭、整備點換武器 | CRF-10、CBT-23、WLD-15 | T45 | [#117](https://github.com/s9891326/swordspire/issues/117) ✅ |
 | T61 | 追加劍技與範圍劍技 | CBT-24 | T59、T60 | [#118](https://github.com/s9891326/swordspire/issues/118) ✅ |
 | T62 | 後端大檔拆分重構（room／gateway／party） | — | T61 | [#126](https://github.com/s9891326/swordspire/issues/126) ✅ |
+| T63 | 前端大檔拆分重構（main.ts／style.css） | — | T62 | [#128](https://github.com/s9891326/swordspire/issues/128) ✅ |
 
 ## P2（暫不排程）
 

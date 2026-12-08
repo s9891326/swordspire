@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+// style.css 只列出 @import，依序合併成與拆檔前相同的樣式表。
+const index = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
+const files = index.split("\n").filter((line) => line.startsWith("@import "));
+const sheets = files.map((line) => readFileSync(new URL(`../src/${line.split('"')[1]}`, import.meta.url), "utf8"));
+const css = sheets.join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
 const root = /:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
 const rules = css.replace(root, "");
 

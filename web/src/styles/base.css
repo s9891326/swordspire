@@ -1,0 +1,271 @@
+:root {
+  color-scheme: dark;
+
+  /* 色彩：夜色石塔配黃銅飾條。文字與底色的組合由 test/theme.test.ts 檢查對比。 */
+  --bg: #11131a;
+  --panel: #1c1f2a;
+  --border: #363c4f;
+  --control-border: #747d99;
+  --accent: #e0bb74;
+  --focus: #ffe08a;
+  --text: #e6e8ee;
+  --muted: #a6adbf;
+  --ally: #8ecbff;
+  --enemy: #ff9d8a;
+  --warning: #ffd257;
+  --warning-bg: #3a2f0d;
+  --system: #b9a6ff;
+  --hp: #4fbf6b;
+  --sp: #4f8fe0;
+  --glow: rgb(224 187 116 / 0.22);
+  --glow-strong: rgb(224 187 116 / 0.45);
+  --shade: rgb(0 0 0 / 0.22);
+
+  /* 字型與字級 */
+  --font-body: system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  --font-title: "Noto Serif TC", "PMingLiU", serif;
+  --font-xs: 0.75rem;
+  --font-sm: 0.85rem;
+  --font-md: 0.95rem;
+  --font-lg: 1.1rem;
+  --font-xl: 1.25rem;
+  --font-2xl: 1.5rem;
+  --font-damage: 1.15em;
+  --font-hero: 2.4rem;
+
+  /* 間距 */
+  --space-2xs: 0.15rem;
+  --space-xs: 0.25rem;
+  --space-sm: 0.35rem;
+  --space-md: 0.5rem;
+  --space-lg: 0.75rem;
+  --space-xl: 1rem;
+  --space-2xl: 1.5rem;
+  --space-3xl: 3rem;
+  /* 手機版固定在底部的操作列所佔的高度。 */
+  --dock: 4.5rem;
+  --dock-tall: 7.5rem;
+
+  /* 圓角 */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-none: 0;
+  --radius-pill: 999px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0 auto;
+  max-width: 56rem;
+  height: 100dvh;
+  padding: 0 var(--space-xl) var(--space-xl);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  margin-bottom: var(--space-md);
+  padding: var(--space-md) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+h1,
+h2,
+h3 {
+  color: var(--accent);
+  font-family: var(--font-title);
+  letter-spacing: 0.05em;
+}
+
+h3 {
+  border-bottom: 1px solid var(--border);
+  font-size: var(--font-lg);
+}
+
+/* 面板共用細外框；亮色框只給選取中的控制項與自己的卡片。 */
+.card,
+.fighter,
+#role-bar,
+#log,
+#chat-log,
+#auth-form,
+#create-form {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+header h1 {
+  margin: 0;
+  font-size: var(--font-xl);
+}
+
+#settings {
+  position: relative;
+}
+
+#settings summary {
+  cursor: pointer;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-xs) var(--space-lg);
+  list-style: none;
+}
+
+#settings summary::-webkit-details-marker {
+  display: none;
+}
+
+#settings[open] summary {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+#settings .menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 4;
+  display: grid;
+  gap: var(--space-md);
+  width: max-content;
+  max-width: 80vw;
+  margin-top: var(--space-xs);
+  padding: var(--space-lg);
+  background: var(--panel);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-md);
+}
+
+#settings label {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+#settings label.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+#settings input[type="range"] {
+  padding: 0;
+  min-height: 2rem;
+  accent-color: var(--accent);
+}
+
+select,
+input,
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-xs) var(--space-lg);
+}
+
+button {
+  cursor: pointer;
+}
+
+/* 淡化延後生效：儲存請求很快結束時，按鈕不會暗一下又亮回來。 */
+:disabled {
+  opacity: 0.5;
+  cursor: default;
+  transition: opacity 0s 0.3s;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* 只給螢幕閱讀器讀的文字。 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 訊息浮在畫面頂端、不佔版面，出現與消失時內容不會上下跳動。 */
+#notice {
+  position: fixed;
+  top: 0.5rem;
+  inset-inline: var(--space-lg);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  max-width: 40rem;
+  margin: 0 auto;
+  background: var(--panel);
+  border: 2px solid var(--enemy);
+  border-radius: var(--radius-sm);
+  padding: var(--space-md) var(--space-lg);
+}
+
+#notice[data-kind="success"] {
+  border-color: var(--hp);
+}
+
+#notice::before {
+  content: "⚠";
+  color: var(--enemy);
+}
+
+#notice[data-kind="success"]::before {
+  content: "✓";
+  color: var(--hp);
+}
+
+#notice-text {
+  margin-right: auto;
+}
+
+main,
+#battle {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+#create-form {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-xl);
+  padding: var(--space-2xl) var(--space-xl);
+}
+
+#auth,
+#create-form {
+  width: 100%;
+  max-width: 40rem;
+  margin: var(--space-2xl) auto 0;
+}
+
+#create-form {
+  margin-top: 0;
+}
