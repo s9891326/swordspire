@@ -280,7 +280,7 @@ func (o *object) list(key string) []element {
 
 // optionalInteger 讀取不小於 minimum 的整數；欄位可以省略，省略時為 0。
 func (o *object) optionalInteger(key string, minimum int) int {
-	if _, ok := o.fields[key]; !ok {
+	if !o.has(key) {
 		return 0
 	}
 	return o.integer(key, minimum)
@@ -288,7 +288,7 @@ func (o *object) optionalInteger(key string, minimum int) int {
 
 // optionalBoolean 讀取 true 或 false；欄位可以省略，省略時為 false。
 func (o *object) optionalBoolean(key string) bool {
-	if _, ok := o.fields[key]; !ok {
+	if !o.has(key) {
 		return false
 	}
 	return o.boolean(key)
@@ -296,7 +296,7 @@ func (o *object) optionalBoolean(key string) bool {
 
 // optionalObject 讀取欄位對應；欄位可以省略，省略時回傳 nil。
 func (o *object) optionalObject(key string) *object {
-	if _, ok := o.fields[key]; !ok {
+	if !o.has(key) {
 		return nil
 	}
 	return o.object(key)
@@ -304,7 +304,7 @@ func (o *object) optionalObject(key string) *object {
 
 // optionalList 讀取清單；欄位可以省略，省略時回傳 nil。
 func (o *object) optionalList(key string) []element {
-	if _, ok := o.fields[key]; !ok {
+	if !o.has(key) {
 		return nil
 	}
 	return o.list(key)
@@ -338,4 +338,26 @@ func (o *object) multiplier(key string) float64 {
 		return 0
 	}
 	return v
+}
+
+// has 回報欄位是否出現在資料中。
+func (o *object) has(key string) bool {
+	_, ok := o.fields[key]
+	return ok
+}
+
+// optionalRatio 讀取 0 到 1 的比例；省略時為 0。
+func (o *object) optionalRatio(key string) float64 {
+	if !o.has(key) {
+		return 0
+	}
+	return o.ratio(key)
+}
+
+// optionalChance 讀取大於 0、不超過 1 的機率；欄位可以省略，省略時為 0。
+func (o *object) optionalChance(key string) float64 {
+	if !o.has(key) {
+		return 0
+	}
+	return o.chance(key)
 }

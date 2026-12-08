@@ -47,7 +47,7 @@ func parseStyle(o *object, id string) Style {
 	defer t.done()
 	for _, key := range TemplateKeys {
 		// 只有混合風格必須齊全，其他風格缺少的鍵由混合風格補上。
-		if _, ok := t.fields[key]; !ok && id != StyleMixed {
+		if !t.has(key) && id != StyleMixed {
 			continue
 		}
 		list := t.list(key)

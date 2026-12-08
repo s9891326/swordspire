@@ -160,6 +160,7 @@
 | T61 | 追加劍技與範圍劍技 | CBT-24 | T59、T60 | [#118](https://github.com/s9891326/swordspire/issues/118) ✅ |
 | T62 | 後端大檔拆分重構（room／gateway／party） | — | T61 | [#126](https://github.com/s9891326/swordspire/issues/126) ✅ |
 | T63 | 前端大檔拆分重構（main.ts／style.css） | — | T62 | [#128](https://github.com/s9891326/swordspire/issues/128) ✅ |
+| T64 | 內容載入、戰鬥引擎與前端協定分檔重構 | — | T63 | [#130](https://github.com/s9891326/swordspire/issues/130) ✅ |
 
 ## P2（暫不排程）
 

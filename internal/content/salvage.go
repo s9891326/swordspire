@@ -13,7 +13,7 @@ func Salvage(r Recipe, ratio float64) []ItemStack {
 
 // parseSalvageRatio 讀取 salvage_ratio；省略時不能分解。
 func parseSalvageRatio(o *object) float64 {
-	if _, ok := o.fields["salvage_ratio"]; !ok {
+	if !o.has("salvage_ratio") {
 		return 0
 	}
 	return o.chance("salvage_ratio")

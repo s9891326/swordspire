@@ -75,7 +75,7 @@ func parseRecipe(o *object, id string, c *Content) Recipe {
 	switch {
 	case !known:
 	case item.Kind == KindEquipment:
-		if _, ok := o.fields["quantity"]; ok {
+		if o.has("quantity") {
 			o.failField("quantity", "裝備一次只製作一件，不可設定數量")
 		}
 		r.Named = item.Equipment != nil && item.Equipment.Slot == SlotMainHand
@@ -150,7 +150,7 @@ func parseForging(parent *object) ForgingRules {
 		if p := n.object("percent"); p != nil {
 			r.Naming.Percent = *parseQuality(p)
 		}
-		if _, ok := n.fields["name_weight"]; ok {
+		if n.has("name_weight") {
 			r.Naming.NameWeight = n.integer("name_weight", 0)
 			if r.Naming.NameWeight > 100 {
 				n.failField("name_weight", "最多 100")

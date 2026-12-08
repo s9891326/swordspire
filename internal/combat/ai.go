@@ -3,54 +3,12 @@ package combat
 import (
 	"errors"
 	"fmt"
-	"slices"
-
-	"github.com/s9891326/swordspire/internal/content"
 )
 
 // Move 是怪物 AI 可選的一招。
 type Move struct {
 	SkillID string // 必須是同一參戰者的劍技
 	Weight  int    // 選中權重，至少 1
-}
-
-// MonsterFromContent 將資料檔的怪物轉成參戰者。skills 需包含怪物用到的所有招式。
-// 怪物只使用招式，沒有普通攻擊、SP 與防禦動作。
-func MonsterFromContent(m content.Monster, skills map[string]content.Skill, id, team string) (Fighter, error) {
-	f := Fighter{
-		ID: id, Team: team,
-		MaxHP: m.Stats.HP, Attack: m.Stats.Attack, Defense: m.Stats.Defense,
-		Weaknesses: m.Weaknesses, Immune: m.Immune,
-		FleeAfter: Tick(m.FleeAfter),
-	}
-	// 所有階段用到的招式都要進劍技清單；同一招式在各階段共用一份預兆。
-	groups := [][]content.Move{m.Moves}
-	for _, p := range m.Phases {
-		groups = append(groups, p.Moves)
-	}
-	for _, group := range groups {
-		for _, move := range group {
-			if slices.ContainsFunc(f.Skills, func(s Skill) bool { return s.ID == move.SkillID }) {
-				continue
-			}
-			def, ok := skills[move.SkillID]
-			if !ok {
-				return Fighter{}, fmt.Errorf("怪物 %q：找不到招式 %q", m.ID, move.SkillID)
-			}
-			skill := SkillFromContent(def)
-			skill.Telegraph = move.Telegraph
-			f.Skills = append(f.Skills, skill)
-		}
-	}
-	for _, move := range m.Moves {
-		f.Moves = append(f.Moves, Move{SkillID: move.SkillID, Weight: move.Weight})
-	}
-	bossFromContent(&f, m)
-	for _, p := range m.Parts {
-		f.Parts = append(f.Parts, partFromContent(p))
-	}
-	f.LastHit = m.LastHitDrop != nil
-	return f, nil
 }
 
 // validateMoves 檢查招式清單；skills 是參戰者擁有的劍技 ID。
