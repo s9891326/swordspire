@@ -79,3 +79,16 @@
   align-items: center;
   margin: var(--space-xs) 0;
 }
+
+/* 配點：只有有點數時才出現「＋」，以強調色提示。 */
+.attribute button {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: bold;
+}
+
+.points-left {
+  margin-left: var(--space-sm);
+  color: var(--accent);
+  font-size: var(--font-sm);
+}

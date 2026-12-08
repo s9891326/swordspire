@@ -11,7 +11,7 @@ import { bindPack } from "./packView.ts";
 import { clearEarlierStages, filterLines } from "./log.ts";
 import { bindLocation, selectedFloor } from "./locationView.ts";
 import { bindParty } from "./partyView.ts";
-import { loadFilter, loadGuideOpen, saveFilter, saveGuideOpen, saveRefill, saveStyle } from "./preference.ts";
+import { loadFilter, saveFilter, saveGuideOpen, saveRefill, saveStyle } from "./preference.ts";
 import { bindRest } from "./restView.ts";
 import { bindSort } from "./sheet.ts";
 import { bindTownNav } from "./townNav.ts";
@@ -91,9 +91,9 @@ bindTownNav((tab) => {
   if (tab === "quests") void loadQuests();
   if (tab === "friends") friends.refresh();
 });
+// 只記玩家手動切換；程式依任務進度設定的預設展開狀態不寫入。
 const guide = byId<HTMLDetailsElement>("guide");
-guide.open = loadGuideOpen(storage);
-guide.addEventListener("toggle", () => saveGuideOpen(storage, guide.open));
+byId("guide-toggle").addEventListener("click", () => saveGuideOpen(storage, !guide.open));
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-log-filter]")) {
   button.addEventListener("click", () => {
     const filter = button.dataset.logFilter === "key" ? "key" : "all";

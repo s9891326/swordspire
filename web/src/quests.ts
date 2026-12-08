@@ -74,3 +74,15 @@ export function currentGuide(quests: Quest[]): QuestRow | null {
   const next = quests.find((q) => q.category === "guide" && (q.state === "active" || q.state === "ready"));
   return next ? questRow(next) : null;
 }
+
+/** 新手引導收合時的摘要，例如「新手引導：初次狩獵 擊倒灰脊狼 3/10」；全部完成時是空字串。 */
+export function guideSummary(quests: Quest[]): string {
+  const next = quests.find((q) => q.category === "guide" && (q.state === "active" || q.state === "ready"));
+  if (!next) return "";
+  return `新手引導：${next.name} ${next.state === "ready" ? "可領獎" : `${next.goal.progress}/${next.goal.count}`}`;
+}
+
+/** 玩家沒切換過時引導是否展開：完成第一個引導任務前展開，之後收合。 */
+export function guideOpenByDefault(quests: Quest[]): boolean {
+  return !quests.some((q) => q.category === "guide" && q.state === "done");
+}

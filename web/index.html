@@ -76,18 +76,18 @@
             <span id="sheet-coins"></span>
           </div>
           <details id="guide" hidden>
-            <summary>新手引導</summary>
+            <summary id="guide-toggle"><span id="guide-summary">新手引導</span></summary>
             <ul id="guide-list" class="cards single"></ul>
           </details>
           <div id="town-nav" data-nav role="tablist" aria-label="城鎮選單">
-            <button type="button" id="tab-town-hero" role="tab" data-tab="hero" aria-controls="town-hero" aria-selected="true">角色</button>
+            <button type="button" id="tab-town-depart" role="tab" data-tab="depart" aria-controls="town-depart" aria-selected="true">出發</button>
+            <button type="button" id="tab-town-hero" role="tab" data-tab="hero" aria-controls="town-hero" aria-selected="false" tabindex="-1">角色</button>
             <button type="button" id="tab-town-shop" role="tab" data-tab="shop" aria-controls="town-shop" aria-selected="false" tabindex="-1">商店</button>
             <button type="button" id="tab-town-forge" role="tab" data-tab="forge" aria-controls="town-forge" aria-selected="false" tabindex="-1">工坊</button>
             <button type="button" id="tab-town-quests" role="tab" data-tab="quests" aria-controls="town-quests" aria-selected="false" tabindex="-1">任務</button>
-            <button type="button" id="tab-town-depart" role="tab" data-tab="depart" aria-controls="town-depart" aria-selected="false" tabindex="-1">出發</button>
             <button type="button" id="tab-town-friends" role="tab" data-tab="friends" aria-controls="town-friends" aria-selected="false" tabindex="-1">好友 <span id="friend-badge" class="badge" hidden></span></button>
           </div>
-          <div id="town-hero" role="tabpanel" aria-labelledby="tab-town-hero">
+          <div id="town-hero" role="tabpanel" aria-labelledby="tab-town-hero" hidden>
             <div class="sub-nav" data-nav role="tablist" aria-label="角色分頁">
               <button type="button" id="tab-hero-stats" role="tab" aria-controls="hero-stats" aria-selected="true">能力</button>
               <button type="button" id="tab-hero-skills" role="tab" aria-controls="hero-skills" aria-selected="false" tabindex="-1">劍技</button>
@@ -97,7 +97,7 @@
             <div id="hero-stats" role="tabpanel" aria-labelledby="tab-hero-stats" class="columns">
               <div class="stats-col">
                 <section aria-label="配點">
-                  <h3>配點</h3>
+                  <h3>配點 <span id="points-left" class="points-left" hidden></span></h3>
                   <p id="sheet-points" class="points-note"></p>
                 <div class="attr-card">
                   <div class="attribute">
@@ -225,27 +225,30 @@
               <ul id="friend-outgoing" class="friend-rows"></ul>
             </section>
           </div>
-          <div id="town-depart" role="tabpanel" aria-labelledby="tab-town-depart" hidden>
-            <section id="location" class="depart-panel" aria-label="移動到">
-              <h3>移動到</h3>
-              <div id="layer-nav" class="layer-nav" role="group" aria-label="樓層"></div>
-              <h4 id="layer-name"></h4>
-              <p id="layer-desc" class="hint"></p>
-              <p id="layer-progress" class="hint"></p>
-              <label class="depart-option">起始關
-                <select id="location-floor"></select>
-              </label>
-            </section>
-            <section class="depart-panel" aria-label="單人出戰">
+          <div id="town-depart" role="tabpanel" aria-labelledby="tab-town-depart">
+            <section id="location" class="depart-panel" aria-label="單人出戰">
               <h3>單人出戰</h3>
-              <ul id="depart-stage" aria-label="出發資訊"></ul>
-              <label class="depart-option">自動補給
-                <select id="depart-refill" data-refill></select>
-              </label>
-              <p id="depart-note" class="hint"></p>
-              <form id="start-form">
-                <button id="start" class="primary" type="submit" disabled>出戰</button>
-              </form>
+              <div class="solo-grid">
+                <div class="solo-where">
+                  <div id="layer-nav" class="layer-nav" role="group" aria-label="樓層"></div>
+                  <h4 id="layer-name"></h4>
+                  <p id="layer-desc" class="hint"></p>
+                  <p id="layer-progress" class="hint"></p>
+                </div>
+                <div class="solo-go">
+                  <label class="depart-option">起始關
+                    <select id="location-floor"></select>
+                  </label>
+                  <ul id="depart-stage" aria-label="出發資訊"></ul>
+                  <label class="depart-option">自動補給
+                    <select id="depart-refill" data-refill></select>
+                  </label>
+                  <p id="depart-note" class="hint"></p>
+                  <form id="start-form">
+                    <button id="start" class="primary" type="submit" disabled>出戰</button>
+                  </form>
+                </div>
+              </div>
             </section>
             <section id="event-entry" class="depart-panel" aria-label="限時活動" hidden>
               <h3>限時活動</h3>
@@ -253,8 +256,8 @@
               <p class="hint">每天第一次擊倒另得專屬獎勵。組隊挑戰請由隊長把起始關選為「限時活動挑戰」。</p>
               <button id="event-start" class="primary" type="button" disabled>挑戰活動魔王</button>
             </section>
-          <section id="party" class="depart-panel" aria-label="組隊">
-            <h3>組隊</h3>
+          <details id="party" class="depart-panel">
+            <summary><h3>組隊</h3> <span id="party-summary" class="hint">建立、加入或查看公開隊伍</span></summary>
             <div id="party-none">
               <form id="party-create">
                 <label>隊伍名稱 <input id="party-name" autocomplete="off" maxlength="20" placeholder="例如：三樓練功隊" /></label>
@@ -293,7 +296,7 @@
                 <button id="party-leave" type="button">離開隊伍</button>
               </div>
             </div>
-          </section>
+          </details>
           </div>
         </div>
       </section>
