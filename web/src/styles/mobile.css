@@ -92,6 +92,44 @@
     overflow-y: auto;
   }
 
+  /* 敵人卡片縮成一行：名字、狀態與 HP 條（UI-17）。 */
+  #enemies .fighter {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(5rem, 1fr);
+    align-items: center;
+    column-gap: var(--space-md);
+  }
+
+  #enemies .fighter .head {
+    flex-wrap: nowrap;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  #enemies .fighter .bar.hp {
+    grid-template-columns: minmax(2rem, 1fr) auto;
+  }
+
+  #enemies .fighter .bar.hp .label,
+  #enemies .fighter .bar.sp,
+  #enemies .fighter .mode,
+  #enemies .fighter .weapon,
+  #enemies .fighter .parts,
+  #enemies .fighter .lock,
+  #enemies .fighter .strike {
+    display: none;
+  }
+
+  #enemies .fighter .bar .value {
+    min-width: 0;
+  }
+
+  /* 戰報至少佔可視高度的 40%。 */
+  #log {
+    height: max(40dvh, 14rem);
+  }
+
   #allies {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

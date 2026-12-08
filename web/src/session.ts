@@ -5,7 +5,7 @@ import { currentUser, disconnect, submitCredentials } from "./auth.ts";
 import { clearChat, receiveChat } from "./chat.ts";
 import { fetchCharacter } from "./character.ts";
 import { byId } from "./dom.ts";
-import { clearFighters } from "./fighters.ts";
+import { clearFighters, showEffects } from "./fighters.ts";
 import { rememberFocus } from "./focus.ts";
 import { invitedText } from "./friends.ts";
 import { loadStyle, loadRefill } from "./preference.ts";
@@ -90,6 +90,7 @@ function receive(message: ServerMessage): void {
     stayAtBottom(() => {
       renderBattle(battle);
       appendLines(message.data.lines);
+      showEffects(message.data.lines);
     });
     return;
   }

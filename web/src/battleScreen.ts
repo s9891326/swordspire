@@ -2,7 +2,7 @@
 import { app, connected } from "./app.ts";
 import { settlementLines, statLines } from "./character.ts";
 import { byId, make, reveal } from "./dom.ts";
-import { renderFighters } from "./fighters.ts";
+import { renderFighters, updateStuns } from "./fighters.ts";
 import { isLeader } from "./party.ts";
 import type { Settlement } from "./protocol.ts";
 import { renderRest } from "./restView.ts";
@@ -48,6 +48,9 @@ export function renderRestPoint(current: Battle): void {
 }
 
 export function tickCountdowns(): void {
-  if (app.catalog) updateCountdowns(app.anchor, performance.now(), app.catalog.tick_ms);
+  if (app.catalog) {
+    updateCountdowns(app.anchor, performance.now(), app.catalog.tick_ms);
+    updateStuns(app.anchor, performance.now(), app.catalog.tick_ms);
+  }
   if (app.battle?.rest) renderRestPoint(app.battle);
 }

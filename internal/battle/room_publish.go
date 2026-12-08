@@ -135,6 +135,9 @@ func (r *Room) update(player string, fighters []Fighter, lines []narrate.Line) U
 		u.Lines[i] = Line{Seq: l.Seq, Tick: int(l.Tick), Category: l.Category, Text: l.Text,
 			Tags: l.Tags, DamageAt: l.DamageAt, DamageLen: l.DamageLen,
 			MoveID: l.MoveID, MoveAt: l.MoveAt, MoveLen: l.MoveLen}
+		if e := l.Effect; e != nil {
+			u.Lines[i].Effect = &Effect{TargetID: e.TargetID, Kind: e.Kind, Amount: e.Amount}
+		}
 	}
 	return u
 }
@@ -159,6 +162,9 @@ func (r *Room) states() []Fighter {
 			ID: f.ID, Name: r.actors[f.ID].Name, Team: f.Team,
 			HP: state.HP, MaxHP: f.MaxHP, SP: state.SP, MaxSP: f.MaxSP,
 			Phase: string(state.Phase), Mode: string(r.modes[f.ID]),
+		}
+		if state.Phase == combat.PhaseBroken || state.Phase == combat.PhaseStunned {
+			out[i].PhaseEnd = int(state.PhaseEnd)
 		}
 		// 整備點顯示帶到下一關的 HP / SP，包含關卡間事件的影響。
 		if v, ok := r.carry[f.ID]; ok && r.phase == PhaseRest {
