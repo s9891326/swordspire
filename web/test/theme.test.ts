@@ -33,7 +33,7 @@ function contrast(a: string, b: string): number {
 
 test("文字與背景對比達 WCAG 2.1 AA（4.5:1）", () => {
   const texts = ["text", "muted", "accent", "ally", "enemy", "warning", "system"];
-  const pairs = [...texts.flatMap((t) => [[t, "bg"], [t, "panel"]]), ["text", "warning-bg"], ["warning", "warning-bg"]];
+  const pairs = [...texts.flatMap((t) => [[t, "bg"], [t, "panel"]]), ["text", "warning-bg"], ["warning", "warning-bg"], ["bg", "accent"]];
   for (const [text = "", background = ""] of pairs) {
     const ratio = contrast(color(text), color(background));
     assert.ok(ratio >= 4.5, `--${text} 在 --${background} 上只有 ${ratio.toFixed(2)}:1`);

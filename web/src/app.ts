@@ -11,7 +11,8 @@ export const storage = () => window.localStorage;
 export const unreachable = "無法連到伺服器";
 
 export const styleSelect = byId<HTMLSelectElement>("style");
-export const weaponSelect = byId<HTMLSelectElement>("weapon");
+export const weaponPick = byId<HTMLFieldSetElement>("weapon-pick");
+export const weaponCards = byId("weapon-cards");
 export const startButton = byId<HTMLButtonElement>("start");
 export const eventButton = byId<HTMLButtonElement>("event-start");
 export const refillSelects = [...document.querySelectorAll<HTMLSelectElement>("[data-refill]")];

@@ -45,6 +45,7 @@ const (
 `
 	testWeapons = `- id: fang_blade
   name: 牙刃
+  description: 測試用
   starter_equipment: [blade]
   skills: [bite]
   unlock_at: [0]
@@ -146,7 +147,7 @@ func TestLoad(t *testing.T) {
 			Multiplier: 1, Recovery: 4, Interruptible: true,
 			Parryable: true, Blockable: true, Target: Single, Motion: "張口咬下",
 		}},
-		Weapons: map[string]Weapon{"fang_blade": {ID: "fang_blade", Name: "牙刃", SkillIDs: []string{"bite"}, UnlockAt: []int{0},
+		Weapons: map[string]Weapon{"fang_blade": {ID: "fang_blade", Name: "牙刃", Description: "測試用", SkillIDs: []string{"bite"}, UnlockAt: []int{0},
 			BasicAttack:      BasicAttack{AttackType: Slash, Windup: 4, Recovery: 3, Multiplier: 1, Interruptible: true, Motion: "揮刃橫斬"},
 			DefenseChance:    DefenseChance{Parry: 0.35, Dodge: 0.25},
 			StarterEquipment: []string{"blade"},
@@ -274,9 +275,10 @@ func TestLoadErrors(t *testing.T) {
 		{"硬直為負", skill("recovery: 4", "recovery: -1"), []string{"[0].recovery"}},
 		{"冷卻為負", skill("cooldown: 0", "cooldown: -1"), []string{"[0].cooldown"}},
 		{"打斷非布林", skill("interruptible: true", "interruptible: 1"), []string{"[0].interruptible: 必須是 true 或 false"}},
-		{"武器招式不存在", weapon("[bite]", "[claw]"), []string{`weapons/basic.yaml:4: [0].skills[0]: 找不到招式 "claw"`}},
+		{"武器招式不存在", weapon("[bite]", "[claw]"), []string{`weapons/basic.yaml:5: [0].skills[0]: 找不到招式 "claw"`}},
 		{"武器招式重複", weapon("[bite]", "[bite, bite]"), []string{`[0].skills[1]: 重複的招式 "bite"`}},
 		{"武器沒有招式", weapon("[bite]", "[]"), []string{"[0].skills: 至少需要一個招式"}},
+		{"武器缺定位說明", weapon("  description: 測試用\n", ""), []string{"[0].description: 缺少必填欄位"}},
 		{"缺普通攻擊", weapon("  basic_attack: {attack_type: slash, windup: 4, recovery: 3, multiplier: 1.0, interruptible: true, motion: 揮刃橫斬}\n", ""), []string{"[0].basic_attack: 缺少必填欄位"}},
 		{"普通攻擊前搖為零", weapon("windup: 4", "windup: 0"), []string{"[0].basic_attack.windup"}},
 		{"缺防禦機率", weapon("  defense_chance: {parry: 0.35, dodge: 0.25, block: 0}\n", ""), []string{"[0].defense_chance: 缺少必填欄位"}},

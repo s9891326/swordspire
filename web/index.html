@@ -59,9 +59,12 @@
       </section>
       <section id="lobby" hidden>
         <form id="create-form" hidden>
+          <fieldset id="weapon-pick" disabled>
+            <legend>選擇起始武器</legend>
+            <div id="weapon-cards" class="weapon-cards"></div>
+          </fieldset>
           <label>角色名稱 <input id="create-name" autocomplete="off" required /></label>
-          <label>初始武器 <select id="weapon" disabled></select></label>
-          <button id="create" type="submit">建立角色</button>
+          <button id="create" class="primary" type="submit">建立角色</button>
         </form>
         <div id="sheet" hidden>
           <div id="role-bar">
@@ -241,14 +244,14 @@
               </label>
               <p id="depart-note" class="hint"></p>
               <form id="start-form">
-                <button id="start" type="submit" disabled>出戰</button>
+                <button id="start" class="primary" type="submit" disabled>出戰</button>
               </form>
-              <div id="event-entry" hidden>
-                <h3>限時活動</h3>
-                <ul id="event-info" aria-label="活動魔王資訊"></ul>
-                <p class="hint">每天第一次擊倒另得專屬獎勵。組隊挑戰請由隊長把起始關選為「限時活動挑戰」。</p>
-                <button id="event-start" type="button" disabled>挑戰活動魔王</button>
-              </div>
+            </section>
+            <section id="event-entry" class="depart-panel" aria-label="限時活動" hidden>
+              <h3>限時活動</h3>
+              <ul id="event-info" aria-label="活動魔王資訊"></ul>
+              <p class="hint">每天第一次擊倒另得專屬獎勵。組隊挑戰請由隊長把起始關選為「限時活動挑戰」。</p>
+              <button id="event-start" class="primary" type="button" disabled>挑戰活動魔王</button>
             </section>
           <section id="party" class="depart-panel" aria-label="組隊">
             <h3>組隊</h3>
@@ -286,7 +289,7 @@
                 <select id="party-refill" data-refill></select>
               </label>
               <div class="actions">
-                <button id="party-depart" type="button">出發</button>
+                <button id="party-depart" class="primary" type="button">出發</button>
                 <button id="party-leave" type="button">離開隊伍</button>
               </div>
             </div>
@@ -313,7 +316,7 @@
         <div id="rest" hidden>
           <h3 id="rest-title"></h3>
           <div id="rest-actions">
-            <button id="rest-continue" type="button">繼續下一關</button>
+            <button id="rest-continue" class="primary" type="button">繼續下一關</button>
             <button id="rest-advance" type="button">連續推進</button>
             <button id="rest-return" type="button">回城</button>
           </div>
@@ -341,7 +344,7 @@
         </div>
         <div id="result" hidden>
           <strong id="result-text"></strong>
-          <button id="again" type="button">回到大廳</button>
+          <button id="again" class="primary" type="button">回到大廳</button>
           <div>
             <ul id="settlement" aria-label="結算"></ul>
             <p id="stats-title" hidden>戰後統計</p>

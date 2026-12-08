@@ -1,6 +1,7 @@
 # 起始武器與劍技。
 - id: sword_shield
   name: 單手劍＋盾
+  description: 盾牌格擋穩住陣腳，攻守均衡，適合第一次上塔
   starter_equipment: [iron_sword, wooden_shield, padded_armor]
   skills: [crescent_slash, shield_rush, twin_arc, headwind_slash, moon_sweep, oath_crush]
   unlock_at: [0, 20, 60, 140, 250, 400] # 各劍技需要的熟練度（命中段數）
@@ -9,6 +10,7 @@
 
 - id: rapier
   name: 細劍
+  description: 輕快連刺找破綻，靠迴避閃開攻擊
   starter_equipment: [iron_rapier, leather_armor]
   skills: [meteor_thrust, triple_thrust, shadow_step, heart_pierce, needle_rain, star_fall]
   unlock_at: [0, 20, 60, 140, 250, 400] # 各劍技需要的熟練度（命中段數）
@@ -17,6 +19,7 @@
 
 - id: great_axe
   name: 雙手斧
+  description: 出手慢但一擊沉重，擅長破甲
   starter_equipment: [iron_great_axe, leather_armor]
   skills: [earth_splitter, whirl_swing, armor_crusher, steel_cleave, mountain_whirl, plate_breaker]
   unlock_at: [0, 20, 60, 140, 250, 400] # 各劍技需要的熟練度（命中段數）
@@ -25,6 +28,7 @@
 
 - id: dagger
   name: 短刀
+  description: 出手最快，貼身連擊，靠身法閃避
   starter_equipment: [iron_dagger, leather_armor]
   skills: [shade_cut, twin_fang, reverse_edge, flurry_dance, leaf_scatter, breath_sever]
   unlock_at: [0, 20, 60, 140, 250, 400] # 各劍技需要的熟練度（命中段數）
@@ -33,6 +37,7 @@
 
 - id: spear
   name: 長槍
+  description: 攻擊距離長，突刺與橫掃兼顧，招架穩定
   starter_equipment: [iron_spear, leather_armor]
   skills: [cloud_thrust, shaft_sweep, chain_points, breach_lance, sweep_array, star_pierce]
   unlock_at: [0, 20, 60, 140, 250, 400] # 各劍技需要的熟練度（命中段數）

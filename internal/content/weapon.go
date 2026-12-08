@@ -4,9 +4,11 @@ import "slices"
 
 // Weapon 是一種武器與它的劍技。
 type Weapon struct {
-	ID       string
-	Name     string
-	SkillIDs []string
+	ID   string
+	Name string
+	// Description 是建立角色畫面的一句定位說明。
+	Description string
+	SkillIDs    []string
 	// UnlockAt 是 SkillIDs 各劍技解鎖需要的熟練度；第一招為 0，之後不遞減。
 	UnlockAt []int
 	// BasicAttack 是普通攻擊：單段、單體、可招架可格擋。
@@ -34,7 +36,7 @@ type DefenseChance struct {
 }
 
 func parseWeapon(o *object, id string, c *Content) Weapon {
-	w := Weapon{ID: id, Name: o.str("name")}
+	w := Weapon{ID: id, Name: o.str("name"), Description: o.str("description")}
 	w.StarterEquipment = parseStarterEquipment(o, id, c)
 	skills := o.list("skills")
 	if skills != nil && len(skills) == 0 {

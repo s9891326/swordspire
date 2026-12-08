@@ -41,9 +41,48 @@ type layerOption struct {
 	Description string `json:"description"`
 }
 
+// weaponOption 是建立角色畫面的一張武器卡片（UI-19）。
 type weaponOption struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// Speed 是普通攻擊速度：fast、medium 或 slow。
+	Speed string `json:"speed"`
+	// Defense 是成功率最高的自動防禦動作：parry、dodge 或 block。
+	Defense    string `json:"defense"`
+	FirstSkill string `json:"first_skill"`
+}
+
+// 普通攻擊前搖加硬直的 tick 數不超過這些值時，分別算快與中。
+const (
+	fastAttackTicks   = 6
+	mediumAttackTicks = 10
+)
+
+func newWeaponOption(c *content.Content, w content.Weapon) weaponOption {
+	o := weaponOption{ID: w.ID, Name: w.Name, Description: w.Description}
+	switch ticks := w.BasicAttack.Windup + w.BasicAttack.Recovery; {
+	case ticks <= fastAttackTicks:
+		o.Speed = "fast"
+	case ticks <= mediumAttackTicks:
+		o.Speed = "medium"
+	default:
+		o.Speed = "slow"
+	}
+	// 同分時依招架、迴避、格擋的順序取前者。
+	d := w.DefenseChance
+	best := d.Parry
+	o.Defense = "parry"
+	if d.Dodge > best {
+		o.Defense, best = "dodge", d.Dodge
+	}
+	if d.Block > best {
+		o.Defense = "block"
+	}
+	if len(w.SkillIDs) > 0 {
+		o.FirstSkill = c.Skills[w.SkillIDs[0]].Name
+	}
+	return o
 }
 
 // ServeCatalog 回傳可選的武器、戰報風格與 tick 長度。
@@ -67,7 +106,7 @@ func (g *Gateway) ServeCatalog(w http.ResponseWriter, _ *http.Request) {
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(g.content.Weapons)) {
-		out.Weapons = append(out.Weapons, weaponOption{ID: id, Name: g.content.Weapons[id].Name})
+		out.Weapons = append(out.Weapons, newWeaponOption(g.content, g.content.Weapons[id]))
 	}
 	for _, id := range g.content.StyleIDs() {
 		out.Styles = append(out.Styles, battle.StyleOption{ID: id, Name: g.content.Styles[id].Name})

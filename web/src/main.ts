@@ -1,5 +1,5 @@
 import "./style.css";
-import { app, attributeButtons, connected, eventButton, friends, notify, refillSelects, retryButton, send, storage, styleSelect, weaponSelect } from "./app.ts";
+import { app, attributeButtons, connected, eventButton, friends, notify, refillSelects, retryButton, send, storage, styleSelect, weaponCards } from "./app.ts";
 import { logout } from "./auth.ts";
 import { tickCountdowns } from "./battleScreen.ts";
 import { bindChat } from "./chat.ts";
@@ -17,6 +17,7 @@ import { bindSort } from "./sheet.ts";
 import { bindTownNav } from "./townNav.ts";
 import { loadEnhance, loadQuests, loadRecipes, loadStock, refreshCharacter, renderDepart, save, show, updateControls } from "./lobby.ts";
 import { authenticate, boot, refreshEvent, showLogin, showRefill } from "./session.ts";
+import { selectedWeapon } from "./weaponCards.ts";
 
 byId<HTMLFormElement>("auth-form").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -63,7 +64,7 @@ eventButton.addEventListener("click", () => {
 byId<HTMLFormElement>("create-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const name = byId<HTMLInputElement>("create-name").value;
-  void save(() => createCharacter(name, weaponSelect.value), "角色建立完成。");
+  void save(() => createCharacter(name, selectedWeapon(weaponCards)), "角色建立完成。");
 });
 
 for (const button of attributeButtons) {
