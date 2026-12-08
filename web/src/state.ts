@@ -1,6 +1,6 @@
 // 畫面狀態與顯示規則：不碰 DOM 與網路，供單元測試。
 import { num } from "./format.ts";
-import type { Fighter, Intermission, Part, ServerMessage, Snapshot } from "./protocol.ts";
+import type { Fighter, Intermission, Part, ServerMessage, Snapshot, WeaponView } from "./protocol.ts";
 
 export const PLAYER_TEAM = "players";
 export const DEFAULT_STYLE = "mixed";
@@ -136,7 +136,12 @@ export function weaponText(f: Fighter): string {
   const w = f.weapon;
   if (!w) return "";
   if (w.broken) return `${w.name}（武器已碎裂）`;
-  return `${w.name}　耐久 ${num(w.durability)}／${num(w.max_durability)}${w.low ? " ⚠" : ""}`;
+  return `${weaponName(w)}　耐久 ${num(w.durability)}／${num(w.max_durability)}${w.low ? " ⚠" : ""}`;
+}
+
+/** 武器名稱加上種類，例如「鐵製細劍（細劍）」；沒有種類或與名稱相同時只有名稱。 */
+export function weaponName(w: WeaponView): string {
+  return w.kind && w.kind !== w.name ? `${w.name}（${w.kind}）` : w.name;
 }
 
 export function percent(value: number, max: number): number {

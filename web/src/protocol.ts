@@ -186,11 +186,15 @@ export interface Fighter {
   strike?: Strike;
   /** 玩家角色的主手武器與耐久；沒有耐久資料時省略。 */
   weapon?: WeaponView;
+  /** 玩家角色的等級；沒有資料時省略。 */
+  level?: number;
 }
 
 /** 戰鬥中與整備點顯示的主手武器；broken 代表武器已碎裂，徒手戰鬥。 */
 export interface WeaponView {
   name: string;
+  /** 武器種類（例如細劍、雙手斧）；徒手時省略。 */
+  kind?: string;
   durability: number;
   max_durability: number;
   low: boolean;
@@ -484,7 +488,7 @@ export interface Recipe {
   materials: { item: Option; quantity: number; owned: number }[];
   /** 只有防具與飾品有；min 已含鍛造熟練度的加成，base_min 是配方原本的下限。 */
   quality?: { min: number; max: number; base_min: number };
-  /** 主手武器：製作時要取名，能力值由名字與日期決定。 */
+  /** 主手武器：製作時要取名，能力值由名字、日期與隨機共同決定。 */
   named: boolean;
   can_craft: boolean;
   /** 產物的基礎屬性說明。 */

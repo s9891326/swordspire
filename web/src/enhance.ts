@@ -49,6 +49,13 @@ export function percent(rate: number): string {
   return `${Math.round(rate * 100)}%`;
 }
 
+/** 強化前的機率說明：成功率、失敗率與失敗降幾級（+0 失敗不會再降）。 */
+export function chanceText(level: number, rate: number): string {
+  const fail = 1 - rate;
+  const loss = level > 0 ? `降 1 級到 +${level - 1}` : "維持 +0";
+  return `強化到 +${level + 1}：成功率 ${percent(rate)}，失敗率 ${percent(fail)}（失敗${loss}，不會損毀）`;
+}
+
 /** 可強化的武器：主手裝備，已裝備的排前面。 */
 export function weapons(c: Character): Equipment[] {
   return c.equipment.filter((e) => e.kind === "main_hand").sort((a, b) => Number(b.slot !== "") - Number(a.slot !== ""));

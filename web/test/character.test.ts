@@ -127,14 +127,14 @@ test("全滅時列出失去的收穫", () => {
   assert.ok(lines.includes("全滅，失去本趟收穫：晶幣 6・狼皮 ×2"), lines.join("\n"));
 });
 
-test("整備點列出已入帳的經驗與尚未帶回的收穫", () => {
+test("整備點只列升級與尚未帶回的收穫，不列經驗", () => {
   const rest = {
     cleared: 1, next: 2, continue_at: 20,
     gained: { ...settlement, coins: 0, items: [], levels_gained: 1, level: 2 },
     haul: { coins: 12, items: [{ name: "狼皮", quantity: 1 }] },
   };
   assert.deepEqual(restLines(rest), [
-    "經驗 +20（已入帳），升到 2 級！",
+    "升到 2 級！",
     "本趟收穫（回城才帶回，全滅會失去素材與一半晶幣）：晶幣 12・狼皮 ×1",
   ]);
   assert.deepEqual(restLines({ ...rest, gained: undefined }), [restLines(rest)[1]]);

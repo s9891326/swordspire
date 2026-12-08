@@ -15,7 +15,7 @@ import (
 // hero 是帳號角色進場時的設定。
 func (g *Gateway) hero(accountID int64, sheet account.Sheet) battle.Hero {
 	return battle.Hero{
-		Name: sheet.Name, WeaponID: g.heroWeaponID(sheet), SkillIDs: sheet.SkillIDs,
+		Name: sheet.Name, Level: sheet.Level, WeaponID: g.heroWeaponID(sheet), SkillIDs: sheet.SkillIDs,
 		HP: sheet.Stats.HP, SP: sheet.Stats.SP, Attack: sheet.Stats.Attack, Defense: sheet.Stats.Defense,
 		Strength: sheet.Stats.Strength, Agility: sheet.Stats.Agility, Effects: sheet.Stats.Effects,
 		Spirit: sheet.Stats.Spirit, Luck: sheet.Stats.Luck,

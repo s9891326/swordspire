@@ -46,15 +46,15 @@ export function saveRefill(store: () => Store, percent: number): void {
   }
 }
 
-/** 音效開關與音量（0～100）；沒有記錄或內容不合時是開、50。 */
+/** 音效開關與音量（0～100）；沒有記錄或內容不合時是開、20。 */
 export function loadSound(store: () => Store): SoundSettings {
   try {
     const saved = store().getItem(VOLUME_KEY);
     const volume = Number(saved);
     const valid = saved !== null && saved !== "" && Number.isInteger(volume) && volume >= 0 && volume <= 100;
-    return { on: store().getItem(SOUND_KEY) !== "false", volume: valid ? volume : 50 };
+    return { on: store().getItem(SOUND_KEY) !== "false", volume: valid ? volume : 20 };
   } catch {
-    return { on: true, volume: 50 };
+    return { on: true, volume: 20 };
   }
 }
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -81,6 +82,7 @@ func forgeOnce(t *testing.T, salt []byte, at, recipe, name string) Equipment {
 	return e
 }
 
+// 隨機部分固定時，同一天同名的名字部分仍然固定；隨機部分見 TestForgeRandomness。
 func TestForgeDeterministic(t *testing.T) {
 	type rolls struct{ a, s, g int }
 	of := func(e Equipment) rolls { return rolls{e.AttackPct, e.StrengthPct, e.AgilityPct} }
@@ -122,7 +124,7 @@ func TestForgeResendAcrossDays(t *testing.T) {
 	}
 	// 假的儲存層保存時給編號；以保存後的狀態為準。
 	n := len(store[1].Equipment)
-	if first.Forging != 1 || len(roller.asked) != 0 {
+	if first.Forging != 1 || !slices.Equal(roller.asked, []int{91, 91, 91}) {
 		t.Errorf("鑄造 = 熟練度 %d 亂數 %v", first.Forging, roller.asked)
 	}
 	now = now.AddDate(0, 0, 1)
@@ -177,5 +179,58 @@ func TestLoadForgeSalt(t *testing.T) {
 	}
 	if again, err := LoadForgeSalt(context.Background(), store); err != nil || !bytes.Equal(first, again) {
 		t.Errorf("重啟後 = %x, %v", again, err)
+	}
+}
+
+func TestBlendForge(t *testing.T) {
+	q := content.QualityRange{Min: 60, Max: 150}
+	tests := []struct {
+		name                  string
+		named, random, weight int
+		want                  int
+	}{
+		{"全由名字決定", 150, 60, 100, 150},
+		{"全由隨機決定", 150, 60, 0, 60},
+		{"各半取平均", 150, 60, 50, 105},
+		{"各半四捨五入", 61, 60, 50, 61},
+		{"名字最差加隨機最好", 60, 150, 50, 105},
+		{"上下限", 150, 150, 50, 150},
+		{"下限", 60, 60, 50, 60},
+	}
+	for _, tt := range tests {
+		if got := blendForge(tt.named, tt.random, tt.weight, q); got != tt.want {
+			t.Errorf("%s: blendForge(%d, %d, %d) = %d, want %d", tt.name, tt.named, tt.random, tt.weight, got, tt.want)
+		}
+	}
+	for named := q.Min; named <= q.Max; named++ {
+		for random := q.Min; random <= q.Max; random += 7 {
+			for _, w := range []int{0, 25, 50, 100} {
+				if got := blendForge(named, random, w, q); got < q.Min || got > q.Max {
+					t.Fatalf("blendForge(%d, %d, %d) = %d 超出範圍", named, random, w, got)
+				}
+			}
+		}
+	}
+}
+
+// 同一天、同一名字，隨機結果不同就會鑄出不同數值：好名字不保證每次都是好武器。
+func TestForgeRandomness(t *testing.T) {
+	forgeWith := func(roll int) Equipment {
+		s, _, _ := newCrafter(t, 1000, map[string]int{"wolf_fang": 4, "wolf_pelt": 4, "beetle_shell": 4, "boar_tusk": 4}, roll)
+		now := time.Date(2026, 3, 2, 4, 0, 0, 0, time.UTC)
+		s.WithForgeSalt(testSalt).WithClock(func() time.Time { return now })
+		sheet, _, err := s.Craft(context.Background(), 1, CraftOrder{RequestID: "req-00000001", RecipeID: "craft_iron_sword", Quantity: 1, Name: "Dawn"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sheet.Equipment[len(sheet.Equipment)-1]
+	}
+	low, high := forgeWith(0), forgeWith(90)
+	if low.AttackPct >= high.AttackPct || low.StrengthPct >= high.StrengthPct || low.AgilityPct >= high.AgilityPct {
+		t.Errorf("隨機最低 %d/%d/%d，隨機最高 %d/%d/%d，同名應受隨機影響",
+			low.AttackPct, low.StrengthPct, low.AgilityPct, high.AttackPct, high.StrengthPct, high.AgilityPct)
+	}
+	if high.AttackPct-low.AttackPct != 45 {
+		t.Errorf("名字與隨機各半，隨機差 90 應讓百分比差 45，實際差 %d", high.AttackPct-low.AttackPct)
 	}
 }

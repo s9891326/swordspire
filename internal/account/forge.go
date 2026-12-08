@@ -90,12 +90,22 @@ func forgePercents(salt []byte, date, itemID, key string, q content.QualityRange
 	return roll(0), roll(1), roll(2)
 }
 
+// blendForge 把名字決定的百分比與隨機抽出的百分比依 weight（名字的比重，0～100）混合，四捨五入後仍在範圍內。
+func blendForge(named, random, weight int, q content.QualityRange) int {
+	mixed := ((named-q.Min)*weight + (random-q.Min)*(100-weight) + 50) / 100
+	return q.Min + mixed
+}
+
 // forge 鑄出一把名為 name 的武器；基礎值為 0 的屬性維持 0，特效與稀有度不受影響。
+// 百分比由名字與日期（同一天同名固定）和每次鑄造的隨機混合而成，所以同名也不保證每次都鑄出好武器。
 func (s *Characters) forge(itemID string, def content.Equipment, name, key string) Equipment {
 	e := newEquipment(itemID, def)
 	e.Name = name
-	e.AttackPct, e.StrengthPct, e.AgilityPct = forgePercents(
-		s.salt, s.today(), itemID, key, s.content.Character.Forging.Naming.Percent)
+	naming := s.content.Character.Forging.Naming
+	q := naming.Percent
+	attack, strength, agility := forgePercents(s.salt, s.today(), itemID, key, q)
+	mix := func(named int) int { return blendForge(named, q.Min+s.rollN(q.Max-q.Min+1), naming.NameWeight, q) }
+	e.AttackPct, e.StrengthPct, e.AgilityPct = mix(attack), mix(strength), mix(agility)
 	e.Attack = content.ScaleStat(def.Attack, e.AttackPct)
 	e.Strength = content.ScaleStat(def.Strength, e.StrengthPct)
 	e.Agility = content.ScaleStat(def.Agility, e.AgilityPct)

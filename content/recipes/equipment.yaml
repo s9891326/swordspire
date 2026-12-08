@@ -1,7 +1,7 @@
 # 製作配方。item 是產物；materials 是消耗的素材；coins 是製作費。
 # 防具、盾與飾品要設定 quality：成品各項屬性 = 基礎數值 × 品質% 四捨五入；品質在下限到上限之間隨機，
 # 下限會隨鍛造熟練度提高（content/rules/combat.yaml 的 character.forging），最高不超過上限。
-# 主手武器不設 quality：製作時取名，能力值由名字與日期決定（character.forging.naming）。
+# 主手武器不設 quality：製作時取名，能力值由名字、日期與隨機共同決定（character.forging.naming）。
 - id: craft_iron_sword
   item: iron_sword
   coins: 60

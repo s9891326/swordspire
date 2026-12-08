@@ -39,7 +39,9 @@ type Spare struct {
 
 // WeaponView 是主手武器的顯示內容。
 type WeaponView struct {
-	Name          string `json:"name"`
+	Name string `json:"name"`
+	// Kind 是武器種類（例如細劍、雙手斧）；徒手時省略。
+	Kind          string `json:"kind,omitempty"`
 	Durability    int    `json:"durability"`
 	MaxDurability int    `json:"max_durability"`
 	// Low 表示耐久低於警告門檻。
@@ -87,7 +89,7 @@ func (r *Room) weaponView(id string) *WeaponView {
 			return r.fistView()
 		}
 	}
-	return &WeaponView{Name: w.Name, Durability: d, MaxDurability: w.MaxDurability, Low: r.content.Rules.Durability.Warn(d, w.MaxDurability)}
+	return &WeaponView{Name: w.Name, Kind: r.content.Weapons[h.WeaponID].Name, Durability: d, MaxDurability: w.MaxDurability, Low: r.content.Rules.Durability.Warn(d, w.MaxDurability)}
 }
 
 // fistView 是徒手戰鬥時的武器顯示。

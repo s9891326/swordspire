@@ -16,7 +16,7 @@ type Recipe struct {
 	Materials []ItemStack
 	// Quality 是裝備成品的品質範圍；藥水、素材與命名鑄造的武器沒有品質，為 nil。
 	Quality *QualityRange
-	// Named 表示產物是主手武器：製作時要取名，能力值由名字與日期決定。
+	// Named 表示產物是主手武器：製作時要取名，能力值由名字、日期與隨機共同決定。
 	Named bool
 }
 
@@ -41,10 +41,13 @@ type NamingRules struct {
 	MaxLength int
 	// Percent 是攻擊、力量、敏捷各自抽出的百分比範圍。
 	Percent QualityRange
+	// NameWeight（0～100）是名字與日期決定的部分佔最終百分比的比重，其餘由每次鑄造的隨機決定。
+	// 100 表示完全由名字決定（同一天同名永遠相同），0 表示完全隨機。
+	NameWeight int
 }
 
 // defaultNaming 是內容沒有設定命名規則時使用的值。
-var defaultNaming = NamingRules{MaxLength: 12, Percent: QualityRange{Min: 60, Max: 150}}
+var defaultNaming = NamingRules{MaxLength: 12, Percent: QualityRange{Min: 60, Max: 150}, NameWeight: 50}
 
 // Floor 回傳鍛造熟練度 points 時配方的品質下限：配方下限加上熟練度換算的百分點，最高到配方上限。
 func (r ForgingRules) Floor(q QualityRange, points int) int {
@@ -146,6 +149,12 @@ func parseForging(parent *object) ForgingRules {
 		r.Naming.MaxLength = n.integer("max_length", 1)
 		if p := n.object("percent"); p != nil {
 			r.Naming.Percent = *parseQuality(p)
+		}
+		if _, ok := n.fields["name_weight"]; ok {
+			r.Naming.NameWeight = n.integer("name_weight", 0)
+			if r.Naming.NameWeight > 100 {
+				n.failField("name_weight", "最多 100")
+			}
 		}
 	}
 	return r

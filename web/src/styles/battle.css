@@ -1,4 +1,4 @@
-/* 敵人在上、各佔整列；我方自己整寬排第一，隊友排成多欄。 */
+/* 窄螢幕：敵人在上、各佔整列；我方自己整寬排第一，隊友排成多欄。寬螢幕改成敵左我右。 */
 .teams {
   display: flex;
   flex-direction: column;
@@ -16,6 +16,32 @@
   gap: var(--space-xs);
 }
 
+/* 寬螢幕：敵方在左、我方在右各佔一半；我方隊友在半欄內排兩欄。 */
+@media (min-width: 48rem) {
+  .teams {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .teams > .team {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* 我方在左、敵方在右（DOM 順序是敵方先）。 */
+  #allies {
+    order: 1;
+  }
+
+  #enemies {
+    order: 2;
+  }
+
+  #allies {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .fighter {
   min-width: 0;
   padding: var(--space-xs) var(--space-md);
@@ -25,6 +51,12 @@
 
 #allies .name {
   color: var(--ally);
+}
+
+.fighter .level {
+  margin-right: var(--space-xs);
+  color: var(--muted);
+  font-size: var(--font-sm);
 }
 
 #enemies .name {
@@ -208,10 +240,10 @@
   border-left-width: 1px;
 }
 
-/* contain: size 讓戰報的內容不撐高版面，只填滿剩下的高度。 */
+/* 戰報固定高度，整備點的內容變多也不會把它擠短；contain: size 讓戰報的內容不撐高版面。 */
 #log {
-  flex: 1 0 14rem;
-  min-height: 14rem;
+  flex: none;
+  height: 22rem;
   contain: size;
   overflow-y: auto;
   overflow-anchor: none;
@@ -285,6 +317,8 @@
 /* 內容比畫面高時整個戰鬥畫面捲動，面板不壓縮戰報。 */
 #battle {
   overflow-y: auto;
+  /* 展開整備點的摺疊內容時，往下長，不讓瀏覽器為了錨定而把戰報往上推。 */
+  overflow-anchor: none;
 }
 
 #battle > * {

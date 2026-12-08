@@ -31,16 +31,16 @@
       - "🛡 「想過去，先踏過我！」{actor}架起格擋架勢 [格擋]"
       - "🛡 {actor}雙腳扎根大地，準備正面承受 [格擋]"
     hit:
-      - "⚔ 「喝啊啊！」{actor}{motion}，重重轟在{target}身上 [{skill} {damage}{marks}｜{target} HP {hp}/{max_hp}]"
-      - "⚔ {actor}賭上全身的氣力{motion}，{target}被打得身形劇震 [{skill} {damage}{marks}｜{target} HP {hp}/{max_hp}]"
+      - "⚔ 「喝啊啊！」{actor}使出{skill}，{motion}，重重轟在{target}身上 [{skill} {damage}{marks}｜{target} HP {hp}/{max_hp}]"
+      - "⚔ {actor}賭上全身的氣力使出{skill}，{motion}，{target}被打得身形劇震 [{skill} {damage}{marks}｜{target} HP {hp}/{max_hp}]"
     hit_blocked:
-      - "🛡 {actor}{motion}，{target}怒吼著死守不退 [{skill} {damage}{marks}・格擋｜{target} HP {hp}/{max_hp}]"
-      - "🛡 轟然巨響！{actor}{motion}，卻被{target}的鐵壁擋下大半 [{skill} {damage}{marks}・格擋｜{target} HP {hp}/{max_hp}]"
+      - "🛡 {actor}使出{skill}，{motion}，{target}怒吼著死守不退 [{skill} {damage}{marks}・格擋｜{target} HP {hp}/{max_hp}]"
+      - "🛡 轟然巨響！{actor}使出{skill}，{motion}，卻被{target}的鐵壁擋下大半 [{skill} {damage}{marks}・格擋｜{target} HP {hp}/{max_hp}]"
     missed:
-      - "⚔ {actor}{motion}，然而{target}早已倒下，熱血無處宣洩 [{skill} 落空]"
+      - "⚔ {actor}使出{skill}，{motion}，然而{target}早已倒下，熱血無處宣洩 [{skill} 落空]"
       - "⚔ {actor}這一擊撕裂長空，{target}卻已不在那裡 [{skill} 落空]"
     missed_area:
-      - "⚔ {actor}{motion}，聲勢驚人，卻再無對手 [{skill} 落空]"
+      - "⚔ {actor}使出{skill}，{motion}，聲勢驚人，卻再無對手 [{skill} 落空]"
       - "⚔ {actor}的怒濤掃過無人的戰場 [{skill} 落空]"
     dodged:
       - "🛡 「太慢了！」{actor}在千鈞一髮之際閃過{target}的攻勢 [{skill}・迴避]"

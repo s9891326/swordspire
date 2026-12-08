@@ -1,7 +1,7 @@
 // 城鎮工坊的武器強化。
 import { equipmentDetails, equipmentTitle, placeName } from "./character.ts";
 import { actionButton, byId, card, fillCards, make, setReason } from "./dom.ts";
-import { directionText, enhanceCost, percent, successRate, weapons } from "./enhance.ts";
+import { chanceText, directionText, enhanceCost, percent, successRate, weapons } from "./enhance.ts";
 import type { Character, EnhanceRules, Equipment } from "./protocol.ts";
 
 export type EnhanceAction = (equipmentId: number, direction: string, boosters: number) => void;
@@ -36,7 +36,7 @@ function enhanceCard(rules: EnhanceRules, weapon: Equipment, coins: number, busy
   const refresh = (): void => {
     const d = rules.directions.find((x) => x.id === direction.value) ?? rules.directions[0];
     const rate = d ? successRate(rules, weapon.enhance, d, Number(boosters.value)) : null;
-    chance.textContent = rate === null ? "" : `強化到 +${weapon.enhance + 1}：成功率 ${percent(rate)}`;
+    chance.textContent = rate === null ? "" : chanceText(weapon.enhance, rate);
     const spend = enhanceCost(rules, weapon.enhance, coins, Number(boosters.value));
     cost.textContent = spend.text;
     setReason(item, spend.reason);

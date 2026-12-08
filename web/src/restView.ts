@@ -2,7 +2,7 @@
 import { gearLines, restLines } from "./character.ts";
 import { byId, make, reveal } from "./dom.ts";
 import type { BattleMode, Fighter, Intermission } from "./protocol.ts";
-import { previewLines, progressName, stageName } from "./tower.ts";
+import { progressName, stageName } from "./tower.ts";
 
 type Send = (type: string, data: object) => void;
 
@@ -19,6 +19,13 @@ export function bindRest(send: Send): void {
   byId("rest-spares").addEventListener("click", (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-equipment]");
     if (button) send("run.equip", { equipment_id: Number(button.dataset.equipment), slot: button.dataset.slot });
+  });
+  const gearBox = byId<HTMLDialogElement>("rest-gear-box");
+  byId("rest-gear-open").addEventListener("click", () => gearBox.showModal());
+  byId("rest-gear-close").addEventListener("click", () => gearBox.close());
+  // 點到對話框外的背景也關閉。
+  gearBox.addEventListener("click", (event) => {
+    if (event.target === gearBox) gearBox.close();
   });
   byId("rest-continue").addEventListener("click", () => send("run.continue", {}));
   byId("rest-advance").addEventListener("click", () => send("run.advance", {}));
@@ -41,8 +48,12 @@ export interface RestView {
 /** 整備點的裝備：目前的武器與耐久，以及背包裡可以換上的主手武器與副手。 */
 function renderGear(rest: Intermission, connected: boolean): void {
   const gear = rest.gear;
-  byId("rest-gear-box").hidden = !gear;
-  if (!gear) return;
+  byId("rest-gear-open").hidden = !gear;
+  if (!gear) {
+    const box = byId<HTMLDialogElement>("rest-gear-box");
+    if (box.open) box.close();
+    return;
+  }
   byId("rest-gear").replaceChildren(...gearLines(gear).map((line) => make("li", gear.weapon.low || gear.weapon.broken ? "low" : "", line)));
   const spares = gear.spares.map((s) => {
     const item = make("li", "spare");
@@ -67,12 +78,8 @@ export function renderRest(view: RestView): void {
   panel.hidden = rest === null;
   if (!rest) return;
   byId("rest-title").textContent = `整備點：${progressName(rest.cleared)}已通過`;
-  byId("rest-haul").replaceChildren(...restLines(rest).map((line) => make("li", "", line)));
-  const next = [
-    ...(rest.upcoming ? previewLines("下一關", rest.upcoming) : []),
-    ...(rest.opened ? ["新的一層開放了！回城後可在出發分頁選擇起始關。", ...previewLines("新的一層", rest.opened)] : []),
-  ];
-  byId("rest-next").replaceChildren(...next.map((line) => make("li", "", line)));
+  const lines = [...restLines(rest), ...(rest.opened ? ["新的一層開放了！回城後可在出發分頁選擇起始關。"] : [])];
+  byId("rest-haul").replaceChildren(...lines.map((line) => make("li", "", line)));
   renderGear(rest, view.connected);
   const mode = byId<HTMLSelectElement>("rest-mode");
   if (view.me?.mode) mode.value = view.me.mode;

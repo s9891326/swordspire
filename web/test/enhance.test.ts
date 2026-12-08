@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { directionText, enhanceCost, outcomeText, percent, successRate, weapons } from "../src/enhance.ts";
+import { chanceText, directionText, enhanceCost, outcomeText, percent, successRate, weapons } from "../src/enhance.ts";
 import type { Character, EnhanceDirection, EnhanceRules, Equipment } from "../src/protocol.ts";
 
 const sharp: EnhanceDirection = { id: "sharp", name: "銳利", attack: 2, defense: 0, strength: 0, agility: 0, success_penalty: 0 };
@@ -48,4 +48,9 @@ test("強化花費列出晶幣與輔助素材的持有／需要，不能強化�
   assert.deepEqual(enhanceCost(rules, 1, 25, 2), { text: "持有／需要：晶幣 25／40・岩甲蟲殼 2／2", reason: "還差 15 晶幣" });
   assert.equal(enhanceCost(rules, 1, 40, 0).reason, "");
   assert.deepEqual(enhanceCost(rules, 2, 99, 0), { text: "", reason: "已達最高等級 +2" });
+});
+
+test("強化前的機率說明：成功率、失敗率與降級", () => {
+  assert.equal(chanceText(6, 0.5), "強化到 +7：成功率 50%，失敗率 50%（失敗降 1 級到 +5，不會損毀）");
+  assert.equal(chanceText(0, 0.85), "強化到 +1：成功率 85%，失敗率 15%（失敗維持 +0，不會損毀）");
 });

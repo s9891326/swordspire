@@ -55,7 +55,7 @@ export function qualityText(q: NonNullable<Recipe["quality"]>): string {
 
 /** 命名鑄劍的說明。 */
 export function namingText(n: Naming): string {
-  return `武器取名 1～${n.max_length} 個中文字、英文字母或數字；攻擊、力量、敏捷各為 ${n.min_percent}%～${n.max_percent}%，由名字與日期決定`;
+  return `武器取名 1～${n.max_length} 個中文字、英文字母或數字；攻擊、力量、敏捷各為 ${n.min_percent}%～${n.max_percent}%，由名字、日期與隨機共同決定`;
 }
 
 /** 配方列表：沒有足夠素材與晶幣的列出但不可製作。 */

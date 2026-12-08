@@ -171,6 +171,9 @@ func (r *Room) states() []Fighter {
 			out[i].Strike = r.strikes.of(f.ID)
 		} else {
 			out[i].Weapon = r.weaponView(f.ID)
+			if h := r.heroIndex(f.ID); h >= 0 {
+				out[i].Level = r.heroes[h].Level
+			}
 		}
 		for _, s := range r.battle.Statuses(f.ID) {
 			out[i].Statuses = append(out[i].Statuses, r.content.Template(content.StyleMixed, "label_status_"+string(s), 0))

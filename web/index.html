@@ -304,6 +304,12 @@
           <div id="allies" class="team" role="group" aria-label="我方"></div>
         </div>
         <div id="telegraphs" aria-live="assertive"></div>
+        <div id="log-filter" role="group" aria-label="戰報篩選">
+          <button type="button" data-log-filter="all" aria-pressed="true">全部</button>
+          <button type="button" data-log-filter="key" aria-pressed="false">重點</button>
+          <button type="button" id="log-clear" disabled>清除先前關卡</button>
+        </div>
+        <div id="log" role="log" aria-label="戰報" tabindex="0" data-filter="all"></div>
         <div id="rest" hidden>
           <h3 id="rest-title"></h3>
           <div id="rest-actions">
@@ -313,13 +319,14 @@
           </div>
           <p id="rest-wait" hidden>等待隊長決定繼續或回城。</p>
           <ul id="rest-haul" aria-label="本趟收穫"></ul>
-          <ul id="rest-next" aria-label="下一關資訊"></ul>
-          <div id="rest-gear-box" hidden>
-            <h4>裝備</h4>
+          <dialog id="rest-gear-box" aria-labelledby="rest-gear-title">
+            <h4 id="rest-gear-title">裝備</h4>
             <ul id="rest-gear" aria-label="目前的裝備"></ul>
             <ul id="rest-spares" aria-label="可換上的武器"></ul>
-          </div>
+            <button id="rest-gear-close" type="button">關閉</button>
+          </dialog>
           <div class="rest-options">
+            <button id="rest-gear-open" type="button" hidden>🗡 裝備</button>
             <label>我的戰鬥模式
               <select id="rest-mode">
                 <option value="attack">自動戰鬥</option>
@@ -341,12 +348,6 @@
             <ul id="stats" aria-label="戰後統計"></ul>
           </div>
         </div>
-        <div id="log-filter" role="group" aria-label="戰報篩選">
-          <button type="button" data-log-filter="all" aria-pressed="true">全部</button>
-          <button type="button" data-log-filter="key" aria-pressed="false">重點</button>
-          <button type="button" id="log-clear" disabled>清除先前關卡</button>
-        </div>
-        <div id="log" role="log" aria-label="戰報" tabindex="0" data-filter="all"></div>
       </section>
       <section id="chat" aria-label="隊伍聊天" hidden>
         <div id="chat-log" role="log" aria-label="聊天訊息" tabindex="0"></div>

@@ -7,6 +7,7 @@ import { lockText, modeName, partText, percent, PLAYER_TEAM, statusText, strikeT
 interface Card {
   root: HTMLElement;
   name: HTMLElement;
+  level: HTMLElement;
   mode: HTMLElement;
   status: HTMLElement;
   parts: HTMLElement;
@@ -38,10 +39,11 @@ function makeBar(kind: string, label: string): Bar {
 function makeCard(): Card {
   const root = make("article", "fighter");
   const head = make("div", "head");
+  const level = make("span", "level");
   const name = make("strong", "name");
   const mode = make("span", "mode");
   const status = make("span", "status");
-  head.append(name, status, mode);
+  head.append(level, name, status, mode);
   const parts = make("ul", "parts");
   const hp = makeBar("hp", "HP");
   const sp = makeBar("sp", "SP");
@@ -49,7 +51,7 @@ function makeCard(): Card {
   const lock = make("p", "lock");
   const strike = make("p", "strike");
   root.append(head, hp.root, sp.root, weapon, parts, lock, strike);
-  return { root, name, mode, status, parts, weapon, lock, strike, hp, sp };
+  return { root, name, level, mode, status, parts, weapon, lock, strike, hp, sp };
 }
 
 function setBar(bar: Bar, value: number, max: number): void {
@@ -85,6 +87,8 @@ export function renderFighters(fighters: Fighter[], you: string): void {
       byId(f.team === PLAYER_TEAM ? "allies" : "enemies").append(card.root);
     }
     card.name.textContent = f.name;
+    card.level.textContent = f.level ? `Lv.${f.level}` : "";
+    card.level.hidden = !f.level;
     card.mode.textContent = f.mode ? modeName(f.mode) : "";
     card.mode.hidden = !f.mode;
     card.status.textContent = statusText(f);

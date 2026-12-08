@@ -166,13 +166,15 @@
     exp_base: 60
     exp_step: 40
   # 鍛造熟練度：每製作一件裝備增加 gain；每 points_per_step 點讓品質下限提高 1 個百分點（最高到配方上限）。
-  # naming 是命名鑄劍（武器）：名字最多 max_length 字；攻擊、力量、敏捷各自在 percent 範圍內由名字與日期決定。
+  # naming 是命名鑄劍（武器）：名字最多 max_length 字；攻擊、力量、敏捷各自在 percent 範圍內，
+  # 由「名字與日期」與「每次鑄造的隨機」混合決定，name_weight（0～100）是名字與日期的比重，避免同名永遠鑄出同樣的好武器。
   forging:
     gain: 1
     points_per_step: 4
     naming:
       max_length: 12
       percent: {min: 60, max: 150}
+      name_weight: 50
   # 分解（CRF-06）：拆回產出裝備的配方素材的比例（各素材捨去）。
   salvage_ratio: 0.5
   # 武器強化（CRF-03、04）：levels 第 N 項是 +(N−1) → +N 的基礎成功率與每次嘗試的晶幣（成敗都扣）。

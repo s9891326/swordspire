@@ -16,6 +16,7 @@ type Phase string
 // Hero 是進場的玩家角色。
 type Hero struct {
 	Name     string
+	Level    int // 等級，供整備點顯示；0 代表不顯示
 	WeaponID string
 	HP       int
 	SP       int

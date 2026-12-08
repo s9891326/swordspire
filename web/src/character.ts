@@ -280,9 +280,9 @@ export function dismantle(equipmentId: number, requestId: string): Promise<Chara
   return post("/api/dismantle", { request_id: requestId, equipment_id: equipmentId });
 }
 
-/** 裝備的名稱：命名鑄造的武器顯示「名字」（道具名・攻擊百分比）。 */
+/** 裝備的名稱：命名鑄造的武器顯示「名字」（道具名）；實際能力值在下方的屬性列。 */
 export function equipmentName(e: Equipment): string {
-  return e.forged ? `「${e.forged.name}」（${e.item.name}・攻擊 ${e.forged.attack_pct}%）` : e.item.name;
+  return e.forged ? `「${e.forged.name}」（${e.item.name}）` : e.item.name;
 }
 
 /** 稀有度、名稱與強化等級。 */
@@ -376,11 +376,7 @@ export function restLines(rest: Intermission): string[] {
     lines.push(`連續推進 ${advance.stages} 關，停下原因：${stopReasons[advance.reason]}`, `期間收穫：${got.join("・")}`);
   }
   const gained = rest.gained;
-  if (gained?.saved) {
-    const exp = `經驗 +${num(gained.exp)}（已入帳）`;
-    lines.push(gained.levels_gained > 0 ? `${exp}，升到 ${gained.level} 級！` : exp);
-  }
-  if (rest.event) lines.push(eventLine(rest.event));
+  if (gained?.saved && gained.levels_gained > 0) lines.push(`升到 ${gained.level} 級！`);
   const haul = [`晶幣 ${num(rest.haul.coins)}`, ...rest.haul.items.map((i) => `${i.name} ×${i.quantity}`)];
   lines.push(`本趟收穫（回城才帶回，全滅會失去素材與一半晶幣）：${haul.join("・")}`);
   return lines;

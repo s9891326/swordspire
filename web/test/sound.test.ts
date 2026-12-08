@@ -149,18 +149,18 @@ test("關閉、音量 0、未解鎖或不允許播放時略過且不報錯", () 
 test("音效設定記在瀏覽器，讀不到時用預設值", () => {
   const data = new Map<string, string>();
   const store = () => ({ getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) });
-  assert.deepEqual(loadSound(store), { on: true, volume: 50 });
+  assert.deepEqual(loadSound(store), { on: true, volume: 20 });
   for (const sound of [{ on: false, volume: 0 }, { on: true, volume: 100 }]) {
     saveSound(store, sound);
     assert.deepEqual(loadSound(store), sound);
   }
   for (const bad of ["", "-1", "101", "3.5", "大聲"]) {
     data.set("swordspire.sound-volume", bad);
-    assert.equal(loadSound(store).volume, 50, bad);
+    assert.equal(loadSound(store).volume, 20, bad);
   }
   const blocked = () => {
     throw new Error("封鎖網站資料");
   };
-  assert.deepEqual(loadSound(blocked), { on: true, volume: 50 });
+  assert.deepEqual(loadSound(blocked), { on: true, volume: 20 });
   saveSound(blocked, { on: false, volume: 1 });
 });

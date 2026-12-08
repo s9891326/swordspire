@@ -115,8 +115,8 @@
 
 .derived:hover .derived-note,
 .derived:focus .derived-note,
-.attr-card:hover .attribute-help,
-.attr-card:focus-within .attribute-help {
+#sheet .attr-card:hover p.attribute-help,
+#sheet .attr-card:focus-within p.attribute-help {
   display: block;
 }
 

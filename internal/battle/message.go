@@ -105,6 +105,8 @@ type Fighter struct {
 	Strike *Strike `json:"strike,omitempty"`
 	// Weapon 是玩家角色的主手武器與耐久；沒有耐久資料的角色與怪物省略。
 	Weapon *WeaponView `json:"weapon,omitempty"`
+	// Level 是玩家角色的等級；沒有資料的角色與怪物省略。
+	Level int `json:"level,omitempty"`
 }
 
 // Strike 是一次攻擊到目前為止的判定結果。

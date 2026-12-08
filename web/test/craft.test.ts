@@ -75,6 +75,6 @@ test("命名鑄造的武器顯示名字與攻擊百分比，結果列出三項�
     id: 1, item: { id: "iron_sword", name: "鐵製單手劍" }, kind: "main_hand", slot: "", attack: 12, defense: 0, strength: 0,
     agility: 0, enhance: 1, sell_price: 40, forged: { name: "晨星", attack_pct: 150, strength_pct: 60, agility_pct: 99 },
   } as Equipment;
-  assert.equal(equipmentLabel(forged), "［背包］「晨星」（鐵製單手劍・攻擊 150%） +1・攻擊 +12");
+  assert.equal(equipmentLabel(forged), "［背包］「晨星」（鐵製單手劍） +1・攻擊 +12");
   assert.equal(forgedText(forged), "鑄成「晨星」（鐵製單手劍）：攻擊 12（150%）、力量 0（60%）、敏捷 0（99%）");
 });

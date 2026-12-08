@@ -81,6 +81,12 @@ npm --prefix web test
 npm --prefix web run build
 ```
 
+```
+docker compose up -d --build --wait
+
+"/c/Program Files (x86)/cloudflared/cloudflared.exe" tunnel --url http://localhost:8080
+```
+
 ## 文件
 
 | 文件 | 內容 |

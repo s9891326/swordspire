@@ -70,8 +70,9 @@
   padding: 0;
   background: none;
   border: 0;
-  color: inherit;
+  color: var(--accent);
   font: inherit;
+  font-weight: bold;
   text-decoration: underline dotted;
   text-underline-offset: 0.2em;
   cursor: pointer;
