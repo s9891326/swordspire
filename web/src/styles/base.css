@@ -187,6 +187,14 @@ button {
   cursor: pointer;
 }
 
+/* 主要操作（UI-18）：金色實心、深色字；每個區塊最多一個，停用時只降低不透明度。 */
+button.primary {
+  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: bold;
+}
+
 /* 淡化延後生效：儲存請求很快結束時，按鈕不會暗一下又亮回來。 */
 :disabled {
   opacity: 0.5;
@@ -269,5 +277,6 @@ main,
 }
 
 #create-form {
+  max-width: 56rem;
   margin-top: 0;
 }

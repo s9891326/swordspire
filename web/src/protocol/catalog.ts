@@ -5,9 +5,19 @@ export interface Option {
   name: string;
 }
 
+/** 建立角色畫面的一張武器卡片，欄位定義以 internal/gateway/catalog.go 為準。 */
+export interface WeaponOption extends Option {
+  description: string;
+  /** 普通攻擊速度，依前搖加硬直分級。 */
+  speed: "fast" | "medium" | "slow";
+  /** 成功率最高的自動防禦動作。 */
+  defense: "parry" | "dodge" | "block";
+  first_skill: string;
+}
+
 /** GET /api/battle/options 的回應。 */
 export interface Catalog {
-  weapons: Option[];
+  weapons: WeaponOption[];
   styles: Option[];
   tick_ms: number;
   /** 自動補給可選的 HP 百分比門檻，不含「關閉」。 */

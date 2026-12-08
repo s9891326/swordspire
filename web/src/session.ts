@@ -1,5 +1,5 @@
 // 連線與登入：WebSocket 訊息、開機流程與偏好。
-import { app, connected, friends, notify, refillSelects, retryButton, send, sound, storage, styleSelect, weaponSelect } from "./app.ts";
+import { app, connected, friends, notify, refillSelects, retryButton, send, sound, storage, styleSelect, weaponCards } from "./app.ts";
 import { renderBattle, showResult } from "./battleScreen.ts";
 import { currentUser, disconnect, submitCredentials } from "./auth.ts";
 import { clearChat, receiveChat } from "./chat.ts";
@@ -18,6 +18,7 @@ import { battleSound } from "./sound.ts";
 import { applyMessage, DEFAULT_STYLE } from "./state.ts";
 import { renderTelegraphs } from "./telegraph.ts";
 import { setTower } from "./tower.ts";
+import { renderWeaponCards } from "./weaponCards.ts";
 import { show, showCharacter, updateControls } from "./lobby.ts";
 
 function fill(select: HTMLSelectElement, choices: Choice[]): void {
@@ -181,7 +182,7 @@ async function loadCatalog(): Promise<Catalog> {
   const response = await fetch("/api/battle/options");
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const loaded = (await response.json()) as Catalog;
-  fill(weaponSelect, loaded.weapons);
+  renderWeaponCards(weaponCards, loaded.weapons);
   fill(styleSelect, loaded.styles);
   const saved = loadStyle(storage, DEFAULT_STYLE);
   styleSelect.value = loaded.styles.some((s) => s.id === saved) ? saved : DEFAULT_STYLE;

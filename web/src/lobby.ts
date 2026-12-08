@@ -1,5 +1,5 @@
 // 大廳：控制項狀態、角色、商店與製作，以及會改變角色的請求。
-import { app, attributeButtons, connected, createButton, eventButton, friends, notify, refillSelects, requestIds, send, sound, startButton, styleSelect, unreachable, weaponSelect } from "./app.ts";
+import { app, attributeButtons, connected, createButton, eventButton, friends, notify, refillSelects, requestIds, send, sound, startButton, styleSelect, unreachable, weaponPick } from "./app.ts";
 import { renderRestPoint } from "./battleScreen.ts";
 import { showChat } from "./chat.ts";
 import { dismantle, equip, equipmentName, fetchCharacter, setLoadout, setLock } from "./character.ts";
@@ -26,7 +26,7 @@ export function updateControls(): void {
   startButton.disabled = !connected() || app.starting || app.saving || app.party !== null;
   eventButton.disabled = startButton.disabled;
   byId("depart-note").textContent = departNote(connected(), app.party !== null);
-  weaponSelect.disabled = !app.catalog;
+  weaponPick.disabled = !app.catalog;
   createButton.disabled = !app.catalog || app.saving;
   for (const b of attributeButtons) b.disabled = app.saving || app.starting || !app.character?.unspent_points;
   // 開戰回應前不能換風格，避免第一個快照與選擇不一致。
