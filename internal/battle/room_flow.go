@@ -206,7 +206,7 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 	case event:
 		r.finishRun(ctx, true)
 	case r.deserted():
-		r.leave(ctx, true)
+		r.leave(ctx, false)
 	default:
 		// 戰鬥中臨時改變的模式在整備點恢復成原本的選擇。
 		for _, id := range r.players {
@@ -240,16 +240,21 @@ func (r *Room) noteOpened(id string, unlocks []int) {
 	}
 }
 
-// leave 讓全隊回城：本趟收穫全部入帳，這趟結束。
-func (r *Room) leave(ctx context.Context, returned bool) {
+// leave 讓全隊回城：本趟收穫全部入帳，這趟結束。voided 為 true 代表進行中的關卡作廢
+// （中止爬塔）：這一關沒有獎勵也不扣戰鬥中用的道具，但主手武器的磨損與碎裂照常保存，
+// 戰鬥中已碎裂的武器不會回到角色身上。
+func (r *Room) leave(ctx context.Context, voided bool) {
 	results := make([]Result, len(r.players))
 	for i, id := range r.players {
-		// 進行中的關卡作廢時（中止爬塔），只扣先前在整備點喝掉的藥水。
+		// 只扣先前在整備點喝掉的藥水。
 		results[i] = Result{Victory: true, Reward: combat.Reward{Coins: r.haul[id].Coins, Items: r.haul[id].Items}, Used: r.drunk[id]}
+		if voided {
+			r.noteWear(id, &results[i])
+		}
 	}
 	r.save(ctx, results, true)
 	clear(r.drunk)
-	r.finishRun(ctx, returned)
+	r.finishRun(ctx, true)
 }
 
 // finishRun 結束這趟。先關閉再廣播：收到結束訊息的訂閱者一定看得到 Over 已關閉，
