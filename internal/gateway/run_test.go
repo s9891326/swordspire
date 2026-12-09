@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -126,6 +127,45 @@ func TestRunPartyLeaderDecides(t *testing.T) {
 	if back.Party.InBattle || back.Party.Members[1].Mode != "defend" {
 		t.Errorf("回城後 = %+v", back.Party)
 	}
+}
+
+// 回城時重讀結算後的角色：隊伍顯示新的等級，不必重組就能從新解鎖的起始關出發（PTY-03）。
+func TestRunReturnRefreshesProfile(t *testing.T) {
+	c := projectContent(t)
+	chars := newFakeCharacters(c)
+	_, url := serveWith(t, c, chars, fast)
+	leader, member := dial(t, url), dial(t, url)
+	formParty(t, leader, member)
+	leader.autoReturn = false
+	leader.send(`{"type":"party.depart","seq":3,"data":{}}`)
+	leader.departure()
+	member.departure()
+	leader.untilRest()
+	member.untilRest()
+
+	// 模擬這趟結算後升級並解鎖檢查點。
+	unlocked := []int{c.Rules.Tower.StagesPerLayer}
+	starts := c.Rules.Tower.StartStages(unlocked)
+	checkpoint := starts[len(starts)-1]
+	if checkpoint == 1 {
+		t.Fatalf("第 1 層沒有可解鎖的起始關：%v", starts)
+	}
+	chars.mu.Lock()
+	chars.sheet.Level, chars.sheet.UnlockedStages = 7, unlocked
+	chars.mu.Unlock()
+
+	leader.send(`{"type":"run.return","seq":13,"data":{}}`)
+	back := member.partyUntil(func(s party.State) bool { return s.Reason == party.ReasonReturned })
+	if !slices.Contains(back.Party.Floors, checkpoint) {
+		t.Errorf("回城可選起始關 = %v，want 含 %d", back.Party.Floors, checkpoint)
+	}
+	for _, m := range back.Party.Members {
+		if m.Level != 7 || m.Weapon != c.Weapons["rapier"].Name {
+			t.Errorf("回城成員 = %+v", m)
+		}
+	}
+	leader.send(fmt.Sprintf(`{"type":"party.floor","seq":14,"data":{"floor":%d}}`, checkpoint))
+	leader.partyUntil(func(s party.State) bool { return s.Party != nil && s.Party.Floor == checkpoint })
 }
 
 // 從出發到回城都算爬塔中，回城之後才能整理角色。

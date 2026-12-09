@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"time"
 
 	"github.com/coder/websocket"
 
@@ -12,6 +13,9 @@ import (
 	"github.com/s9891326/swordspire/internal/content"
 	"github.com/s9891326/swordspire/internal/party"
 )
+
+// refreshTimeout 是回城時重讀全隊角色資料的時限。
+const refreshTimeout = 5 * time.Second
 
 // 組隊錯誤對應的錯誤碼。
 var partyCodes = []struct {
@@ -123,10 +127,29 @@ func (s *session) enterParty(ctx context.Context, req request, enter func(party.
 		slog.Error("讀取角色失敗", "account", s.accountID, "error", err)
 		return s.fail(ctx, req.Seq, codeInternal, "無法加入隊伍")
 	}
-	return s.partyResult(ctx, req, enter(party.Profile{
-		Name: sheet.Name, Level: sheet.Level, Weapon: s.gateway.content.Weapons[sheet.WeaponID].Name,
-		Floors: s.gateway.startFloors(sheet.UnlockedStages),
-	}))
+	return s.partyResult(ctx, req, enter(s.gateway.profile(sheet)))
+}
+
+// profile 是角色在隊伍中顯示與判斷起始關用的資料。
+func (g *Gateway) profile(sheet account.Sheet) party.Profile {
+	return party.Profile{
+		Name: sheet.Name, Level: sheet.Level, Weapon: g.content.Weapons[sheet.WeaponID].Name,
+		Floors: g.startFloors(sheet.UnlockedStages),
+	}
+}
+
+// refreshProfiles 在戰鬥結束、結算完成後重讀隊員角色，更新隊伍中的等級、武器與起始關。
+func (g *Gateway) refreshProfiles(accounts []int64) {
+	ctx, cancel := context.WithTimeout(context.Background(), refreshTimeout)
+	defer cancel()
+	for _, id := range accounts {
+		sheet, err := g.characters.Get(ctx, id)
+		if err != nil {
+			slog.Error("回城更新隊員資料失敗", "account", id, "error", err)
+			continue
+		}
+		g.parties.Refresh(id, g.profile(sheet))
+	}
 }
 
 // depart 由隊長出發：全隊進入同一個戰鬥房間。
@@ -163,7 +186,10 @@ func (s *session) depart(ctx context.Context, req request) error {
 		}
 	}
 	slog.Info("隊伍出發", "heroes", loggable(heroes), "seed1", seeds[0], "seed2", seeds[1])
-	s.gateway.run(room, departure.Finish)
+	s.gateway.run(room, func() {
+		s.gateway.refreshProfiles(accounts)
+		departure.Finish()
+	})
 	return nil
 }
 

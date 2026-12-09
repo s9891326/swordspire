@@ -76,7 +76,7 @@ var (
 	ErrStale = errors.New("連線已失效")
 )
 
-// Profile 是加入隊伍時帶入的角色資料。
+// Profile 是加入隊伍時帶入的角色資料，回城時由 Service.Refresh 更新。
 type Profile struct {
 	Name   string
 	Level  int

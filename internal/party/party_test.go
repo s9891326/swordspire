@@ -395,6 +395,57 @@ func TestFloors(t *testing.T) {
 	}
 }
 
+// 回城後更新的角色資料讓隊伍不必重組就能選新解鎖的起始關（PTY-03）。
+func TestRefresh(t *testing.T) {
+	s := NewService(nil)
+	clients, _ := group(t, s, 2, false)
+	leader, member := clients[0], clients[1]
+	latest(t, leader)
+	latest(t, member)
+
+	// 戰鬥中更新不廣播，回城時一併送出。
+	d, err := s.Depart(leader)
+	must(t, err)
+	latest(t, leader)
+	latest(t, member)
+	s.Refresh(1, Profile{Name: "角色1", Level: 5, Weapon: "細劍", Floors: []int{11}})
+	s.Refresh(2, Profile{Name: "角色2", Level: 4, Weapon: "劍", Floors: []int{11}})
+	select {
+	case extra := <-leader.States():
+		t.Fatalf("戰鬥中不應廣播：%+v", extra)
+	default:
+	}
+	if err := s.SetFloor(leader, 11); !errors.Is(err, ErrInBattle) {
+		t.Fatalf("戰鬥中選層 = %v", err)
+	}
+	d.Finish()
+	got := latest(t, member)
+	if got.Reason != ReasonReturned || !slices.Equal(got.Party.Floors, []int{1, 11}) {
+		t.Fatalf("回城 = %+v", got)
+	}
+	want := []Member{
+		{ID: "p1", Name: "角色1", Level: 5, Weapon: "細劍", Mode: combat.ModeAttack, Leader: true},
+		{ID: "p2", Name: "角色2", Level: 4, Weapon: "劍", Mode: combat.ModeAttack},
+	}
+	if !slices.Equal(got.Party.Members, want) {
+		t.Errorf("成員 = %+v，want %+v", got.Party.Members, want)
+	}
+	must(t, s.SetFloor(leader, 11))
+
+	// 在城鎮更新立即廣播；選定的起始關不再可選時回到第 1 關；不在隊伍中的帳號無作用。
+	latest(t, leader)
+	s.Refresh(2, Profile{Name: "角色2", Level: 6, Weapon: "劍"})
+	if got := latest(t, leader).Party; got.Members[1].Level != 6 || !slices.Equal(got.Floors, []int{1}) || got.Floor != 1 {
+		t.Errorf("城鎮更新 = %+v", got)
+	}
+	s.Refresh(9, profile("外人", 11))
+	select {
+	case extra := <-leader.States():
+		t.Errorf("外人更新仍廣播：%+v", extra)
+	default:
+	}
+}
+
 func TestLeaveAndDisconnect(t *testing.T) {
 	s := NewService(sequence("AAAAAA"))
 	clients, code := group(t, s, 3, true)
