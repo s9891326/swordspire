@@ -34,7 +34,9 @@ type Update struct {
 	Floor   int    `json:"floor"` // 目前的關（全塔序號）
 	Tick    int    `json:"tick"`
 	Ended   bool   `json:"ended"`   // 這趟結束（回城或全滅）
-	Victory bool   `json:"victory"` // 只在 Ended 時有意義：true 是回城，false 是全滅
+	Victory bool   `json:"victory"` // 只在 Ended 時有意義：true 是回城（含撤退），false 是全滅
+	// Retreat 是這趟以撤退結束的原因（RetreatOrder、RetreatTimeout、RetreatDeserted）；其他結束方式省略。
+	Retreat string `json:"retreat,omitempty"`
 	// Advancing 表示連續推進進行中（Phase 是 fight），客戶端不為途中的開打播音效（UI-14）。
 	Advancing bool      `json:"advancing,omitempty"`
 	Fighters  []Fighter `json:"fighters"`

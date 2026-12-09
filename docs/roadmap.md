@@ -20,6 +20,7 @@
 | M14 試玩回饋三 | 看得懂招式、武器有取捨、劍技更多 | CHR-09、UI-15、16、CRF-10、CBT-23、24、WLD-15 完成 |
 | M15 介面優化 | 戰況一眼看懂、主流程好找 | UI-17～20 完成，桌面與手機皆可操作 |
 | M16 排行 | 看得到誰爬得最高 | WLD-16 完成 |
+| M17 試玩回饋四 | 不卡關、組隊不吃虧、前期順手 | T70～T77 完成，單人與三人隊都能穩定開放第 2 層 |
 
 ## Issue 清單
 
@@ -178,6 +179,19 @@
 | 代號 | 標題 | 需求 | 相依 | Issue |
 |---|---|---|---|---|
 | T69 | 爬塔排行榜與隊伍明細 | WLD-16 | T68 | [#140](https://github.com/s9891326/swordspire/issues/140) ✅ |
+
+### M17 試玩回饋四
+
+| 代號 | 標題 | 需求 | 相依 | Issue |
+|---|---|---|---|---|
+| T70 | 戰鬥卡死：關卡時限、戰鬥中撤退、全員離線結束 | WLD-17、WLD-12、PTY-05 | T69 | [#142](https://github.com/s9891326/swordspire/issues/142) ✅ |
+| T71 | 隊伍成員資料即時更新（起始關、等級、武器） | PTY-03、WLD-11 | T69 | [#143](https://github.com/s9891326/swordspire/issues/143) |
+| T72 | 伺服器中止爬塔的結算檢查 | NFR、CRF-10 | T70 | [#144](https://github.com/s9891326/swordspire/issues/144) |
+| T73 | 組隊人數縮放平衡 | PTY-09、WLD-14 | T71 | [#145](https://github.com/s9891326/swordspire/issues/145) |
+| T74 | 第 1 層前期難度曲線 | WLD-14 | T73 | [#146](https://github.com/s9891326/swordspire/issues/146) |
+| T75 | 連續推進停在 BOSS 關前與武器耐久低時 | WLD-12、CRF-10 | T70 | [#147](https://github.com/s9891326/swordspire/issues/147) |
+| T76 | 晶幣用途與收支平衡 | ITM-04、CRF | T74 | [#148](https://github.com/s9891326/swordspire/issues/148) |
+| T77 | 徒手買武器自動裝備、樓層介紹文案修正 | CBT-23、WLD-11 | T69 | [#149](https://github.com/s9891326/swordspire/issues/149) |
 
 ## P2（暫不排程）
 

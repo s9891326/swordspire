@@ -96,7 +96,7 @@ func (s *session) handle(ctx context.Context, req request) error {
 		return s.setStyle(ctx, req)
 	case typeRunRefill:
 		return s.setRefill(ctx, req)
-	case typeRunMode, typeRunPotion, typeRunEquip, typeRunContinue, typeRunReturn, typeRunAdvance:
+	case typeRunMode, typeRunPotion, typeRunEquip, typeRunContinue, typeRunReturn, typeRunAdvance, typeRunRetreat:
 		return s.handleRun(ctx, req)
 	case typePartyCreate, typePartyJoin, typePartyLeave, typePartyMode, typePartyKick,
 		typePartyTransfer, typePartyFloor, typePartyDepart, typePartyList, typeChatSend:

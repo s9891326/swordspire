@@ -46,6 +46,27 @@ export function bindRest(send: Send): void {
   byId("rest-continue").addEventListener("click", () => send("run.continue", {}));
   byId("rest-advance").addEventListener("click", () => send("run.advance", {}));
   byId("rest-return").addEventListener("click", () => send("run.return", {}));
+  bindRetreat(send);
+}
+
+/** 戰鬥中的撤退鈕：按一次要求確認，3 秒內再按一次才送出。 */
+function bindRetreat(send: Send): void {
+  const button = byId<HTMLButtonElement>("battle-retreat");
+  let armed: ReturnType<typeof setTimeout> | undefined;
+  const disarm = () => {
+    clearTimeout(armed);
+    armed = undefined;
+    button.textContent = "撤退";
+  };
+  button.addEventListener("click", () => {
+    if (armed === undefined) {
+      button.textContent = "再按一次確定撤退（晶幣失去一半）";
+      armed = setTimeout(disarm, 3000);
+      return;
+    }
+    disarm();
+    send("run.retreat", {});
+  });
 }
 
 export interface RestView {

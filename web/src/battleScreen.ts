@@ -6,7 +6,7 @@ import { renderFighters, updateStuns } from "./fighters.ts";
 import { isLeader } from "./party.ts";
 import type { Settlement } from "./protocol.ts";
 import { renderRest } from "./restView.ts";
-import { cardFighters, continueDelayMs, monstersText, telegraphs } from "./state.ts";
+import { canRetreat, cardFighters, continueDelayMs, monstersText, resultText, telegraphs } from "./state.ts";
 import type { Battle } from "./state.ts";
 import { renderTelegraphs, updateCountdowns } from "./telegraph.ts";
 import { EVENT_FLOOR, progressName } from "./tower.ts";
@@ -30,9 +30,10 @@ export function renderBattle(current: Battle): void {
   renderTelegraphs(telegraphs(current));
   tickCountdowns();
   renderRestPoint(current);
-  const won = current.floor === EVENT_FLOOR ? "討伐成功！HP / SP 已回滿" : "平安回城！HP / SP 已回滿";
-  const result = current.victory ? won : "全滅……回城後 HP / SP 回滿";
-  showResult(current.ended ? result : "", current.settlement, statLines(current.stats ?? [], current.you));
+  const retreat = byId<HTMLButtonElement>("battle-retreat");
+  retreat.hidden = !canRetreat(current, app.party === null || isLeader(app.party));
+  retreat.disabled = !connected();
+  showResult(resultText(current, EVENT_FLOOR), current.settlement, statLines(current.stats ?? [], current.you));
 }
 
 /** 整備點的畫面；繼續鈕在停留時間夠了之後才能按。 */

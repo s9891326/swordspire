@@ -178,3 +178,21 @@ func (r *Room) do(ctx context.Context, command func()) error {
 		return ctx.Err()
 	}
 }
+
+// Retreat 在關卡進行中讓全隊撤退（見 retreat），角色可立即再出戰。呼叫端負責確認呼叫者是隊長。
+// 不在關卡進行中回傳 ErrNotFighting；整備點請用 Return。
+func (r *Room) Retreat(ctx context.Context) error {
+	var err error
+	if callErr := r.call(ctx, func() {
+		if r.phase != PhaseFight {
+			err = ErrNotFighting
+			return
+		}
+		from := len(r.events)
+		r.retreat(ctx, RetreatOrder)
+		r.publish(from, true)
+	}); callErr != nil {
+		return callErr
+	}
+	return err
+}

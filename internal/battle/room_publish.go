@@ -123,6 +123,7 @@ func (r *Room) update(player string, fighters []Fighter, lines []narrate.Line) U
 		Tick:      int(r.clock),
 		Ended:     over,
 		Victory:   over && r.returned,
+		Retreat:   r.retreated,
 		Advancing: r.phase == PhaseFight && r.push != nil,
 		Fighters:  fighters,
 		Lines:     make([]Line, len(lines)),

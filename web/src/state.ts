@@ -177,3 +177,22 @@ export function monstersText(fighters: Fighter[]): string {
   const names = [...counts].map(([name, n]) => (n > 1 ? `${name} ×${n}` : name));
   return names.length > 0 ? `出沒：${names.join("、")}` : "";
 }
+
+const retreatTexts = {
+  order: "撤退回城",
+  timeout: "關卡超過時限，全隊撤退",
+  deserted: "全員離線過久，全隊撤退",
+} as const;
+
+/** 這趟結束時的結果標題；還沒結束時是空字串。eventFloor 是限時活動挑戰的關。 */
+export function resultText(battle: Pick<Battle, "ended" | "victory" | "retreat" | "floor">, eventFloor: number): string {
+  if (!battle.ended) return "";
+  if (battle.retreat) return `${retreatTexts[battle.retreat]}……本趟晶幣失去一半，素材全數帶回`;
+  if (!battle.victory) return "全滅……回城後 HP / SP 回滿";
+  return battle.floor === eventFloor ? "討伐成功！HP / SP 已回滿" : "平安回城！HP / SP 已回滿";
+}
+
+/** 隊長（單人出戰是本人）在關卡進行中可以撤退。 */
+export function canRetreat(battle: Pick<Battle, "ended" | "phase">, leader: boolean): boolean {
+  return leader && !battle.ended && battle.phase === "fight";
+}

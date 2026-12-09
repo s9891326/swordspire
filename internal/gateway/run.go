@@ -15,6 +15,7 @@ var runCodes = []struct {
 	code string
 }{
 	{battle.ErrNotResting, codeNotResting},
+	{battle.ErrNotFighting, codeNotFighting},
 	{battle.ErrTooSoon, codeTooSoon},
 	{battle.ErrTopFloor, codeTopFloor},
 	{battle.ErrNoAttacker, codeNoAttacker},
@@ -53,7 +54,7 @@ func (g *Gateway) refill(accountID int64) int {
 	return g.refills[accountID]
 }
 
-// handleRun 執行整備點的 run.mode、run.potion、run.continue、run.advance、run.return。
+// handleRun 執行整備點的 run.mode、run.potion、run.continue、run.advance、run.return，以及戰鬥中的 run.retreat。
 // 改模式與喝藥是每位角色自己的事；繼續與回城由隊長決定，單人出戰時就是本人。
 func (s *session) handleRun(ctx context.Context, req request) error {
 	w := s.current()
@@ -93,13 +94,15 @@ func (s *session) handleRun(ctx context.Context, req request) error {
 		}
 		parties := s.gateway.parties
 		if parties.Joined(s.party) && !parties.IsLeader(s.party) {
-			return s.fail(ctx, req.Seq, codeNotLeader, "只有隊長能決定繼續或回城")
+			return s.fail(ctx, req.Seq, codeNotLeader, "只有隊長能決定繼續、回城或撤退")
 		}
 		switch req.Type {
 		case typeRunContinue:
 			err = w.room.Continue(ctx)
 		case typeRunAdvance:
 			err = w.room.Advance(ctx)
+		case typeRunRetreat:
+			err = w.room.Retreat(ctx)
 		default:
 			err = w.room.Return(ctx)
 		}

@@ -333,7 +333,7 @@ export function settlementLines(s: Settlement): string[] {
   const lines = [gains.join("・"), `武器熟練度 +${s.proficiency}`];
   if ((s.lost_coins ?? 0) > 0 || (s.lost_items ?? []).length > 0) {
     const lost = [`晶幣 ${num(s.lost_coins ?? 0)}`, ...(s.lost_items ?? []).map((i) => `${i.name} ×${i.quantity}`)];
-    lines.push(`全滅，失去本趟收穫：${lost.join("・")}`);
+    lines.push(`失去本趟收穫：${lost.join("・")}`);
   }
   if (s.used.length > 0) lines.push(`消耗：${s.used.map((i) => `${i.name} ×${i.quantity}`).join("、")}`);
   if (s.levels_gained > 0) lines.push(`升到 ${s.level} 級！獲得 ${s.points_gained} 點屬性點`);

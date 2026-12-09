@@ -72,6 +72,8 @@ var (
 	ErrPotionChanged = errors.New("藥水數量已改變，請再試一次")
 	// ErrBadRefill 表示沒有這種自動補給門檻。
 	ErrBadRefill = errors.New("未知的自動補給門檻")
+	// ErrNotFighting 表示房間不在關卡進行中，不能撤退。
+	ErrNotFighting = errors.New("目前不在戰鬥中")
 )
 
 // PlayerID 是第 i 位角色（從 0 起算）在戰鬥中的 ID。
@@ -108,7 +110,8 @@ type Room struct {
 	clock     combat.Tick      // 房間累計的 tick，戰鬥與整備點都計
 	offset    combat.Tick      // 這一關開始時的 clock
 	restFor   int              // 在整備點停留的 tick 數
-	returned  bool             // 這趟是回城而不是全滅
+	returned  bool             // 這趟是回城（含撤退）而不是全滅
+	retreated string           // 這趟以撤退結束的原因，其他結束方式為空
 	chosen    map[string]combat.Mode
 	modes     map[string]combat.Mode // 目前生效的模式（戰鬥中可能被臨時改變）
 	carry     map[string]combat.Vitals
@@ -353,7 +356,7 @@ func (r *Room) stageMonsters(stage content.Stage) []string {
 }
 
 // Run 推進爬塔：每收到一個 ticks 值推進一個 tick。關卡進行中推進戰鬥，整備點只計時，
-// 這趟結束後只計算重連時限。沒有人觀看的戰鬥照常進行。
+// 這趟結束後只計算重連時限。沒有人觀看的戰鬥照常進行，但所有人離線且超過重連時限時撤退。
 // ctx 取消，或這趟結束後沒有訂閱者、也沒有角色還能接回時返回。ctx 取消時進行中的爬塔
 // 先中止並結算（見 abort）。Run 只能呼叫一次。
 func (r *Room) Run(ctx context.Context, ticks <-chan time.Time) {
@@ -377,6 +380,11 @@ func (r *Room) Run(ctx context.Context, ticks <-chan time.Time) {
 			r.expire()
 			switch r.phase {
 			case PhaseFight:
+				if r.deserted() {
+					r.retreat(ctx, RetreatDeserted)
+					r.publish(len(r.events), true)
+					break
+				}
 				r.clock++
 				r.step(ctx)
 			case PhaseRest:

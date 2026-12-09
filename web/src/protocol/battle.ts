@@ -120,8 +120,10 @@ export interface Update {
   tick: number;
   /** 這趟結束（回城或全滅）。 */
   ended: boolean;
-  /** 只在 ended 時有意義：true 是回城，false 是全滅。 */
+  /** 只在 ended 時有意義：true 是回城（含撤退），false 是全滅。 */
   victory: boolean;
+  /** 這趟以撤退結束的原因：隊長下令、關卡超過時限、全員離線過久；其他結束方式省略。 */
+  retreat?: "order" | "timeout" | "deserted";
   /** 連續推進進行中；只在 phase 是 fight 時出現。 */
   advancing?: boolean;
   fighters: Fighter[];
