@@ -118,7 +118,7 @@ func (r *Room) Return(ctx context.Context) error {
 			err = ErrNotResting
 			return
 		}
-		r.leave(ctx, true)
+		r.leave(ctx, false)
 		r.publish(len(r.events), true)
 	}); callErr != nil {
 		return callErr

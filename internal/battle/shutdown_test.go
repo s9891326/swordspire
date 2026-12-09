@@ -76,6 +76,56 @@ func TestAbortOnShutdown(t *testing.T) {
 	}
 }
 
+// 中止前武器已在進行中的關卡碎裂：作廢的關卡沒有獎勵，但碎裂照常保存，武器不會回到角色身上。
+func TestAbortKeepsBrokenWeapon(t *testing.T) {
+	c := projectContent(t)
+	rec := &recorder{}
+	hero := testHero(c, "rapier")
+	hero.Settle = rec.settle
+	hero.Weapon = &HeroWeapon{EquipmentID: 7, Name: "鐵製細劍", Durability: 1, MaxDurability: 1100, Attack: 8}
+	room, err := New(c, []Hero{hero}, rand.New(rand.NewPCG(5, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticks := make(chan time.Time)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go room.Run(ctx, ticks)
+	s := join(t, room, "mixed")
+	broken := false
+	for i := 0; i < 6000 && !broken; i++ {
+		ticks <- time.Time{}
+		flush(t, room)
+		for len(s.ch) > 0 {
+			u, ok := receive(t, s).Data.(Update)
+			if !ok {
+				continue
+			}
+			if u.Ended || u.Phase != string(PhaseFight) {
+				t.Fatalf("武器碎裂前這一關就結束了：%+v", u)
+			}
+			if len(u.Fighters) > 0 && u.Fighters[0].Weapon != nil && u.Fighters[0].Weapon.Broken {
+				broken = true
+			}
+		}
+	}
+	if !broken {
+		t.Fatal("武器沒有碎裂")
+	}
+	cancel()
+	for range s.Messages() {
+	}
+	<-room.Done()
+	got := rec.all()
+	if len(got) != 1 {
+		t.Fatalf("中止時應保存一次：%+v", got)
+	}
+	final := got[0]
+	if !final.Broken || final.EquipmentID != 7 || final.Wear != 1 || final.Reward.Coins != 0 || final.Reward.Exp != 0 || len(final.Used) != 0 || final.Hits != 0 {
+		t.Errorf("中止時的保存 = %+v", final)
+	}
+}
+
 type tickRecorder struct {
 	mu    sync.Mutex
 	count int

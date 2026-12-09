@@ -391,7 +391,7 @@ func (r *Room) Run(ctx context.Context, ticks <-chan time.Time) {
 				r.clock++
 				r.restFor++
 				if r.deserted() {
-					r.leave(ctx, true)
+					r.leave(ctx, false)
 					r.publish(len(r.events), true)
 				}
 			}
@@ -400,13 +400,13 @@ func (r *Room) Run(ctx context.Context, ticks <-chan time.Time) {
 }
 
 // abort 在伺服器關閉時安全中止這趟爬塔（NFR-10）：先前各關尚未帶回的收穫全部入帳，
-// 全隊視為回城；進行中的關卡作廢，沒有獎勵，也不扣道具與耐久。
+// 全隊視為回城；進行中的關卡作廢，沒有獎勵，也不扣道具，但武器的磨損與碎裂照常保存。
 func (r *Room) abort(ctx context.Context) {
 	if r.phase == PhaseOver {
 		return
 	}
 	slog.Info("中止爬塔", "floor", r.floor, "phase", r.phase)
-	r.leave(ctx, true)
+	r.leave(ctx, r.phase == PhaseFight)
 	r.publish(len(r.events), true)
 }
 
