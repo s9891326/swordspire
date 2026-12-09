@@ -2,9 +2,9 @@
 - id: rock_beetle
   name: 噬人花苞
   stats:
-    hp: 260
+    hp: 150
     attack: 14
-    defense: 10
+    defense: 5
   weaknesses: [blunt]
   moves:
     - skill: shell_ram
@@ -16,7 +16,7 @@
   parts:
     - id: fruit
       name: 果實
-      hp: 240
+      hp: 120
       types: [slash, pierce] # 打擊（花苞的弱點）不累積，可安全擊倒
       summon: {monster: flower_seedling, count: 1, max: 1} # 打破就引來幼株（MON-05）
       drops:

@@ -2,10 +2,12 @@ package battle
 
 import (
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
 
+	"github.com/s9891326/swordspire/internal/combat"
 	"github.com/s9891326/swordspire/internal/content"
 )
 
@@ -155,5 +157,39 @@ func TestSoloDurabilityBalance(t *testing.T) {
 	}
 	if hi > lo*1.3 {
 		t.Errorf("各武器關數差距過大：%.1f～%.1f，want 最大不超過最小的 1.3 倍", lo, hi)
+	}
+}
+
+// 前期難度（WLD-14）：第 1 層第 2～9 關，起始武器的普通攻擊每下傷害至少 minEarlyHit，
+// 打倒整關（本體加部位的 HP，含關卡倍率）所需的普通攻擊不超過 maxEarlyHits 下。
+func TestEarlyStageDamage(t *testing.T) {
+	const minEarlyHit, maxEarlyHits = 4, 60
+	c := towerContent(t)
+	for _, l := range soloEarly[1:] {
+		stage, ok := c.Rules.Tower.Stage(l.stage)
+		if !ok {
+			t.Fatalf("第 %d 關不存在", l.stage)
+		}
+		for id, w := range c.Weapons {
+			h := l.hero(c, id)
+			raw := float64(h.Attack+h.Strength*combat.StrengthWeight) * w.BasicAttack.Multiplier
+			total := 0.0
+			for _, mid := range stage.MonsterIDs {
+				m := c.Monsters[mid]
+				dmg := int(math.Round(raw)) - m.Stats.Defense
+				if dmg < minEarlyHit {
+					t.Errorf("第%d關 %s 對%s 每下 %d，want 至少 %d", l.stage, id, m.Name, dmg, minEarlyHit)
+					continue
+				}
+				hp := m.Stats.HP
+				for _, p := range m.Parts {
+					hp += p.HP
+				}
+				total += math.Ceil(float64(hp)*stage.StatScale) / float64(dmg)
+			}
+			if total > maxEarlyHits {
+				t.Errorf("第%d關 %s 需要 %.0f 下，want 不超過 %d", l.stage, id, total, maxEarlyHits)
+			}
+		}
 	}
 }
