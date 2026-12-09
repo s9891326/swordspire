@@ -67,6 +67,51 @@ func TestBuy(t *testing.T) {
 	}
 }
 
+// 徒手（武器碎裂）時買到可用武器直接裝上主手；有武器時仍放背包。
+func TestBuyAutoEquipsWhenUnarmed(t *testing.T) {
+	ctx := context.Background()
+	s, store := newShopper(t, 1000)
+	// 有武器：放背包，主手不變。
+	sheet, err := s.Buy(ctx, 1, "req-00000010", "iron_sword", 1)
+	if err != nil || sheet.Unarmed || sheet.WeaponID != "rapier" {
+		t.Fatalf("有武器時買劍 = %+v, %v", sheet, err)
+	}
+	if last := sheet.Equipment[len(sheet.Equipment)-1]; last.Slot != SlotNone {
+		t.Fatalf("有武器時新劍應在背包: %+v", last)
+	}
+	// 碎裂後徒手。
+	id := mainHandID(t, store)
+	if _, err := s.Settle(ctx, 1, Gain{WeaponID: "rapier", Wear: Wear{EquipmentID: id, Amount: 1, Broken: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if sheet, _ = s.Get(ctx, 1); !sheet.Unarmed {
+		t.Fatal("應為徒手")
+	}
+	// 買非武器不裝備。
+	if sheet, err = s.Buy(ctx, 1, "req-00000011", "leather_armor", 1); err != nil || !sheet.Unarmed {
+		t.Fatalf("買防具後 = %+v, %v", sheet, err)
+	}
+	// 買武器：自動裝上，換成該武器，並只裝第一把。
+	sheet, err = s.Buy(ctx, 1, "req-00000012", "iron_great_axe", 2)
+	if err != nil || sheet.Unarmed || sheet.MainHand == nil || sheet.WeaponID != "great_axe" || len(sheet.SkillIDs) == 0 {
+		t.Fatalf("徒手買斧 = %+v, %v", sheet, err)
+	}
+	worn := 0
+	for _, e := range store[1].Equipment {
+		if e.Slot == SlotMainHand {
+			worn++
+		}
+	}
+	if worn != 1 {
+		t.Fatalf("主手應只有 1 把，實際 %d", worn)
+	}
+	// 重送不重複扣款。
+	before := sheet.Coins
+	if sheet, err = s.Buy(ctx, 1, "req-00000012", "iron_great_axe", 2); err != nil || sheet.Coins != before {
+		t.Fatalf("重送 = %+v, %v", sheet, err)
+	}
+}
+
 func TestBuyRejected(t *testing.T) {
 	tests := []struct {
 		name, request, item string

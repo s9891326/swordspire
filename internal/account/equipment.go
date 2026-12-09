@@ -127,6 +127,13 @@ func (s *Characters) equip(c *Character, equipmentID int64, slot Slot) error {
 	case slot == SlotOffHand && def.WeaponID != c.WeaponID:
 		return &InputError{Message: "這件副手裝備不能搭配目前的武器"}
 	}
+	s.place(c, i, slot, def)
+	return nil
+}
+
+// place 把 c.Equipment[i] 放進 slot（已驗證可放），原本在該欄位的裝備退回背包；
+// 放進主手時一併換成該武器，並退回不相容的副手。
+func (s *Characters) place(c *Character, i int, slot Slot, def *content.Equipment) {
 	for j := range c.Equipment {
 		if c.Equipment[j].Slot == slot {
 			c.Equipment[j].Slot = SlotNone
@@ -134,7 +141,7 @@ func (s *Characters) equip(c *Character, equipmentID int64, slot Slot) error {
 	}
 	c.Equipment[i].Slot = slot
 	if slot != SlotMainHand {
-		return nil
+		return
 	}
 	c.WeaponID = def.WeaponID
 	for j, e := range c.Equipment {
@@ -145,5 +152,4 @@ func (s *Characters) equip(c *Character, equipmentID int64, slot Slot) error {
 			c.Equipment[j].Slot = SlotNone
 		}
 	}
-	return nil
 }

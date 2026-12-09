@@ -59,6 +59,10 @@ func (s *Characters) Buy(ctx context.Context, accountID int64, requestID, itemID
 		}
 		for range quantity {
 			c.Equipment = append(c.Equipment, newEquipment(itemID, *item.Equipment))
+			// 主手空著（徒手）時，買到的第一把武器直接裝上。
+			if _, armed := c.MainHand(); !armed && item.Equipment.Slot == content.SlotMainHand {
+				s.place(c, len(c.Equipment)-1, SlotMainHand, item.Equipment)
+			}
 		}
 		return nil
 	})
