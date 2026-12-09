@@ -15,6 +15,9 @@ const (
 	StopLowHP   = "low_hp"  // 自動補給後仍有隊員 HP 過低
 	StopTimeout = "timeout" // 有關卡超過立即結算上限
 	StopWeapon  = "weapon"  // 有隊員的武器碎裂（CRF-10）
+
+	StopWeaponLow = "weapon_low" // 有隊員的武器耐久低於警告比例（CRF-10）
+	StopBossNext  = "boss_next"  // 下一關是 BOSS，由隊長決定是否開打
 )
 
 // push 是進行中的連續推進。
@@ -90,6 +93,14 @@ func (r *Room) stopReason(p *push) string {
 	}
 	if len(r.broke) > 0 {
 		return StopWeapon
+	}
+	for _, id := range r.players {
+		if w := r.weaponView(id); w != nil && w.Low {
+			return StopWeaponLow
+		}
+	}
+	if next, ok := r.content.Rules.Tower.Stage(r.nextFloor()); ok && next.Boss {
+		return StopBossNext
 	}
 	if p.overran {
 		return StopTimeout

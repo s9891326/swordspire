@@ -179,3 +179,20 @@ func TestAdvanceStopsWhenWeaponBreaks(t *testing.T) {
 		t.Fatalf("最後一關結算 = %+v", last)
 	}
 }
+
+// 連續推進中有隊員武器耐久低於警告比例時，整備點停下並註明原因。
+func TestAdvanceStopsWhenWeaponLow(t *testing.T) {
+	c := projectContent(t)
+	c.Rules.AdvanceStages, c.Rules.StageEventChance = 5, 0
+	hero := strongHero(c, (&recorder{}).settle)
+	// 上限 1000、目前 150（15%）低於 warn_percent；單關磨損遠小於耐久，不會碎裂。
+	hero.Weapon = &HeroWeapon{EquipmentID: 7, Name: "鐵製細劍", Durability: 150, MaxDurability: 1000, Attack: 8}
+	r, ticks, s, _, _ := advanceRoom(t, c, hero, 1)
+	if err := r.Advance(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	_, im := collectRest(t, r, ticks, s)
+	if im.Advance == nil || im.Advance.Reason != StopWeaponLow || im.Advance.Stages != 1 || im.Gear.Weapon.Broken {
+		t.Fatalf("停下的整備點 = %+v %+v", im.Advance, im.Gear)
+	}
+}
