@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/s9891326/swordspire/internal/account"
 	"github.com/s9891326/swordspire/internal/party"
@@ -47,6 +48,13 @@ func TestFriendInvite(t *testing.T) {
 		t.Errorf("連線前 = %s", got)
 	}
 	leader, friend := dial(t, url), dialAs(t, url, friendToken)
+	// 握手完成時伺服器可能還沒登記好友的連線，等登記後再邀請。
+	for deadline := time.Now().Add(5 * time.Second); g.Presence(id) == account.PresenceOffline; {
+		if time.Now().After(deadline) {
+			t.Fatal("好友連線後仍為離線")
+		}
+		time.Sleep(time.Millisecond)
+	}
 
 	leader.send(`{"type":"party.create","seq":2,"data":{}}`)
 	code := leader.partyState().Party.Code
