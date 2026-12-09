@@ -71,6 +71,25 @@ func (s *Service) add(t *team, c *Client, p Profile) {
 	s.sendHistory(t, c)
 }
 
+// Refresh 更新帳號在隊伍中的角色資料（等級、武器、已解鎖的起始關），帳號不在隊伍中時無作用。
+// 隊伍在城鎮時立即廣播；戰鬥中則等回城時一併廣播。
+func (s *Service) Refresh(accountID int64, p Profile) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t := s.joined[accountID]
+	if t == nil {
+		return
+	}
+	p.Floors = slices.Clone(p.Floors)
+	t.member(accountID).profile = p
+	if !slices.Contains(s.floors(t), t.floor) {
+		t.floor = firstFloor
+	}
+	if !t.battle {
+		s.broadcast(t, "")
+	}
+}
+
 // drop 處理帳號失去連線：隊伍戰鬥中保留位置，否則離開隊伍。
 func (s *Service) drop(accountID int64) {
 	t := s.joined[accountID]
