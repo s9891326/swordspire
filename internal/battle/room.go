@@ -131,6 +131,10 @@ type Room struct {
 	summary map[string]*AdvanceSummary // 角色 ID → 停在目前整備點的連續推進彙總
 	layers  map[string]int             // 角色 ID → 已開放的層數
 	opened  map[string]int             // 角色 ID → 這次開放的新層第 1 關（全塔序號）
+	// start 是起始關，best 是這一趟通過的最高關；runLog 為 nil 時不回報這一趟。
+	start  int
+	best   int
+	runLog func(ctx context.Context, run RunLog)
 	// observer 為 nil 時不回報指標；saving 是累計花在結算存檔的時間。
 	observer Observer
 	saving   time.Duration
@@ -196,6 +200,7 @@ func New(c *content.Content, heroes []Hero, rng *rand.Rand, opts ...Option) (*Ro
 	for _, opt := range opts {
 		opt(r)
 	}
+	r.start = r.floor
 	for i, hero := range heroes {
 		id := PlayerID(i)
 		if hero.Weapon != nil {

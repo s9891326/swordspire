@@ -92,3 +92,98 @@
   color: var(--accent);
   font-size: var(--font-sm);
 }
+
+/* 排行分頁（WLD-16）：每列是一個按鈕，滑鼠移上或點一下顯示那一趟的明細。 */
+.rank-hint {
+  color: var(--muted);
+  font-size: var(--font-sm);
+}
+
+.rank-rows {
+  display: grid;
+  gap: var(--space-xs);
+  margin: var(--space-md) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rank-row {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--space-md);
+  width: 100%;
+  text-align: start;
+  font-weight: normal;
+}
+
+.rank-row:hover,
+.rank-row:focus-visible {
+  border-color: var(--accent);
+}
+
+.rank-self .rank-row {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+.rank-no {
+  color: var(--accent);
+  font-family: var(--font-title);
+  font-weight: bold;
+  text-align: end;
+}
+
+.rank-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank-level,
+.rank-size {
+  color: var(--muted);
+  font-size: var(--font-sm);
+}
+
+.rank-tip {
+  position: fixed;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  width: max-content;
+  max-width: min(20rem, 90vw);
+  padding: var(--space-md) var(--space-lg);
+  background: var(--bg);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-md);
+  font-size: var(--font-sm);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.rank-tip span {
+  color: var(--muted);
+}
+
+/* 窄畫面：等級與隊伍人數排到名稱下一行。 */
+@media (max-width: 40rem) {
+  .rank-row {
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+
+  .rank-level,
+  .rank-size {
+    grid-row: 2;
+  }
+
+  .rank-level {
+    grid-column: 2;
+  }
+
+  .rank-size {
+    grid-column: 3;
+  }
+}

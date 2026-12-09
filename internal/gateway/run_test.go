@@ -1,11 +1,14 @@
 package gateway
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
+	"github.com/s9891326/swordspire/internal/account"
 	"github.com/s9891326/swordspire/internal/battle"
 	"github.com/s9891326/swordspire/internal/party"
 )
@@ -151,5 +154,50 @@ func TestInRun(t *testing.T) {
 	})
 	if g.InRun(id) {
 		t.Error("回城後不該算爬塔中")
+	}
+}
+
+// runLog 記錄閘道交給排行榜的爬塔紀錄。
+type runLog struct {
+	mu   sync.Mutex
+	runs []account.TowerRun
+}
+
+func (l *runLog) Record(_ context.Context, run account.TowerRun) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.runs = append(l.runs, run)
+	return nil
+}
+
+// 一趟結束時把隊員的帳號與武器交給排行榜（WLD-16）。
+func TestRunRecorded(t *testing.T) {
+	c := projectContent(t)
+	c.Rules.StageEventChance = 0
+	logs := &runLog{}
+	opts := fast
+	opts.Runs = logs
+	_, url := serveWith(t, c, newFakeCharacters(c), opts)
+	client := dial(t, url)
+	client.autoReturn = false
+
+	client.send(`{"type":"battle.start","seq":1,"data":{}}`)
+	client.snapshot()
+	client.untilRest()
+	client.send(`{"type":"run.return","seq":2,"data":{}}`)
+	client.until(func(m message) bool {
+		var u battle.Update
+		return m.Type == battle.TypeEvents && json.Unmarshal(m.Data, &u) == nil && u.Ended
+	})
+
+	logs.mu.Lock()
+	defer logs.mu.Unlock()
+	if len(logs.runs) != 1 {
+		t.Fatalf("紀錄 = %+v，want 1 筆", logs.runs)
+	}
+	run := logs.runs[0]
+	if run.StartFloor != 1 || run.BestFloor != 1 || run.EndFloor != 1 || run.Wiped || len(run.Members) != 1 ||
+		run.Members[0].AccountID == 0 || run.Members[0].Name == "" || run.Members[0].Weapon == "" {
+		t.Errorf("紀錄 = %+v", run)
 	}
 }

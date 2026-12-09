@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"log/slog"
 	"maps"
 	"math/rand/v2"
 	"slices"
@@ -40,16 +41,35 @@ func loggable(heroes []battle.Hero) []battle.Hero {
 	return out
 }
 
-// newRoom 以新的隨機種子建立戰鬥房間。
-func (g *Gateway) newRoom(heroes []battle.Hero, floor int) (*battle.Room, [2]uint64, error) {
+// newRoom 以新的隨機種子建立戰鬥房間；accounts 是各角色的帳號，與 heroes 同順序。
+func (g *Gateway) newRoom(heroes []battle.Hero, accounts []int64, floor int) (*battle.Room, [2]uint64, error) {
 	seeds := [2]uint64{rand.Uint64(), rand.Uint64()}
 	start := battle.WithFloor(floor)
 	if floor == content.EventFloor {
 		start = battle.WithEventBoss()
 	}
-	room, err := battle.New(g.content, heroes, rand.New(rand.NewPCG(seeds[0], seeds[1])),
-		start, battle.WithObserver(g.opts.Metrics), g.instant())
+	opts := []battle.Option{start, battle.WithObserver(g.opts.Metrics), g.instant()}
+	if g.opts.Runs != nil {
+		opts = append(opts, battle.WithRunLog(g.logRun(accounts)))
+	}
+	room, err := battle.New(g.content, heroes, rand.New(rand.NewPCG(seeds[0], seeds[1])), opts...)
 	return room, seeds, err
+}
+
+// logRun 把一趟爬塔交給排行榜保存（WLD-16）；失敗只寫日誌，不影響結算。
+func (g *Gateway) logRun(accounts []int64) func(context.Context, battle.RunLog) {
+	return func(ctx context.Context, log battle.RunLog) {
+		run := account.TowerRun{StartFloor: log.Start, BestFloor: log.Best, EndFloor: log.End, Wiped: log.Wiped}
+		for i, m := range log.Members {
+			if i >= len(accounts) {
+				break
+			}
+			run.Members = append(run.Members, account.RunMember{AccountID: accounts[i], Name: m.Name, Weapon: m.Weapon, WeaponKind: m.Kind})
+		}
+		if err := g.opts.Runs.Record(ctx, run); err != nil {
+			slog.Error("保存爬塔紀錄失敗", "error", err)
+		}
+	}
 }
 
 // run 啟動房間；成員需先用 watch 訂閱。finished 非 nil 時在分出勝負或房間結束後呼叫一次。

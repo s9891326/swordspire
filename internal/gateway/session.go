@@ -150,7 +150,7 @@ func (s *session) startBattle(ctx context.Context, req request) error {
 	}
 
 	hero := s.gateway.hero(s.accountID, sheet)
-	room, seeds, err := s.gateway.newRoom([]battle.Hero{hero}, floor)
+	room, seeds, err := s.gateway.newRoom([]battle.Hero{hero}, []int64{s.accountID}, floor)
 	if err != nil {
 		slog.Error("建立戰鬥失敗", "error", err)
 		return s.fail(ctx, req.Seq, codeInternal, "無法開始戰鬥")

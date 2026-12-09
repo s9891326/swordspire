@@ -148,6 +148,7 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 		}
 		if victory && !event {
 			results[i].Cleared = r.floor
+			r.best = max(r.best, r.floor)
 			results[i].Unlocks = r.content.Rules.Tower.Unlocks(r.floor) // 所有參戰者都解鎖，倒地的也算
 			r.noteOpened(id, results[i].Unlocks)
 		}
@@ -199,9 +200,9 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 			r.noteLoss(id)
 		}
 		r.push = nil
-		r.finishRun(false)
+		r.finishRun(ctx, false)
 	case event:
-		r.finishRun(true)
+		r.finishRun(ctx, true)
 	case r.deserted():
 		r.leave(ctx, true)
 	default:
@@ -246,14 +247,40 @@ func (r *Room) leave(ctx context.Context, returned bool) {
 	}
 	r.save(ctx, results, true)
 	clear(r.drunk)
-	r.finishRun(returned)
+	r.finishRun(ctx, returned)
 }
 
 // finishRun 結束這趟。先關閉再廣播：收到結束訊息的訂閱者一定看得到 Over 已關閉，
 // 結算在這之前完成，下一趟讀到的是更新後的角色。
-func (r *Room) finishRun(returned bool) {
+func (r *Room) finishRun(ctx context.Context, returned bool) {
+	if r.runLog != nil && r.floor != content.EventFloor {
+		// 在改階段之前取武器：全滅時看引擎的即時耐久，碎裂的武器記為拳頭。
+		run := r.runRecord(!returned)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
+		r.runLog(ctx, run)
+		cancel()
+	}
 	r.phase, r.returned = PhaseOver, returned
 	close(r.over)
+}
+
+// runRecord 整理這一趟的排行紀錄。
+func (r *Room) runRecord(wiped bool) RunLog {
+	run := RunLog{Start: r.start, Best: r.best, End: r.best, Wiped: wiped, Members: make([]RunMember, 0, len(r.players))}
+	if wiped {
+		run.End = r.floor
+	}
+	for i, id := range r.players {
+		m := RunMember{Name: r.heroes[i].Name}
+		if w := r.weaponView(id); w != nil {
+			m.Weapon, m.Kind = w.Name, w.Kind
+		} else {
+			weapon := r.content.Weapons[r.heroes[i].WeaponID].Name
+			m.Weapon, m.Kind = weapon, weapon
+		}
+		run.Members = append(run.Members, m)
+	}
+	return run
 }
 
 // noteLoss 在全滅時把失去的晶幣與素材記在這趟的結算上。

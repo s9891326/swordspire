@@ -146,15 +146,15 @@ func (s *session) depart(ctx context.Context, req request) error {
 		heroes[i] = s.gateway.hero(m.AccountID, sheet)
 		heroes[i].Mode = m.Mode
 	}
-	room, seeds, err := s.gateway.newRoom(heroes, departure.Floor)
+	accounts := make([]int64, len(departure.Members))
+	for i, m := range departure.Members {
+		accounts[i] = m.AccountID
+	}
+	room, seeds, err := s.gateway.newRoom(heroes, accounts, departure.Floor)
 	if err != nil {
 		departure.Abort()
 		slog.Error("建立戰鬥失敗", "error", err)
 		return s.fail(ctx, req.Seq, codeInternal, "無法開始戰鬥")
-	}
-	accounts := make([]int64, len(departure.Members))
-	for i, m := range departure.Members {
-		accounts[i] = m.AccountID
 	}
 	// 離線的成員不訂閱房間，角色仍參戰並結算。
 	for i, member := range s.gateway.startTrip(room, accounts) {
