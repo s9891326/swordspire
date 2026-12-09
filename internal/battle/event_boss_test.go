@@ -103,7 +103,7 @@ func TestEventBossRun(t *testing.T) {
 // 活動魔王套用單人倍率與人數縮放。
 func TestEventBossScaling(t *testing.T) {
 	c := towerContent(t)
-	for _, tt := range []struct{ members, hp int }{{1, 9100}, {4, 104000}} {
+	for _, tt := range []struct{ members, hp int }{{1, 18200}, {4, 72800}} {
 		heroes := recommendedParty(c)[:tt.members]
 		room, err := New(c, heroes, rand.New(rand.NewPCG(1, 1)), WithEventBoss())
 		if err != nil {

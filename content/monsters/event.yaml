@@ -3,7 +3,7 @@
   name: 霜夜背誓者
   solo: {hp: 0.35, attack: 0.4}
   stats:
-    hp: 26000
+    hp: 52000
     attack: 60
     defense: 10
   weaknesses: [blunt]

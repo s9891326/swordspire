@@ -23,7 +23,7 @@ type Monster struct {
 	LastHitDrop *Drop
 	// FleeAfter 大於 0 時，這隻怪物在戰鬥到這個 tick 仍存活就逃跑（MON-06）。
 	FleeAfter int
-	// Solo 非 nil 時，隊伍人數未滿 PartyScaling.FullParty 的怪物另外削弱（WLD-14）。
+	// Solo 非 nil 時，怪物的 HP 固定乘上 Solo.HP，隊伍人數未滿 PartyScaling.FullParty 時攻擊另外削弱（WLD-14）。
 	Solo *Solo
 }
 
