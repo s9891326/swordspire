@@ -1,10 +1,17 @@
 // 整備點畫面：本趟收穫、自己的模式，隊長可按繼續或回城。操作只送出意圖。
+import { storage } from "./app.ts";
 import { gearLines, restLines } from "./character.ts";
 import { byId, make, reveal } from "./dom.ts";
-import type { BattleMode, Fighter, Intermission } from "./protocol.ts";
+import { loadSpareSort, saveSpareSort } from "./preference.ts";
+import type { BattleMode, Fighter, Intermission, Spare } from "./protocol.ts";
+import { isSpareSort, sortSpares, spareDurability, spareSorts, spareTag } from "./spares.ts";
 import { progressName, stageName } from "./tower.ts";
 
 type Send = (type: string, data: object) => void;
+
+let spareSort = loadSpareSort(storage);
+/** 最近一次畫出的整備點，換排序時用它重畫清單。 */
+let shown: { rest: Intermission; connected: boolean } | null = null;
 
 /** 綁定整備點的固定操作，只需呼叫一次。 */
 export function bindRest(send: Send): void {
@@ -19,6 +26,15 @@ export function bindRest(send: Send): void {
   byId("rest-spares").addEventListener("click", (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-equipment]");
     if (button) send("run.equip", { equipment_id: Number(button.dataset.equipment), slot: button.dataset.slot });
+  });
+  const sort = byId<HTMLSelectElement>("rest-spare-sort");
+  sort.replaceChildren(...spareSorts.map((s) => new Option(s.label, s.value)));
+  sort.value = spareSort;
+  sort.addEventListener("change", () => {
+    if (!isSpareSort(sort.value)) return;
+    spareSort = sort.value;
+    saveSpareSort(storage, spareSort);
+    if (shown) renderGear(shown.rest, shown.connected);
   });
   const gearBox = byId<HTMLDialogElement>("rest-gear-box");
   byId("rest-gear-open").addEventListener("click", () => gearBox.showModal());
@@ -47,6 +63,7 @@ export interface RestView {
 
 /** 整備點的裝備：目前的武器與耐久，以及背包裡可以換上的主手武器與副手。 */
 function renderGear(rest: Intermission, connected: boolean): void {
+  shown = { rest, connected };
   const gear = rest.gear;
   byId("rest-gear-open").hidden = !gear;
   if (!gear) {
@@ -55,19 +72,29 @@ function renderGear(rest: Intermission, connected: boolean): void {
     return;
   }
   byId("rest-gear").replaceChildren(...gearLines(gear).map((line) => make("li", gear.weapon.low || gear.weapon.broken ? "low" : "", line)));
-  const spares = gear.spares.map((s) => {
-    const item = make("li", "spare");
-    const durability = s.max_durability > 0 ? `　耐久 ${s.durability}／${s.max_durability}` : "";
-    item.append(make("span", "", `${s.slot === "main_hand" ? "主手" : "副手"}：${s.name}${durability}　攻擊 ${s.attack}・防禦 ${s.defense}`));
-    const button = make("button", "", "換上") as HTMLButtonElement;
-    button.type = "button";
-    button.dataset.equipment = String(s.equipment_id);
-    button.dataset.slot = s.slot;
-    button.disabled = !connected;
-    item.append(button);
-    return item;
-  });
-  byId("rest-spares").replaceChildren(...(spares.length > 0 ? spares : [make("li", "", "背包裡沒有可換的武器或副手（本趟收穫要回城後才能使用）。")]));
+  const spares = sortSpares(gear.spares, spareSort).map((s) => spareRow(s, connected));
+  (byId("rest-spare-sort").parentElement as HTMLElement).hidden = spares.length < 2;
+  byId("rest-spares").replaceChildren(...(spares.length > 0 ? spares : [make("li", "empty", "背包裡沒有可換的武器或副手（本趟收穫要回城後才能使用）。")]));
+}
+
+/** 可換上清單的一列：名稱與種類、攻擊、防禦、耐久、換上。 */
+function spareRow(s: Spare, connected: boolean): HTMLElement {
+  const item = make("li", "spare");
+  const title = make("span", "spare-name");
+  title.append(make("strong", "", s.name), make("span", "tag", spareTag(s)));
+  const stat = (label: string, value: string) => {
+    const cell = make("span", "stat");
+    cell.append(make("small", "", label), make("span", "", value));
+    return cell;
+  };
+  const button = make("button", "", "換上") as HTMLButtonElement;
+  button.type = "button";
+  button.dataset.equipment = String(s.equipment_id);
+  button.dataset.slot = s.slot;
+  button.disabled = !connected;
+  button.setAttribute("aria-label", `換上${s.name}`);
+  item.append(title, stat("攻擊", String(s.attack)), stat("防禦", String(s.defense)), stat("耐久", spareDurability(s)), button);
+  return item;
 }
 
 /** 重畫整備點；不在整備點時隱藏。 */

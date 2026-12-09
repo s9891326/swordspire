@@ -327,8 +327,15 @@
           <ul id="rest-haul" aria-label="本趟收穫"></ul>
           <dialog id="rest-gear-box" aria-labelledby="rest-gear-title">
             <h4 id="rest-gear-title">裝備</h4>
-            <ul id="rest-gear" aria-label="目前的裝備"></ul>
-            <ul id="rest-spares" aria-label="可換上的武器"></ul>
+            <section class="gear-now" aria-labelledby="rest-gear-now-title">
+              <h5 id="rest-gear-now-title">目前裝備</h5>
+              <ul id="rest-gear"></ul>
+            </section>
+            <div class="gear-head">
+              <h5 id="rest-spares-title">可換上</h5>
+              <label>排序 <select id="rest-spare-sort"></select></label>
+            </div>
+            <ul id="rest-spares" aria-labelledby="rest-spares-title"></ul>
             <button id="rest-gear-close" type="button">關閉</button>
           </dialog>
           <div class="rest-options">

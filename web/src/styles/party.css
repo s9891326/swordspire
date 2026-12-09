@@ -90,7 +90,8 @@
 }
 
 #rest-gear-box {
-  min-width: min(28rem, 92vw);
+  width: min(36rem, 92vw);
+  max-height: 85vh;
   padding: var(--space-lg);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -100,6 +101,11 @@
 
 #rest-gear-box::backdrop {
   background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+
+#rest-gear-box[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 #rest-gear-box h4 {
@@ -116,6 +122,7 @@
 }
 
 #rest-gear-close {
+  align-self: flex-start;
   margin-top: var(--space-md);
 }
 
