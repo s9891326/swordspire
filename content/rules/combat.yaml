@@ -10,6 +10,8 @@
   auto_refill_percents: [50, 70, 90] # 整備點自動補給可選的 HP 門檻（%），另有「關閉」
   advance_stages: 10 # 整備點「連續推進」最多打幾關
   advance_min_hp_ratio: 0.35 # 連續推進中，自動補給後有隊員 HP 低於上限的這個比例就停下
+  stage_time_limit: 9000 # 一關最多進行的 tick（15 分鐘），滿了仍未分出勝負即強制撤退
+  retreat_coin_ratio: 0.5 # 撤退（隊長下令、超時、全員離線）時本趟晶幣保留的比例，素材全部保留
   revive_hp_ratio: 0.3 # 過關後倒地角色起身的 HP 比例
   stage_event_chance: 0.5 # 過關進整備點時觸發關卡間事件的機率（事件在 content/events/）
   break_duration: 30 # 攻擊被招架後的破綻時間

@@ -201,3 +201,39 @@ func TestRunRecorded(t *testing.T) {
 		t.Errorf("紀錄 = %+v", run)
 	}
 }
+
+// 戰鬥中隊長撤退：這趟結束並註明撤退，角色可立刻再出戰；整備點不能撤退。
+func TestRunRetreat(t *testing.T) {
+	c := projectContent(t)
+	wolf := c.Monsters["gray_wolf"]
+	wolf.Stats.HP, wolf.Stats.Attack = 1_000_000_000, 0 // 雙方都打不倒對方
+	c.Monsters["gray_wolf"] = wolf
+	_, url := serveWith(t, c, newFakeCharacters(c), slowTicks)
+	client := dial(t, url)
+	client.autoReturn = false
+
+	client.send(`{"type":"run.retreat","seq":1,"data":{}}`)
+	client.wantError(1, codeNoBattle)
+	client.send(`{"type":"battle.start","seq":2,"data":{}}`)
+	client.snapshot()
+	client.send(`{"type":"run.retreat","seq":3,"data":{"x":1}}`)
+	client.wantError(3, codeInvalidData)
+	client.send(`{"type":"run.retreat","seq":4,"data":{}}`)
+	var end battle.Update
+	client.until(func(m message) bool {
+		if m.Type != battle.TypeEvents {
+			return false
+		}
+		if err := json.Unmarshal(m.Data, &end); err != nil {
+			t.Fatal(err)
+		}
+		return end.Ended
+	})
+	if !end.Victory || end.Retreat != battle.RetreatOrder || end.Settlement == nil {
+		t.Fatalf("撤退後 = %+v", end)
+	}
+	client.send(`{"type":"run.retreat","seq":5,"data":{}}`)
+	client.wantError(5, codeNotFighting)
+	client.send(`{"type":"battle.start","seq":6,"data":{}}`)
+	client.snapshot()
+}

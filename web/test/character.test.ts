@@ -124,7 +124,7 @@ test("全滅時列出失去的收穫", () => {
   const lines = settlementLines({
     ...settlement, coins: 6, items: [], lost_coins: 6, lost_items: [{ name: "狼皮", quantity: 2 }],
   });
-  assert.ok(lines.includes("全滅，失去本趟收穫：晶幣 6・狼皮 ×2"), lines.join("\n"));
+  assert.ok(lines.includes("失去本趟收穫：晶幣 6・狼皮 ×2"), lines.join("\n"));
 });
 
 test("整備點只列升級與尚未帶回的收穫，不列經驗", () => {

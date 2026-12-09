@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadRefill, loadStyle, saveRefill, saveStyle } from "../src/preference.ts";
 import type { Fighter, Line, Snapshot } from "../src/protocol.ts";
-import { applyMessage, cardFighters, continueDelayMs, partText, percent, secondsLeft, statusText, telegraphs } from "../src/state.ts";
+import { applyMessage, canRetreat, cardFighters, continueDelayMs, partText, percent, resultText, secondsLeft, statusText, telegraphs } from "../src/state.ts";
 
 const hero: Fighter = {
   id: "p1", name: "冒險者", team: "players",
@@ -154,4 +154,22 @@ test("卡片顯示：戰鬥中照實顯示，打完後只保留倒地，整趟�
 
   const over = cardFighters({ ...base, phase: "over", ended: true });
   assert.deepEqual(over.map((f) => [f.hp, f.sp, statusText(f)]), [[200, 100, ""], [200, 100, "倒地"], [0, 0, "倒地"]]);
+});
+
+test("結果標題：回城、全滅、活動討伐與三種撤退", () => {
+  const over = { ended: true, victory: true, floor: 3 };
+  assert.equal(resultText({ ...over, ended: false }, -1), "");
+  assert.equal(resultText(over, -1), "平安回城！HP / SP 已回滿");
+  assert.equal(resultText({ ...over, floor: -1 }, -1), "討伐成功！HP / SP 已回滿");
+  assert.equal(resultText({ ...over, victory: false }, -1), "全滅……回城後 HP / SP 回滿");
+  assert.match(resultText({ ...over, retreat: "order" }, -1), /^撤退回城……本趟晶幣失去一半/);
+  assert.match(resultText({ ...over, retreat: "timeout" }, -1), /^關卡超過時限，全隊撤退/);
+  assert.match(resultText({ ...over, retreat: "deserted" }, -1), /^全員離線過久，全隊撤退/);
+});
+
+test("只有隊長在關卡進行中可以撤退", () => {
+  assert.equal(canRetreat({ ended: false, phase: "fight" }, true), true);
+  assert.equal(canRetreat({ ended: false, phase: "fight" }, false), false);
+  assert.equal(canRetreat({ ended: false, phase: "rest" }, true), false);
+  assert.equal(canRetreat({ ended: true, phase: "over" }, true), false);
 });

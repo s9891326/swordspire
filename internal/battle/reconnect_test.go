@@ -28,12 +28,19 @@ func reconnectRoom(t *testing.T) (r *Room, ticks chan time.Time, abandoned chan 
 	return r, ticks, abandoned
 }
 
+// advance 推進 n 個 tick；房間在途中結束時停止。
 func advance(t *testing.T, r *Room, ticks chan time.Time, n int) {
 	t.Helper()
 	for range n {
-		ticks <- time.Time{}
+		select {
+		case ticks <- time.Time{}:
+		case <-r.Done():
+			return
+		}
 	}
-	flush(t, r)
+	if err := r.do(context.Background(), func() {}); err != nil && !errors.Is(err, ErrClosed) {
+		t.Fatal(err)
+	}
 }
 
 func leave(t *testing.T, r *Room, s *Subscriber) bool {
@@ -52,8 +59,9 @@ func TestReconnectWindow(t *testing.T) {
 	}{
 		"立即":        {0, nil},
 		"最後一個 tick": {testWindow - 1, nil},
-		"剛超過":       {testWindow, ErrGone},
-		"超過很久":      {testWindow * 3, ErrGone},
+		// 全員離線超過時限：戰鬥中撤退，房間關閉。
+		"剛超過":  {testWindow, ErrClosed},
+		"超過很久": {testWindow * 3, ErrClosed},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

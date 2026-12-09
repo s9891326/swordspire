@@ -73,6 +73,12 @@
   column-gap: var(--space-lg);
 }
 
+#battle-retreat {
+  margin-left: auto;
+  border-color: var(--enemy);
+  color: var(--enemy);
+}
+
 #floor {
   color: var(--accent);
   font-family: var(--font-title);

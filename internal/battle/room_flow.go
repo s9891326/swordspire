@@ -98,6 +98,8 @@ func (r *Room) advance(ctx context.Context) {
 	}
 	if winner, ended := r.battle.Outcome(); ended {
 		r.endStage(ctx, winner == playerTeam)
+	} else if r.clock-r.offset >= combat.Tick(r.content.Rules.StageTimeLimit) {
+		r.retreat(ctx, RetreatTimeout)
 	}
 }
 
@@ -328,4 +330,36 @@ func (r *Room) save(ctx context.Context, results []Result, force bool) []*Settle
 		r.total[id].merge(*saved[i])
 	}
 	return saved
+}
+
+// 撤退（Update.Retreat）的原因。
+const (
+	RetreatOrder    = "order"    // 隊長在戰鬥中下令撤退
+	RetreatTimeout  = "timeout"  // 這一關進行滿 stage_time_limit 仍未分出勝負
+	RetreatDeserted = "deserted" // 戰鬥中所有人離線且超過重連時限
+)
+
+// retreat 在關卡進行中讓全隊撤退，這趟結束：進行中的關卡作廢，沒有經驗與掉落，
+// 但已用掉的道具、武器磨損與命中熟練度照常結算；本趟收穫的素材全部帶回，
+// 晶幣只保留 retreat_coin_ratio（捨去小數），失去的部分記在結算上。
+func (r *Room) retreat(ctx context.Context, reason string) {
+	results := make([]Result, len(r.players))
+	kept := make([]int, len(r.players))
+	tallies := combat.Tallies(r.events[r.stageFrom:])
+	for i, id := range r.players {
+		kept[i] = int(float64(r.haul[id].Coins) * r.content.Rules.RetreatCoinRatio)
+		results[i] = Result{Hits: r.hits[id], Used: r.spent(id), Tally: tallies[id],
+			Reward: combat.Reward{Coins: kept[i], Items: r.haul[id].Items}}
+		r.noteWear(id, &results[i])
+	}
+	r.save(ctx, results, true)
+	for i, id := range r.players {
+		if total := r.total[id]; total != nil {
+			total.LostCoins = r.haul[id].Coins - kept[i]
+		}
+	}
+	clear(r.drunk)
+	r.push = nil
+	r.retreated = reason
+	r.finishRun(ctx, true)
 }

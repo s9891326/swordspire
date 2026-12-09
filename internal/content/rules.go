@@ -34,6 +34,10 @@ type CombatRules struct {
 	// AdvanceMinHP 倍時提前停下。
 	AdvanceStages int
 	AdvanceMinHP  float64
+	// StageTimeLimit 是一關最多進行的 tick 數，滿了仍未分出勝負即強制撤退。
+	StageTimeLimit int
+	// RetreatCoinRatio 是撤退時本趟晶幣保留的比例，素材全部保留。
+	RetreatCoinRatio float64
 	// StageEventChance 是過關進整備點時觸發關卡間事件的機率；0 代表沒有事件。
 	StageEventChance float64
 	Switch           SwitchRules
@@ -186,6 +190,8 @@ func parseCombatRules(o *object, c *Content) CombatRules {
 	r.RefillPercents = parseRefillPercents(o, "auto_refill_percents")
 	r.AdvanceStages = o.integer("advance_stages", 1)
 	r.AdvanceMinHP = o.chance("advance_min_hp_ratio")
+	r.StageTimeLimit = o.integer("stage_time_limit", 1)
+	r.RetreatCoinRatio = o.chance("retreat_coin_ratio")
 	if o.has("stage_event_chance") {
 		r.StageEventChance = o.chance("stage_event_chance")
 	}
