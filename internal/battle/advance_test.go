@@ -115,17 +115,18 @@ func TestAdvanceStops(t *testing.T) {
 		cleared, count int
 		reason         string
 	}{
-		{"打倒 BOSS", 1, false, 10, 8 + 1, StopBoss},
-		{"本層最後一關", 98, false, 100, 2, StopTop},
+		{"打倒 BOSS", 9, false, 10, 1, StopBoss},
+		{"BOSS 關前停下", 1, false, 9, 8, StopBossNext},
+		{"本層最後一關", 99, false, 100, 1, StopTop},
 		{"HP 過低", 1, true, 2, 1, StopLowHP},
-		{"滿指定關數", 11, false, 19, 8, StopDone},
+		{"滿指定關數", 11, false, 18, 7, StopDone},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c := projectContent(t)
 			c.Rules.AdvanceStages, c.Rules.StageEventChance = 20, 0
 			if tt.reason == StopDone {
-				c.Rules.AdvanceStages = 8
+				c.Rules.AdvanceStages = 7
 			}
 			if tt.trap {
 				c.Rules.StageEventChance, c.Events = 1, pit

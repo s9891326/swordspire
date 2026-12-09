@@ -357,6 +357,8 @@ const stopReasons = {
   low_hp: "有隊員 HP 過低",
   timeout: "戰鬥拖得太久",
   weapon: "有武器碎裂了",
+  weapon_low: "有隊員武器耐久過低",
+  boss_next: "下一關是 BOSS，由隊長決定是否開打",
 };
 
 /** 整備點的裝備：目前的武器與耐久、副手。 */

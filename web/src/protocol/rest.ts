@@ -49,7 +49,7 @@ export interface GearView {
 
 export interface AdvanceSummary {
   stages: number;
-  reason: "done" | "boss" | "top" | "low_hp" | "timeout" | "weapon";
+  reason: "done" | "boss" | "top" | "low_hp" | "timeout" | "weapon" | "weapon_low" | "boss_next";
   /** 期間增加的本趟收穫。 */
   coins: number;
   items: { name: string; quantity: number }[];
