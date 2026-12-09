@@ -9,17 +9,90 @@
   color: var(--warning);
   font-weight: 600;
 }
-#rest-spares {
-  list-style: none;
-  padding: 0;
+
+/* 整備點裝備（UI-21）：目前裝備區塊、排序列、對齊的可換清單。 */
+#rest-gear-box .gear-now {
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
 }
-#rest-spares .spare {
+#rest-gear-box h5 {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--font-sm);
+  color: var(--muted);
+}
+#rest-gear-box .gear-head {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-md);
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-xs) 0;
+  margin-top: var(--space-lg);
+  padding-bottom: var(--space-sm);
+  border-bottom: 1px solid var(--border);
+}
+#rest-gear-box .gear-head h5 {
+  margin: 0;
+}
+#rest-gear-box .gear-head label {
+  font-size: var(--font-sm);
+  color: var(--muted);
+}
+#rest-spares {
+  list-style: none;
+  padding: 0;
+  overflow-y: auto;
+  min-height: 0;
+}
+#rest-spares .spare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, 3.5rem) 6.5rem auto;
+  gap: var(--space-md);
+  align-items: center;
+  padding: var(--space-sm) var(--space-xs);
+  border-bottom: 1px solid var(--border);
+}
+#rest-spares .spare:nth-child(even) {
+  background: color-mix(in srgb, var(--bg) 45%, transparent);
+}
+#rest-spares .spare-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+#rest-spares .spare-name strong {
+  overflow-wrap: anywhere;
+}
+#rest-spares .tag {
+  font-size: var(--font-xs);
+  color: var(--muted);
+}
+#rest-spares .stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+#rest-spares .stat small {
+  font-size: var(--font-xs);
+  color: var(--muted);
+}
+#rest-spares .empty {
+  padding: var(--space-md) 0;
+  color: var(--muted);
+}
+@media (max-width: 40rem) {
+  #rest-spares .spare {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  }
+  #rest-spares .spare-name {
+    grid-column: 1 / -1;
+  }
+  #rest-spares .stat {
+    align-items: flex-start;
+  }
 }
 
 /* 鎖定：格子右上角的鎖頭；鎖定的格子換成亮框。 */
@@ -43,4 +116,8 @@
   align-items: center;
   gap: var(--space-md);
   margin: var(--space-md) 0;
+}
+#rest-gear-box .gear-now ul {
+  list-style: none;
+  padding: 0;
 }

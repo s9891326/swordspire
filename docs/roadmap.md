@@ -170,6 +170,7 @@
 | T65 | 戰鬥視覺回饋：受擊閃爍、浮動傷害、破綻倒數、手機戰報高度 | UI-17 | T64 | [#132](https://github.com/s9891326/swordspire/issues/132) ✅ |
 | T66 | 主要按鈕強調與建立角色武器卡片 | UI-18、UI-19 | T64 | [#134](https://github.com/s9891326/swordspire/issues/134) ✅ |
 | T67 | 城鎮動線：引導摘要、出發分頁優先、出發頁精簡、配點按鈕 | UI-20 | T66 | [#136](https://github.com/s9891326/swordspire/issues/136) ✅ |
+| T68 | 整備點裝備排序與版面 | UI-21 | T67 | [#138](https://github.com/s9891326/swordspire/issues/138) ✅ |
 
 ## P2（暫不排程）
 

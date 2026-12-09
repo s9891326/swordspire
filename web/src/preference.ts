@@ -2,6 +2,7 @@
 
 import type { LogFilter } from "./report.ts";
 import type { SoundSettings } from "./sound.ts";
+import { isSpareSort, type SpareSort } from "./spares.ts";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 
@@ -11,6 +12,7 @@ const STYLE_KEY = "swordspire.report-style";
 const REFILL_KEY = "swordspire.auto-refill";
 const GUIDE_KEY = "swordspire.guide-open";
 const FILTER_KEY = "swordspire.log-filter";
+const SPARE_SORT_KEY = "swordspire.spare-sort";
 
 export function loadStyle(store: () => Store, fallback: string): string {
   try {
@@ -97,6 +99,24 @@ export function loadFilter(store: () => Store): LogFilter {
 export function saveFilter(store: () => Store, filter: LogFilter): void {
   try {
     store().setItem(FILTER_KEY, filter);
+  } catch {
+    // 只影響下次開啟時的預設值。
+  }
+}
+
+/** 整備點裝備的排序方式；沒有記錄或內容不合時是攻擊高到低。 */
+export function loadSpareSort(store: () => Store): SpareSort {
+  try {
+    const saved = store().getItem(SPARE_SORT_KEY);
+    return isSpareSort(saved) ? saved : "attack";
+  } catch {
+    return "attack";
+  }
+}
+
+export function saveSpareSort(store: () => Store, sort: SpareSort): void {
+  try {
+    store().setItem(SPARE_SORT_KEY, sort);
   } catch {
     // 只影響下次開啟時的預設值。
   }
