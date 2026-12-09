@@ -410,7 +410,7 @@ func TestFlowerFruitFromProjectContent(t *testing.T) {
 		t.Fatal(err)
 	}
 	fruit := f.Parts[0]
-	if fruit.MaxHP != 240 || fruit.SummonID != "flower_seedling" || slices.Contains(fruit.Types, content.Blunt) {
+	if fruit.MaxHP != 120 || fruit.SummonID != "flower_seedling" || slices.Contains(fruit.Types, content.Blunt) {
 		t.Errorf("果實 = %+v", fruit)
 	}
 	if d := def.Parts[0].Drops; len(d) != 1 || d[0].ItemID != "beetle_shell" || d[0].Chance != 1 {

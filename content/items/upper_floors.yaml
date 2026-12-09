@@ -1,6 +1,6 @@
 # 短刀、長槍的起始武器，以及第 6～15 層的素材與裝備。
-- {id: iron_dagger, name: 鐵製短刀, description: 便於貼身出手的鐵短刀。, price: 120, sell_price: 40, kind: equipment, equipment: {slot: main_hand, weapon: dagger, durability: 2500, attack: 8, defense: 0, strength: 0, agility: 0}}
-- {id: iron_spear, name: 鐵製長槍, description: 鐵槍頭配上硬木槍桿。, price: 120, sell_price: 40, kind: equipment, equipment: {slot: main_hand, weapon: spear, durability: 900, attack: 8, defense: 0, strength: 0, agility: 0}}
+- {id: iron_dagger, name: 鐵製短刀, description: 便於貼身出手的鐵短刀。, price: 120, sell_price: 40, kind: equipment, equipment: {slot: main_hand, weapon: dagger, durability: 1550, attack: 8, defense: 0, strength: 0, agility: 0}}
+- {id: iron_spear, name: 鐵製長槍, description: 鐵槍頭配上硬木槍桿。, price: 120, sell_price: 40, kind: equipment, equipment: {slot: main_hand, weapon: spear, durability: 1000, attack: 8, defense: 0, strength: 0, agility: 0}}
 
 # 素材：第 6～10 層
 - {id: marsh_scale, name: 沼蜥鱗片, description: 沼蜥的鱗片，浸在泥水裡多年仍不腐爛。, sell_price: 22, kind: material}
@@ -22,19 +22,19 @@
 
 # 鱗鋼裝備（第 6～9 層素材製作）
 - {id: scale_sword, name: 鱗鋼單手劍, description: 劍脊嵌入沼蜥鱗片的鋼劍。, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: sword_shield, durability: 1500, attack: 14, defense: 0, strength: 0, agility: 0}}
-- {id: scale_rapier, name: 鱗鋼細劍, description: 以鱗鋼鍛成的細劍，柔韌不易折斷。, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: rapier, durability: 2700, attack: 14, defense: 0, strength: 0, agility: 0}}
-- {id: scale_great_axe, name: 鱗鋼雙手斧, description: 斧面覆著鱗紋的鋼斧。, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: great_axe, durability: 900, attack: 14, defense: 0, strength: 0, agility: 0}}
-- {id: scale_dagger, name: 鱗鋼短刀, description: 刃薄而輕的鱗鋼短刀。, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: dagger, durability: 3750, attack: 14, defense: 0, strength: 0, agility: 1}}
-- {id: scale_spear, name: 鱗鋼長槍, description: 槍刃帶有鱗紋的鋼槍。, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: spear, durability: 1350, attack: 14, defense: 0, strength: 1, agility: 0}}
+- {id: scale_rapier, name: 鱗鋼細劍, description: 以鱗鋼鍛成的細劍，柔韌不易折斷。, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: rapier, durability: 2250, attack: 14, defense: 0, strength: 0, agility: 0}}
+- {id: scale_great_axe, name: 鱗鋼雙手斧, description: 斧面覆著鱗紋的鋼斧。, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: great_axe, durability: 1050, attack: 14, defense: 0, strength: 0, agility: 0}}
+- {id: scale_dagger, name: 鱗鋼短刀, description: 刃薄而輕的鱗鋼短刀。, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: dagger, durability: 2325, attack: 14, defense: 0, strength: 0, agility: 1}}
+- {id: scale_spear, name: 鱗鋼長槍, description: 槍刃帶有鱗紋的鋼槍。, sell_price: 120, rarity: fine, kind: equipment, equipment: {slot: main_hand, weapon: spear, durability: 1500, attack: 14, defense: 0, strength: 1, agility: 0}}
 - {id: scale_shield, name: 鱗鋼圓盾, description: 層層疊上鱗片的圓盾。, sell_price: 90, rarity: fine, kind: equipment, equipment: {slot: off_hand, weapon: sword_shield, attack: 0, defense: 4, strength: 0, agility: 0}}
 - {id: scale_armor, name: 鱗鋼胸甲, description: 用鱗片與鋼片交錯編成的胸甲。, sell_price: 140, rarity: fine, kind: equipment, equipment: {slot: body, attack: 0, defense: 8, strength: 0, agility: 0}}
 
 # 曜石裝備（第 11～14 層素材製作）
 - {id: obsidian_sword, name: 曜石單手劍, description: 黑曜刃口的單手劍，揮動時幾乎沒有聲音。, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: sword_shield, durability: 2000, attack: 22, defense: 0, strength: 0, agility: 0}}
-- {id: obsidian_rapier, name: 曜石細劍, description: 通體漆黑的細劍，劍尖極其銳利。, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: rapier, durability: 3600, attack: 22, defense: 0, strength: 0, agility: 0}}
-- {id: obsidian_great_axe, name: 曜石雙手斧, description: 嵌著黑曜巨刃的雙手斧。, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: great_axe, durability: 1200, attack: 22, defense: 0, strength: 0, agility: 0}}
-- {id: obsidian_dagger, name: 曜石短刀, description: 泛著冷光的黑曜短刀。, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: dagger, durability: 5000, attack: 22, defense: 0, strength: 0, agility: 2}}
-- {id: obsidian_spear, name: 曜石長槍, description: 以黑曜石為槍尖的長槍。, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: spear, durability: 1800, attack: 22, defense: 0, strength: 2, agility: 0}}
+- {id: obsidian_rapier, name: 曜石細劍, description: 通體漆黑的細劍，劍尖極其銳利。, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: rapier, durability: 3000, attack: 22, defense: 0, strength: 0, agility: 0}}
+- {id: obsidian_great_axe, name: 曜石雙手斧, description: 嵌著黑曜巨刃的雙手斧。, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: great_axe, durability: 1400, attack: 22, defense: 0, strength: 0, agility: 0}}
+- {id: obsidian_dagger, name: 曜石短刀, description: 泛著冷光的黑曜短刀。, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: dagger, durability: 3100, attack: 22, defense: 0, strength: 0, agility: 2}}
+- {id: obsidian_spear, name: 曜石長槍, description: 以黑曜石為槍尖的長槍。, sell_price: 260, rarity: rare, kind: equipment, equipment: {slot: main_hand, weapon: spear, durability: 2000, attack: 22, defense: 0, strength: 2, agility: 0}}
 - {id: obsidian_shield, name: 曜石塔盾, description: 高及胸口的黑色塔盾。, sell_price: 200, rarity: rare, kind: equipment, equipment: {slot: off_hand, weapon: sword_shield, attack: 0, defense: 6, strength: 0, agility: 0}}
 - {id: obsidian_armor, name: 曜石胸甲, description: 鑲滿黑曜甲片的厚重胸甲。, sell_price: 300, rarity: rare, kind: equipment, equipment: {slot: body, attack: 0, defense: 12, strength: 0, agility: 0}}
 

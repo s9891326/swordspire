@@ -2,7 +2,7 @@
 
 - id: marsh_lizard
   name: 沼鱗蜥
-  stats: {hp: 420, attack: 32, defense: 12}
+  stats: {hp: 360, attack: 32, defense: 8}
   weaknesses: [pierce]
   moves:
     - {skill: venom_spit, weight: 2, telegraph: 沼鱗蜥的喉囊慢慢脹大}
@@ -30,7 +30,7 @@
 
 - id: rust_guard
   name: 鏽鎧衛兵
-  stats: {hp: 560, attack: 36, defense: 18}
+  stats: {hp: 400, attack: 36, defense: 8}
   weaknesses: [blunt]
   moves:
     - {skill: guard_lunge, weight: 3, telegraph: 鏽鎧衛兵收戟於腰側}
