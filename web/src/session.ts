@@ -1,5 +1,5 @@
 // 連線與登入：WebSocket 訊息、開機流程與偏好。
-import { app, connected, friends, notify, refillSelects, retryButton, send, sound, storage, styleSelect, weaponCards } from "./app.ts";
+import { app, connected, friends, notify, ranks, refillSelects, retryButton, send, sound, storage, styleSelect, weaponCards } from "./app.ts";
 import { renderBattle, showResult } from "./battleScreen.ts";
 import { currentUser, disconnect, submitCredentials } from "./auth.ts";
 import { clearChat, receiveChat } from "./chat.ts";
@@ -129,6 +129,7 @@ export function showLogin(): void {
   app.party = null;
   clearChat();
   friends.clear();
+  ranks.clear();
   byId("party-list").replaceChildren();
   showCharacter(null);
   byId<HTMLInputElement>("create-name").value = "";

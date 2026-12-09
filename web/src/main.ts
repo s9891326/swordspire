@@ -1,5 +1,5 @@
 import "./style.css";
-import { app, attributeButtons, connected, eventButton, friends, notify, refillSelects, retryButton, send, storage, styleSelect, weaponCards } from "./app.ts";
+import { app, attributeButtons, connected, eventButton, friends, notify, ranks, refillSelects, retryButton, send, storage, styleSelect, weaponCards } from "./app.ts";
 import { logout } from "./auth.ts";
 import { tickCountdowns } from "./battleScreen.ts";
 import { bindChat } from "./chat.ts";
@@ -90,6 +90,7 @@ bindTownNav((tab) => {
   }
   if (tab === "quests") void loadQuests();
   if (tab === "friends") friends.refresh();
+  if (tab === "ranks") ranks.refresh();
 });
 // 只記玩家手動切換；程式依任務進度設定的預設展開狀態不寫入。
 const guide = byId<HTMLDetailsElement>("guide");

@@ -86,6 +86,7 @@
             <button type="button" id="tab-town-forge" role="tab" data-tab="forge" aria-controls="town-forge" aria-selected="false" tabindex="-1">工坊</button>
             <button type="button" id="tab-town-quests" role="tab" data-tab="quests" aria-controls="town-quests" aria-selected="false" tabindex="-1">任務</button>
             <button type="button" id="tab-town-friends" role="tab" data-tab="friends" aria-controls="town-friends" aria-selected="false" tabindex="-1">好友 <span id="friend-badge" class="badge" hidden></span></button>
+            <button type="button" id="tab-town-ranks" role="tab" data-tab="ranks" aria-controls="town-ranks" aria-selected="false" tabindex="-1">排行</button>
           </div>
           <div id="town-hero" role="tabpanel" aria-labelledby="tab-town-hero" hidden>
             <div class="sub-nav" data-nav role="tablist" aria-label="角色分頁">
@@ -223,6 +224,14 @@
             <section id="friend-outgoing-area" aria-label="送出的好友邀請" hidden>
               <h3>送出的邀請</h3>
               <ul id="friend-outgoing" class="friend-rows"></ul>
+            </section>
+          </div>
+          <div id="town-ranks" role="tabpanel" aria-labelledby="tab-town-ranks" hidden>
+            <section aria-labelledby="rank-title">
+              <h3 id="rank-title">爬塔排行</h3>
+              <p class="rank-hint">每位角色取自己最好的一趟，依通過的最高關排名，同關較早達成者在前。滑鼠移到某一列可看那一趟的隊員與武器。</p>
+              <p id="rank-status" class="empty" aria-live="polite"></p>
+              <ol id="rank-list" class="rank-rows"></ol>
             </section>
           </div>
           <div id="town-depart" role="tabpanel" aria-labelledby="tab-town-depart">

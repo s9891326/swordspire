@@ -1,6 +1,7 @@
 // 前端共用的狀態與通知；各畫面模組透過 app 讀寫，不各自保存一份。
 import { byId } from "./dom.ts";
 import { bindFriends } from "./friendView.ts";
+import { bindLeaderboard } from "./leaderboardView.ts";
 import { announcement, createNotifier } from "./notice.ts";
 import type { Catalog, Character, EnhanceRules, Party, Quest, Recipes, ShopItem } from "./protocol.ts";
 import { RequestIds } from "./shop.ts";
@@ -84,3 +85,4 @@ export const notify = createNotifier((next) => {
 });
 
 export const friends = bindFriends({ send, notify, party: () => app.party, connected });
+export const ranks = bindLeaderboard(notify);

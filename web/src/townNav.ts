@@ -2,7 +2,7 @@
 import { byId } from "./dom.ts";
 import { tabForKey } from "./keys.ts";
 
-export type TownTab = "hero" | "shop" | "forge" | "quests" | "depart" | "friends";
+export type TownTab = "hero" | "shop" | "forge" | "quests" | "depart" | "friends" | "ranks";
 
 /** 同一組選單只顯示選中按鈕以 aria-controls 指向的區塊。 */
 function select(nav: HTMLElement, chosen: HTMLButtonElement): void {

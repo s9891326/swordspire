@@ -61,8 +61,15 @@ type Options struct {
 	Friends Friends
 	// Metrics 接收連線與戰鬥房間的指標，nil 時不收集。
 	Metrics Recorder
+	// Runs 保存每一趟爬塔供排行榜（WLD-16），nil 時不保存。
+	Runs RunRecorder
 	// Now 是判斷限時活動期間的時鐘，nil 時使用 time.Now。
 	Now func() time.Time
+}
+
+// RunRecorder 保存一趟爬塔的紀錄，需可由多個房間同時呼叫。
+type RunRecorder interface {
+	Record(ctx context.Context, run account.TowerRun) error
 }
 
 // Recorder 接收閘道的指標，需可由多個 goroutine 同時呼叫。
@@ -93,7 +100,7 @@ func (o Options) withDefaults() Options {
 	defaults := Options{
 		ReadLimit: 4096, Rate: 5, Burst: 10, MaxDropped: 50,
 		WriteTimeout: 10 * time.Second, PingInterval: 30 * time.Second,
-		TickInterval: battle.TickInterval, Live: o.Live, Metrics: o.Metrics, Friends: o.Friends, Now: o.Now,
+		TickInterval: battle.TickInterval, Live: o.Live, Metrics: o.Metrics, Friends: o.Friends, Now: o.Now, Runs: o.Runs,
 	}
 	if defaults.Now == nil {
 		defaults.Now = time.Now

@@ -95,6 +95,28 @@ func WithInstant() Option {
 	return func(r *Room) { r.limit = instantTicks }
 }
 
+// RunLog 是一趟爬塔結束時的紀錄（WLD-16），供排行榜；關都是全塔序號。
+type RunLog struct {
+	Start   int  // 起始關
+	Best    int  // 這一趟通過的最高關，0 代表一關都沒通過
+	End     int  // 全滅時是倒下的關，回城時同 Best
+	Wiped   bool // 全滅
+	Members []RunMember
+}
+
+// RunMember 是一位隊員與他結束當下的主手武器，依進場順序。
+type RunMember struct {
+	Name   string
+	Weapon string // 武器名稱；碎裂或徒手時是拳頭
+	Kind   string // 武器種類，徒手時為空
+}
+
+// WithRunLog 讓房間在一趟結束、結算完成後以 log 回報這一趟（限時活動挑戰不回報）。
+// log 由房間 goroutine 呼叫，不可呼叫這個房間的方法。
+func WithRunLog(log func(ctx context.Context, run RunLog)) Option {
+	return func(r *Room) { r.runLog = log }
+}
+
 // Observer 接收房間的執行指標，需可由多個房間同時呼叫。
 type Observer interface {
 	// ObserveTick 記錄一個戰鬥 tick 的處理時間（引擎、事件處理與廣播），不含結算存檔。

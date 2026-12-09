@@ -31,6 +31,8 @@ type HandlerOptions struct {
 	Presence func(accountID int64) Presence
 	// OnFriendChange 在對方的好友清單變動後呼叫。
 	OnFriendChange func(accountID int64)
+	// Leaderboard 非 nil 時提供 GET /api/leaderboard（WLD-16）。
+	Leaderboard *Leaderboard
 	// Busy 非 nil 且回傳 true 時，這個帳號正在爬塔（含整備點），不能分配屬性、換裝、買賣與製作。
 	Busy func(accountID int64) bool
 }
@@ -80,6 +82,9 @@ func NewHandler(service *Service, opts HandlerOptions) http.Handler {
 		mux.HandleFunc("GET /api/enhance", a.enhanceRules)
 		mux.HandleFunc("POST /api/enhance", a.idle(a.enhance))
 		mux.HandleFunc("POST /api/dismantle", a.idle(a.dismantle))
+	}
+	if opts.Leaderboard != nil {
+		mux.HandleFunc("GET /api/leaderboard", a.leaderboard)
 	}
 	if opts.Characters != nil && opts.Friends != nil {
 		mux.HandleFunc("GET /api/friends", a.friends)
