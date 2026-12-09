@@ -71,7 +71,7 @@ type SwitchRules struct {
 type PartyScaling struct {
 	HPPerMember    float64 // HP 增加的比例
 	HastePerMember float64 // 招式硬直與冷卻縮短的比例
-	// FullParty 是怪物單人倍率（Monster.Solo）完全消失的人數，至少 2。
+	// FullParty 是怪物單人攻擊倍率（Monster.Solo.Attack）完全消失的人數，至少 2。
 	FullParty int
 }
 

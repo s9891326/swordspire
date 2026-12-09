@@ -92,8 +92,8 @@
   # 敵人依隊伍人數縮放，以超過 1 人的每位成員計。
   party_scaling:
     hp_per_member: 1.0 # HP 增加的比例
-    haste_per_member: 0.08 # 招式硬直與冷卻縮短的比例，需小於 0.2
-    full_party: 4 # 怪物的單人倍率（monsters 的 solo）隨人數線性回到 1，滿這個人數時完全消失
+    haste_per_member: 0.04 # 招式硬直與冷卻縮短的比例，需小於 0.2
+    full_party: 4 # 怪物單人攻擊倍率（monsters 的 solo.attack）隨人數線性回到 1，滿這個人數時完全消失；solo.hp 不隨人數變
   # 塔的結構（WLD-11）。每層 stages_per_layer 關，每 boss_every 關是樓層 BOSS；
   # 非 BOSS 關依序輪流取 monsters，BOSS 關依序輪流取 bosses。
   tower:

@@ -187,7 +187,7 @@
 | T70 | 戰鬥卡死：關卡時限、戰鬥中撤退、全員離線結束 | WLD-17、WLD-12、PTY-05 | T69 | [#142](https://github.com/s9891326/swordspire/issues/142) ✅ |
 | T71 | 隊伍成員資料即時更新（起始關、等級、武器） | PTY-03、WLD-11 | T69 | [#143](https://github.com/s9891326/swordspire/issues/143) ✅ |
 | T72 | 伺服器中止爬塔的結算檢查 | NFR、CRF-10 | T70 | [#144](https://github.com/s9891326/swordspire/issues/144) ✅ |
-| T73 | 組隊人數縮放平衡 | PTY-09、WLD-14 | T71 | [#145](https://github.com/s9891326/swordspire/issues/145) |
+| T73 | 組隊人數縮放平衡 | PTY-09、WLD-14 | T71 | [#145](https://github.com/s9891326/swordspire/issues/145) ✅ |
 | T74 | 第 1 層前期難度曲線 | WLD-14 | T73 | [#146](https://github.com/s9891326/swordspire/issues/146) |
 | T75 | 連續推進停在 BOSS 關前與武器耐久低時 | WLD-12、CRF-10 | T70 | [#147](https://github.com/s9891326/swordspire/issues/147) |
 | T76 | 晶幣用途與收支平衡 | ITM-04、CRF | T74 | [#148](https://github.com/s9891326/swordspire/issues/148) |

@@ -56,12 +56,13 @@ func ScaleStats(f Fighter, hp, attack float64) Fighter {
 }
 
 // SoloFactors 回傳 members 人的隊伍打這隻怪物時 HP 與攻擊要乘上的單人倍率：
-// 1 人是資料檔的值，隨人數線性回到 FullParty 人以上的 1。solo 為 nil 時都是 1。
+// HP 倍率固定是資料檔的值（人數越多的 HP 成長由 ScaleForParty 負責，組隊才不會比單人吃虧）；
+// 攻擊倍率 1 人是資料檔的值，隨人數線性回到 FullParty 人以上的 1。solo 為 nil 時都是 1。
 func SoloFactors(solo *content.Solo, r content.PartyScaling, members int) (hp, attack float64) {
 	if solo == nil {
 		return 1, 1
 	}
 	filled := min(1, float64(max(0, members-1))/float64(max(1, r.FullParty-1)))
 	ease := func(v float64) float64 { return v + float64((1-v)*filled) }
-	return ease(solo.HP), ease(solo.Attack)
+	return solo.HP, ease(solo.Attack)
 }

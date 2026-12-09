@@ -34,7 +34,7 @@ func TestScaleForParty(t *testing.T) {
 	}
 }
 
-// 單人倍率在 1 人時是資料檔的值，隨人數線性回到 1。
+// 單人倍率：HP 倍率不隨人數變（人數的 HP 成長由 hp_per_member 負責），攻擊倍率隨人數線性回到 1。
 func TestSoloFactors(t *testing.T) {
 	scaling := content.PartyScaling{FullParty: 4}
 	solo := &content.Solo{HP: 0.4, Attack: 0.7}
@@ -45,9 +45,9 @@ func TestSoloFactors(t *testing.T) {
 	}{
 		{nil, 1, 1, 1},
 		{solo, 1, 0.4, 0.7},
-		{solo, 2, 0.6, 0.8},
-		{solo, 4, 1, 1},
-		{solo, 8, 1, 1},
+		{solo, 2, 0.4, 0.8},
+		{solo, 4, 0.4, 1},
+		{solo, 8, 0.4, 1},
 	} {
 		hp, attack := SoloFactors(tt.solo, scaling, tt.members)
 		if math.Abs(hp-tt.hp) > 1e-9 || math.Abs(attack-tt.attack) > 1e-9 {
