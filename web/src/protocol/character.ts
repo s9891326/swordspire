@@ -22,6 +22,8 @@ export interface Equipment {
   enhance_steps?: string[];
   /** 命名鑄劍的名字與各屬性百分比；其他裝備沒有這個欄位。 */
   forged?: { name: string; attack_pct: number; strength_pct: number; agility_pct: number };
+  /** 製作者署名；不是製作出來的裝備沒有這個欄位。 */
+  maker?: string;
   /** 商店收購價，0 代表不收購。 */
   sell_price: number;
   /** 已鎖定：不能賣出或分解。舊資料沒有這個欄位。 */

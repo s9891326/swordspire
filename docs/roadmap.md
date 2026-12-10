@@ -200,6 +200,12 @@
 |---|---|---|---|---|
 | T78 | 稱號與成就、樓層首殺紀錄榜 | WLD-08 | T69 | [#158](https://github.com/s9891326/swordspire/issues/158) ✅ |
 
+### M19 署名
+
+| 代號 | 標題 | 需求 | 相依 | Issue |
+|---|---|---|---|---|
+| T79 | 製作者署名 | CRF-07 | T40 | [#160](https://github.com/s9891326/swordspire/issues/160) ✅ |
+
 ## P2（暫不排程）
 
-PTY-13、PTY-14、BOS-09、ITM-07、CRF-07
+PTY-13、PTY-14、BOS-09、ITM-07

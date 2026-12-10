@@ -47,8 +47,9 @@ type equipmentBody struct {
 	Enhance      int               `json:"enhance"`
 	EnhanceSteps []string          `json:"enhance_steps"` // 依序每一級選的強化方向 ID
 	Forged       *forgedBody       `json:"forged,omitempty"`
-	SellPrice    int               `json:"sell_price"` // 商店收購價，0 代表不收購
-	Locked       bool              `json:"locked"`     // 已鎖定：不能賣出或分解
+	Maker        string            `json:"maker,omitempty"` // 製作者署名，不是製作出來的裝備沒有
+	SellPrice    int               `json:"sell_price"`      // 商店收購價，0 代表不收購
+	Locked       bool              `json:"locked"`          // 已鎖定：不能賣出或分解
 	Rarity       content.Rarity    `json:"rarity"`
 	Effects      []string          `json:"effects"` // 飾品特效說明，沒有特效時為空
 	Salvage      []stackBody       `json:"salvage"` // 分解可拆回的素材，空代表不能分解
@@ -317,7 +318,7 @@ func (s *Characters) body(sheet Sheet) characterBody {
 			ID: e.ID, Item: namedBody{ID: e.ItemID, Name: e.ItemID}, Slot: e.Slot,
 			Attack: e.Attack, Defense: e.Defense, Strength: e.Strength, Agility: e.Agility,
 			Quality: cmp.Or(e.Quality, 100), Enhance: e.Enhance, EnhanceSteps: append([]string{}, e.EnhanceSteps...),
-			SellPrice: e.worn(item.SellPrice), Locked: e.Locked, Rarity: item.Rarity, Effects: []string{}, Salvage: []stackBody{},
+			SellPrice: e.worn(item.SellPrice), Maker: e.Maker, Locked: e.Locked, Rarity: item.Rarity, Effects: []string{}, Salvage: []stackBody{},
 		}
 		if e.MaxDurability > 0 {
 			body.Durability = &durabilityBody{Current: e.Durability, Max: e.MaxDurability, Low: e.DurabilityLow(s.content.Rules.Durability)}

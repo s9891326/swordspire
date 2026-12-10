@@ -54,6 +54,8 @@ type Equipment struct {
 	AttackPct   int
 	StrengthPct int
 	AgilityPct  int
+	// Maker 是製作或鑄造者當時的角色名稱（CRF-07）；不是製作出來的裝備為空字串。
+	Maker string
 	// Locked 表示已鎖定：不能賣出或分解。
 	Locked bool
 	// ForgeRequest 是鑄造這把武器的請求編號，重送時用來回傳第一次的結果。

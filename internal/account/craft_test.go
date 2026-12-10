@@ -55,6 +55,7 @@ func TestCraftEquipmentQuality(t *testing.T) {
 			s, store, roller := newCrafter(t, 500, map[string]int{"obsidian_shard": 4, "ash_pelt": 5}, tt.roll)
 			c := store[1]
 			c.Forging = tt.forging
+			c.Name = "桐生"
 			store[1] = c
 			sheet, err := craftN(ctx, s, "req-00000001", "craft_obsidian_armor", 1)
 			if err != nil {
@@ -63,6 +64,10 @@ func TestCraftEquipmentQuality(t *testing.T) {
 			e := sheet.Equipment[len(sheet.Equipment)-1]
 			if e.ItemID != "obsidian_armor" || e.Slot != SlotNone || e.Quality != tt.quality || e.Defense != tt.defense || e.Name != "" {
 				t.Errorf("成品 = %+v，want 品質 %d 防禦 %d", e, tt.quality, tt.defense)
+			}
+			// 只有做出來的這件有署名（CRF-07），原有的裝備沒有。
+			if e.Maker != "桐生" || sheet.Equipment[0].Maker != "" {
+				t.Errorf("署名 = %q，原有裝備 %q", e.Maker, sheet.Equipment[0].Maker)
 			}
 			if sheet.Coins != 20 || sheet.Items["obsidian_shard"] != 0 || sheet.Items["ash_pelt"] != 0 || sheet.Forging != tt.forging+1 {
 				t.Errorf("扣款與熟練度 = 晶幣 %d 素材 %v 熟練度 %d", sheet.Coins, sheet.Items, sheet.Forging)

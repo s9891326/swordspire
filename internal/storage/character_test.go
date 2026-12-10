@@ -142,7 +142,7 @@ func TestEquipment(t *testing.T) {
 		c.Equipment[0].Slot, c.Equipment[1].Slot = account.SlotNone, account.SlotAccessory2
 		c.Equipment[0].Enhance, c.Equipment[0].EnhanceSteps = 2, []string{"sharp", "swift"}
 		c.Forging = 7
-		c.Equipment = append(c.Equipment, account.Equipment{ItemID: "iron_rapier", Slot: account.SlotMainHand, Attack: 8, Name: "晨星", AttackPct: 100, StrengthPct: 70, AgilityPct: 140, ForgeRequest: "req-00000001"})
+		c.Equipment = append(c.Equipment, account.Equipment{ItemID: "iron_rapier", Slot: account.SlotMainHand, Attack: 8, Name: "晨星", AttackPct: 100, StrengthPct: 70, AgilityPct: 140, ForgeRequest: "req-00000001", Maker: "桐生"})
 		c.WeaponID = "rapier"
 		c.Items["healing_potion"] = 0
 		return nil
@@ -162,7 +162,7 @@ func TestEquipment(t *testing.T) {
 		!slices.Equal(got.Equipment[0].EnhanceSteps, []string{"sharp", "swift"}) || got.Equipment[0].Quality != 112 ||
 		got.Equipment[1].Quality != 100 || got.Equipment[2].Quality != 100 || got.Forging != 7 ||
 		got.Equipment[1].Slot != account.SlotAccessory2 || got.Equipment[2].Name != "晨星" || got.Equipment[2].AgilityPct != 140 ||
-		got.Equipment[2].ForgeRequest != "req-00000001" {
+		got.Equipment[2].ForgeRequest != "req-00000001" || got.Equipment[2].Maker != "桐生" || got.Equipment[0].Maker != "" {
 		t.Errorf("角色 = %+v", got)
 	}
 

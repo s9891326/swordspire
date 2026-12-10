@@ -117,6 +117,9 @@ func TestForgeResendAcrossDays(t *testing.T) {
 	s, store, roller := newCrafter(t, 1000, map[string]int{"wolf_fang": 6, "beetle_shell": 4}, 0)
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	s.WithClock(func() time.Time { return now })
+	hero := store[1]
+	hero.Name = "桐生"
+	store[1] = hero
 	order := CraftOrder{RequestID: "req-00000001", RecipeID: "craft_iron_sword", Quantity: 1, Name: "晨星"}
 	first, id, err := s.Craft(ctx, 1, order)
 	if err != nil {
@@ -133,6 +136,9 @@ func TestForgeResendAcrossDays(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, b := first.Equipment[n-1], again.Equipment[n-1]
+	if a.Maker != "桐生" || b.Maker != "桐生" {
+		t.Errorf("署名 = %q，重送後 %q", a.Maker, b.Maker)
+	}
 	if againID != id || again.Coins != first.Coins || len(again.Equipment) != n || a.Attack != b.Attack || a.AttackPct != b.AttackPct {
 		t.Errorf("重送 = %+v（%d），want %+v（%d）", b, againID, a, id)
 	}
