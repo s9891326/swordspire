@@ -70,6 +70,15 @@ test("裝備名稱只在品質不是 100% 時標示", () => {
   assert.doesNotMatch(equipmentLabel(base), /品質/);
 });
 
+test("製作的裝備顯示製作者，其他裝備不顯示", () => {
+  const base = {
+    id: 1, item: { id: "iron_sword", name: "鐵製單手劍" }, kind: "main_hand", slot: "", attack: 9, defense: 0, strength: 0,
+    agility: 0, enhance: 0, sell_price: 40,
+  } as Equipment;
+  assert.match(equipmentLabel({ ...base, maker: "桐生" }), /製作者 桐生/);
+  assert.doesNotMatch(equipmentLabel(base), /製作者/);
+});
+
 test("命名鑄造的武器顯示名字與攻擊百分比，結果列出三項能力值", () => {
   const forged = {
     id: 1, item: { id: "iron_sword", name: "鐵製單手劍" }, kind: "main_hand", slot: "", attack: 12, defense: 0, strength: 0,

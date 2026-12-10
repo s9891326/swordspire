@@ -291,7 +291,7 @@ export function equipmentTitle(e: Equipment): string {
   return `${grade}${equipmentName(e)}${e.enhance > 0 ? ` +${e.enhance}` : ""}`;
 }
 
-/** 裝備的屬性：品質、能力加成與特效。 */
+/** 裝備的屬性：品質、能力加成、特效與製作者署名。 */
 export function equipmentDetails(e: Equipment): string[] {
   const bonuses = [
     ["攻擊", e.attack],
@@ -302,7 +302,8 @@ export function equipmentDetails(e: Equipment): string[] {
     .filter(([, value]) => value !== 0)
     .map(([name, value]) => `${name} +${value}`);
   const quality = e.quality !== undefined && e.quality !== 100 ? [`品質 ${e.quality}%`] : [];
-  return [...durabilityText(e), ...quality, ...bonuses, ...(e.effects ?? [])];
+  const maker = e.maker ? [`製作者 ${e.maker}`] : [];
+  return [...durabilityText(e), ...quality, ...bonuses, ...(e.effects ?? []), ...maker];
 }
 
 /** 武器的耐久「耐久 目前／上限」，低於門檻時加警告；沒有耐久的裝備回傳空陣列。 */

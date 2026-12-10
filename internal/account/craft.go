@@ -123,6 +123,7 @@ func (s *Characters) Craft(ctx context.Context, accountID int64, o CraftOrder) (
 		if r.Named {
 			e := s.forge(r.ItemID, *item.Equipment, name, nameKey)
 			e.ForgeRequest = requestID
+			e.Maker = c.Name
 			c.Equipment = append(c.Equipment, e)
 			c.Forging += s.content.Character.Forging.Gain
 			return nil
@@ -130,7 +131,9 @@ func (s *Characters) Craft(ctx context.Context, accountID int64, o CraftOrder) (
 		floor := s.content.Character.Forging.Floor(*r.Quality, c.Forging)
 		for range quantity {
 			quality := floor + s.rollN(r.Quality.Max-floor+1)
-			c.Equipment = append(c.Equipment, newEquipmentAt(r.ItemID, *item.Equipment, quality))
+			e := newEquipmentAt(r.ItemID, *item.Equipment, quality)
+			e.Maker = c.Name
+			c.Equipment = append(c.Equipment, e)
 		}
 		c.Forging += s.content.Character.Forging.Gain * quantity
 		return nil
