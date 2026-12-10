@@ -63,6 +63,8 @@ type Character struct {
 	Counters map[string]int
 	// Quests 是已領過獎的任務 ID。
 	Quests map[string]bool
+	// Title 是掛上稱號的成就 ID，空字串代表沒有。
+	Title string
 }
 
 // CharacterStore 保存角色。

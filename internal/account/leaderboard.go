@@ -25,6 +25,7 @@ type RunMember struct {
 	Name       string
 	Weapon     string // 武器名稱；碎裂或徒手時是拳頭
 	WeaponKind string // 武器種類，徒手時為空
+	Title      string // 查詢時帶出目前掛上稱號的成就 ID；保存時不用
 }
 
 // RankEntry 是排行榜的一列：一個角色與它的最佳一趟。
@@ -32,6 +33,7 @@ type RankEntry struct {
 	AccountID int64
 	Name      string // 目前的角色名稱
 	Level     int    // 目前等級
+	Title     string // 目前掛上稱號的成就 ID
 	Run       TowerRun
 	EndedAt   time.Time
 }
@@ -43,6 +45,10 @@ type RunStore interface {
 	// Leaderboard 回傳每個角色的最佳一趟（最高關最高，相同時較早結束），
 	// 依最高關由高到低、結束時間由早到晚排序，最多 limit 列。
 	Leaderboard(ctx context.Context, limit int) ([]RankEntry, error)
+	// SaveFirstClear 保存 BOSS 關的首殺紀錄，已有紀錄時不覆蓋；回傳是否寫入。
+	SaveFirstClear(ctx context.Context, floor int, members []RunMember) (bool, error)
+	// FirstClears 依關卡由高到低列出首殺紀錄。
+	FirstClears(ctx context.Context) ([]FirstClear, error)
 }
 
 // Leaderboard 管理爬塔排行榜（WLD-16）。

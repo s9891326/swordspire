@@ -187,3 +187,11 @@
     grid-column: 3;
   }
 }
+
+.title-tag {
+  font-weight: bold;
+}
+
+.first-clears {
+  margin-top: var(--space-lg);
+}

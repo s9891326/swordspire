@@ -24,3 +24,21 @@ export interface Quest {
   goal: { type: "kill" | "floor" | "allocate" | "craft" | "deliver"; target: string; count: number; progress: number };
   reward: { exp: number; coins: number; items: { item: Option; quantity: number }[] };
 }
+
+/** /api/achievements 的一項成就，欄位定義以 internal/account/achievement_http.go 為準。 */
+export interface Achievement {
+  id: string;
+  name: string;
+  description: string;
+  /** 解鎖後可掛上的稱號。 */
+  title: string;
+  unlocked: boolean;
+  progress: number;
+  count: number;
+}
+
+export interface Achievements {
+  achievements: Achievement[];
+  /** 掛上稱號的成就 ID，空字串代表沒有。 */
+  selected: string;
+}

@@ -69,6 +69,7 @@
         <div id="sheet" hidden>
           <div id="role-bar">
             <h2 id="sheet-name"></h2>
+            <span id="sheet-title" class="title-tag" hidden></span>
             <span id="sheet-badge" class="badge" hidden></span>
             <span id="sheet-level"></span>
             <progress id="sheet-exp" aria-label="經驗"></progress>
@@ -94,6 +95,7 @@
               <button type="button" id="tab-hero-skills" role="tab" aria-controls="hero-skills" aria-selected="false" tabindex="-1">劍技</button>
               <button type="button" id="tab-hero-gear" role="tab" aria-controls="hero-gear" aria-selected="false" tabindex="-1">裝備</button>
               <button type="button" id="tab-hero-pack" role="tab" aria-controls="hero-pack" aria-selected="false" tabindex="-1">背包</button>
+              <button type="button" id="tab-hero-achievements" role="tab" aria-controls="hero-achievements" aria-selected="false" tabindex="-1">成就</button>
             </div>
             <div id="hero-stats" role="tabpanel" aria-labelledby="tab-hero-stats" class="columns">
               <div class="stats-col">
@@ -157,6 +159,11 @@
                 <label class="sort-bar">整理 <select id="gear-sort"></select></label>
                 <ul id="sheet-stored" class="cards" aria-labelledby="gear-stored-title"></ul>
               </section>
+            </div>
+            <div id="hero-achievements" role="tabpanel" aria-labelledby="tab-hero-achievements" hidden>
+              <p class="hint">達成成就後可以把稱號掛在名字旁，排行榜上的人都看得到；稱號不影響能力。</p>
+              <p id="achievement-summary"></p>
+              <ul id="achievement-list" class="cards" aria-label="成就"></ul>
             </div>
             <div id="hero-pack" role="tabpanel" aria-labelledby="tab-hero-pack" hidden>
               <label class="sort-bar">整理 <select id="pack-sort"></select></label>
@@ -232,6 +239,11 @@
               <p class="rank-hint">每位角色取自己最好的一趟，依通過的最高關排名，同關較早達成者在前。滑鼠移到某一列可看那一趟的隊員與武器。</p>
               <p id="rank-status" class="empty" aria-live="polite"></p>
               <ol id="rank-list" class="rank-rows"></ol>
+            </section>
+            <section class="first-clears" aria-labelledby="first-clear-title">
+              <h3 id="first-clear-title">樓層首殺</h3>
+              <p class="rank-hint">每個 BOSS 關第一支打通的隊伍。</p>
+              <ul id="first-clear-list" class="cards" aria-labelledby="first-clear-title"></ul>
             </section>
           </div>
           <div id="town-depart" role="tabpanel" aria-labelledby="tab-town-depart">

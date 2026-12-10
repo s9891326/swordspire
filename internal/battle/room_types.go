@@ -145,3 +145,9 @@ func newSubscriber(player string) *Subscriber {
 
 // Player 回傳觀看者的角色 ID。
 func (s *Subscriber) Player() string { return s.player }
+
+// WithBossClear 讓房間在通過 BOSS 關、結算完成後回報關卡（全塔序號）與全隊（WLD-08 首殺紀錄）。
+// log 由房間 goroutine 呼叫，不可呼叫這個房間的方法。
+func WithBossClear(log func(ctx context.Context, floor int, members []RunMember)) Option {
+	return func(r *Room) { r.bossClear = log }
+}

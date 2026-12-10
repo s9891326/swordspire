@@ -1,6 +1,6 @@
 // 城鎮的「排行」分頁（WLD-16）：每一列是一個角色的最佳一趟，滑鼠移上、聚焦或點一下顯示那一趟的明細。
-import { byId, make } from "./dom.ts";
-import { fetchLeaderboard, rankCells, rankDetail } from "./leaderboard.ts";
+import { byId, card, fillCards, make } from "./dom.ts";
+import { fetchLeaderboard, firstClearDetail, rankCells, rankDetail } from "./leaderboard.ts";
 import type { Notify } from "./notice.ts";
 import type { RankEntry } from "./protocol.ts";
 import { placeTip } from "./tooltip.ts";
@@ -102,6 +102,11 @@ export function bindLeaderboard(notify: Notify): LeaderboardPanel {
           if (id !== latest) return;
           status.textContent = board.entries.length > 0 ? "" : "還沒有人通過任何一關，出發爬塔搶第一吧！";
           list.replaceChildren(...board.entries.map(row));
+          const cards = (board.first_clears ?? []).map((f) => {
+            const detail = firstClearDetail(f);
+            return card(detail.title, detail.lines);
+          });
+          fillCards("first-clear-list", cards, "還沒有人打倒任何樓層 BOSS。");
         },
         (error: unknown) => {
           if (id !== latest) return;
@@ -113,6 +118,7 @@ export function bindLeaderboard(notify: Notify): LeaderboardPanel {
     clear() {
       latest++;
       list.replaceChildren();
+      byId("first-clear-list").replaceChildren();
       status.textContent = "";
     },
   };

@@ -50,7 +50,7 @@ func (g *Gateway) newRoom(heroes []battle.Hero, accounts []int64, floor int) (*b
 	}
 	opts := []battle.Option{start, battle.WithObserver(g.opts.Metrics), g.instant()}
 	if g.opts.Runs != nil {
-		opts = append(opts, battle.WithRunLog(g.logRun(accounts)))
+		opts = append(opts, battle.WithRunLog(g.logRun(accounts)), battle.WithBossClear(g.logBossClear(accounts)))
 	}
 	room, err := battle.New(g.content, heroes, rand.New(rand.NewPCG(seeds[0], seeds[1])), opts...)
 	return room, seeds, err
@@ -60,16 +60,32 @@ func (g *Gateway) newRoom(heroes []battle.Hero, accounts []int64, floor int) (*b
 func (g *Gateway) logRun(accounts []int64) func(context.Context, battle.RunLog) {
 	return func(ctx context.Context, log battle.RunLog) {
 		run := account.TowerRun{StartFloor: log.Start, BestFloor: log.Best, EndFloor: log.End, Wiped: log.Wiped}
-		for i, m := range log.Members {
-			if i >= len(accounts) {
-				break
-			}
-			run.Members = append(run.Members, account.RunMember{AccountID: accounts[i], Name: m.Name, Weapon: m.Weapon, WeaponKind: m.Kind})
-		}
+		run.Members = runMembers(accounts, log.Members)
 		if err := g.opts.Runs.Record(ctx, run); err != nil {
 			slog.Error("保存爬塔紀錄失敗", "error", err)
 		}
 	}
+}
+
+// logBossClear 把通過 BOSS 關的隊伍交給首殺紀錄榜（WLD-08）；失敗只寫日誌，不影響爬塔。
+func (g *Gateway) logBossClear(accounts []int64) func(context.Context, int, []battle.RunMember) {
+	return func(ctx context.Context, floor int, members []battle.RunMember) {
+		if err := g.opts.Runs.RecordFirstClear(ctx, floor, runMembers(accounts, members)); err != nil {
+			slog.Error("保存首殺紀錄失敗", "floor", floor, "error", err)
+		}
+	}
+}
+
+// runMembers 為房間回報的隊員補上帳號；兩者同順序。
+func runMembers(accounts []int64, members []battle.RunMember) []account.RunMember {
+	var out []account.RunMember
+	for i, m := range members {
+		if i >= len(accounts) {
+			break
+		}
+		out = append(out, account.RunMember{AccountID: accounts[i], Name: m.Name, Weapon: m.Weapon, WeaponKind: m.Kind})
+	}
+	return out
 }
 
 // run 啟動房間；成員需先用 watch 訂閱。finished 非 nil 時在分出勝負或房間結束後呼叫一次。

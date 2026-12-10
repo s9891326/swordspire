@@ -75,6 +75,7 @@ type forgedBody struct {
 
 type characterBody struct {
 	Name          string          `json:"name"`
+	Title         string          `json:"title"` // 掛上的稱號文字，空字串代表沒有
 	Weapon        namedBody       `json:"weapon"`
 	Level         int             `json:"level"`
 	Exp           int             `json:"exp"`
@@ -284,6 +285,7 @@ func (s *Characters) body(sheet Sheet) characterBody {
 	}
 	out := characterBody{
 		Name:   sheet.Name,
+		Title:  s.content.Title(sheet.Title),
 		Weapon: namedBody{ID: weapon.ID, Name: weapon.Name},
 		Level:  sheet.Level, Exp: sheet.Exp, ExpNext: sheet.ExpNext, UnspentPoints: sheet.UnspentPoints,
 		HP: sheet.Stats.HP, SP: sheet.Stats.SP, Attack: sheet.Stats.Attack, Defense: sheet.Stats.Defense,

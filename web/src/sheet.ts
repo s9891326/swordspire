@@ -119,6 +119,8 @@ export function renderSheet(c: Character, actions: SheetActions): void {
 function renderRoleBar(c: Character): void {
   const bar = roleBar(c);
   byId("sheet-name").textContent = bar.title;
+  byId("sheet-title").textContent = c.title;
+  byId("sheet-title").hidden = !c.title;
   byId("sheet-level").textContent = bar.level;
   byId("sheet-exp-text").textContent = bar.exp;
   const exp = byId<HTMLProgressElement>("sheet-exp");

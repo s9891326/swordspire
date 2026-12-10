@@ -15,6 +15,7 @@ type runStore struct {
 	entries []RankEntry
 	limit   int
 	err     error
+	clears  []FirstClear
 }
 
 func (s *runStore) SaveRun(_ context.Context, run TowerRun) error {
@@ -126,5 +127,68 @@ func TestLeaderboardHandler(t *testing.T) {
 	}
 	if second.Rank != 2 || !second.Self || second.Wiped || second.Members[0].Weapon != "赤紋細劍" {
 		t.Errorf("第二名 = %+v", second)
+	}
+}
+
+func (s *runStore) SaveFirstClear(_ context.Context, floor int, members []RunMember) (bool, error) {
+	if s.err != nil {
+		return false, s.err
+	}
+	for _, f := range s.clears {
+		if f.Floor == floor {
+			return false, nil
+		}
+	}
+	s.clears = append(s.clears, FirstClear{Floor: floor, Members: members})
+	return true, nil
+}
+
+func (s *runStore) FirstClears(context.Context) ([]FirstClear, error) { return s.clears, s.err }
+
+// 首殺紀錄只留第一支隊伍，稱號以文字回傳（WLD-08）。
+func TestFirstClears(t *testing.T) {
+	ctx := context.Background()
+	characters, _, c := newCharacters(t)
+	accounts := NewService(newMemStore(), Options{Hash: cheap})
+	if _, err := accounts.Register(ctx, "alice", "password-1"); err != nil {
+		t.Fatal(err)
+	}
+	token, self, err := accounts.Login(ctx, "alice", "password-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &runStore{}
+	board := NewLeaderboard(store)
+	for _, members := range [][]RunMember{
+		{{AccountID: self.ID, Name: "艾琳", Weapon: "細劍", Title: "king_slayer"}},
+		{{AccountID: 99, Name: "布蘭", Weapon: "雙手斧"}},
+	} {
+		if err := board.RecordFirstClear(ctx, 10, members); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := board.RecordFirstClear(ctx, 20, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	r := httptest.NewRequest("GET", "/api/leaderboard", nil)
+	r.AddCookie(&http.Cookie{Name: CookieName, Value: token})
+	w := httptest.NewRecorder()
+	NewHandler(accounts, HandlerOptions{Characters: characters, Leaderboard: board}).ServeHTTP(w, r)
+	var body leaderboardBody
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.FirstClears) != 1 {
+		t.Fatalf("首殺紀錄 = %+v，want 1 筆", body.FirstClears)
+	}
+	got := body.FirstClears[0]
+	want := c.Title("king_slayer")
+	if got.Floor != 10 || !got.Self || len(got.Members) != 1 || got.Members[0].Name != "艾琳" || want == "" || got.Members[0].Title != want {
+		t.Errorf("首殺紀錄 = %+v", got)
+	}
+
+	if err := NewLeaderboard(&runStore{err: errors.New("db down")}).RecordFirstClear(ctx, 10, []RunMember{{AccountID: 1}}); err == nil {
+		t.Error("保存失敗時應回傳錯誤")
 	}
 }

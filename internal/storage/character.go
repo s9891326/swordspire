@@ -112,12 +112,12 @@ func (s *Store) update(ctx context.Context, accountID int64, requestID string, c
 		if _, err := tx.Exec(ctx,
 			`UPDATE characters SET level = $2, exp = $3, unspent_points = $4,
 			 strength_points = $5, agility_points = $6, coins = $7, weapon_id = $8,
-			 vitality_points = $18, spirit_points = $19, luck_points = $20, locked_items = $21,
+			 vitality_points = $18, spirit_points = $19, luck_points = $20, locked_items = $21, title = $22,
 			 unlocked_stages = $9, forging = $10, record_clears = $11, record_wipes = $12, record_floor = $13,
 			 record_damage = $14, record_taken = $15, record_parries = $16, record_switches = $17 WHERE id = $1`,
 			id, c.Level, c.Exp, c.UnspentPoints, c.StrengthPoints, c.AgilityPoints, c.Coins, c.WeaponID, unlockedStages(c), c.Forging,
 			c.Record.Clears, c.Record.Wipes, c.Record.HighestFloor, c.Record.Damage, c.Record.Taken, c.Record.Parries, c.Record.Switches,
-			c.VitalityPoints, c.SpiritPoints, c.LuckPoints, lockedItems(c)); err != nil {
+			c.VitalityPoints, c.SpiritPoints, c.LuckPoints, lockedItems(c), c.Title); err != nil {
 			return err
 		}
 		for weapon, points := range c.Proficiency {
@@ -259,10 +259,10 @@ func readCharacter(ctx context.Context, tx pgx.Tx, accountID int64, lock string)
 	var c account.Character
 	err := tx.QueryRow(ctx,
 		`SELECT id, name, weapon_id, level, exp, unspent_points, strength_points, agility_points, vitality_points, spirit_points, luck_points, coins, unlocked_stages, forging,
-		 record_clears, record_wipes, record_floor, record_damage, record_taken, record_parries, record_switches, locked_items
+		 record_clears, record_wipes, record_floor, record_damage, record_taken, record_parries, record_switches, locked_items, title
 		 FROM characters WHERE account_id = $1 `+lock, accountID).
 		Scan(&id, &c.Name, &c.WeaponID, &c.Level, &c.Exp, &c.UnspentPoints, &c.StrengthPoints, &c.AgilityPoints, &c.VitalityPoints, &c.SpiritPoints, &c.LuckPoints, &c.Coins, &c.UnlockedStages, &c.Forging,
-			&c.Record.Clears, &c.Record.Wipes, &c.Record.HighestFloor, &c.Record.Damage, &c.Record.Taken, &c.Record.Parries, &c.Record.Switches, &c.LockedItems)
+			&c.Record.Clears, &c.Record.Wipes, &c.Record.HighestFloor, &c.Record.Damage, &c.Record.Taken, &c.Record.Parries, &c.Record.Switches, &c.LockedItems, &c.Title)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, account.Character{}, account.ErrNoCharacter
 	}

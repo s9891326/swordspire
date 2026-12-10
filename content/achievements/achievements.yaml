@@ -1,0 +1,81 @@
+# 成就與稱號（WLD-08）。達成後可以把 title 掛在名字旁，稱號不影響能力值。清單順序即畫面順序。
+# goal.type：kill（擊倒怪物，target 是怪物 ID，省略代表任何怪物）、craft（製作次數，target 是配方 ID，省略代表任何配方）、
+#   floor（通過第 count 關，全塔序號）、level（角色等級）、clears（累計過關數）、
+#   parries（招架成功次數）、switches（切換接手次數）
+- id: first_blood
+  name: 初陣
+  description: 打倒第一隻怪物。
+  title: 見習劍士
+  goal: {type: kill, count: 1}
+
+- id: slayer_hundred
+  name: 百戰
+  description: 累計擊倒 100 隻怪物。
+  title: 百戰老手
+  goal: {type: kill, count: 100}
+
+- id: slayer_thousand
+  name: 千斬
+  description: 累計擊倒 1000 隻怪物。
+  title: 千斬
+  goal: {type: kill, count: 1000}
+
+- id: climber_ten
+  name: 登塔者
+  description: 通過第 1 層第 10 關。
+  title: 登塔者
+  goal: {type: floor, count: 10}
+
+- id: climber_layer_two
+  name: 踏上第二層
+  description: 通過第 2 層第 1 關。
+  title: 破層者
+  goal: {type: floor, count: 101}
+
+- id: king_slayer
+  name: 弒王
+  description: 擊倒赤斧犬人王。
+  title: 弒王者
+  goal: {type: kill, target: fang_king, count: 1}
+
+- id: centipede_slayer
+  name: 斷鐮
+  description: 擊倒骸鐮蜈王。
+  title: 斷鐮者
+  goal: {type: kill, target: mire_queen, count: 1}
+
+- id: goat_slayer
+  name: 熄焰
+  description: 擊倒蒼焰羊角魔。
+  title: 熄焰者
+  goal: {type: kill, target: cinder_colossus, count: 1}
+
+- id: veteran
+  name: 老練
+  description: 角色達到 20 級。
+  title: 老練冒險者
+  goal: {type: level, count: 20}
+
+- id: tireless
+  name: 不倦
+  description: 累計通過 200 關。
+  title: 不倦行者
+  goal: {type: clears, count: 200}
+
+- id: parry_master
+  name: 見招拆招
+  description: 累計招架成功 100 次。
+  title: 鐵壁
+  goal: {type: parries, count: 100}
+
+- id: switch_master
+  name: 默契
+  description: 累計切換接手 50 次。
+  title: 最佳拍檔
+  goal: {type: switches, count: 50}
+
+- id: artisan
+  name: 匠心
+  description: 累計製作 50 次。
+  title: 巧匠
+  goal: {type: craft, count: 50}

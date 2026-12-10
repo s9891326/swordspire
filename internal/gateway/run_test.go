@@ -277,3 +277,5 @@ func TestRunRetreat(t *testing.T) {
 	client.send(`{"type":"battle.start","seq":6,"data":{}}`)
 	client.snapshot()
 }
+
+func (l *runLog) RecordFirstClear(context.Context, int, []account.RunMember) error { return nil }
