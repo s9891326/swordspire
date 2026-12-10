@@ -60,9 +60,9 @@
     - hp_below: 0.25
       line: 羊角魔周身燃起蒼焰，雙眼熾亮
       moves:
-        - {skill: colossus_sweep, weight: 2, telegraph: 巨刀拖在身側，蒼焰沿刀身竄起}
+        - {skill: colossus_sweep, weight: 2, telegraph: 巨刀拖在身側，蒼焰沿刀身竄起, trick: {chance: 0.25, lead: 3}}
         - {skill: crown_flare, weight: 1, telegraph: 深吸一口氣，口中蒼光漸亮, heavy: true}
-        - {skill: meteor_fists, weight: 3, telegraph: 巨刀燃起熊熊蒼焰, heavy: true}
+        - {skill: meteor_fists, weight: 3, telegraph: 巨刀燃起熊熊蒼焰, heavy: true, trick: {chance: 0.3, lead: 8, into: colossus_hammer}}
   enrage: {after: 6000, attack_multiplier: 1.8, line: 魔核徹底失控}
   parts:
     - id: crown

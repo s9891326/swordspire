@@ -36,6 +36,8 @@ type EventKind string
 // 引擎會送出的事件。
 const (
 	EventActionStarted   EventKind = "action_started"   // 指令被接受，開始前搖
+	EventFeinted         EventKind = "feinted"          // ActorID 的 SkillID 是假動作，收招
+	EventShifted         EventKind = "shifted"          // ActorID 放棄 SkillID 改出別招，緊接著新招的 EventActionStarted
 	EventCommandRejected EventKind = "command_rejected" // 指令被拒絕，見 Reason
 	EventHit             EventKind = "hit"              // 判定命中
 	EventMissed          EventKind = "missed"           // 判定時目標已被擊敗

@@ -36,6 +36,14 @@
       - "⚠ {telegraph}——目標是{target} [{actor} {skill}]"
       - "⚠ {telegraph}，殺氣鎖住了{target} [{actor} {skill}]"
       - "⚠ 小心！{telegraph}，{target}被盯上了 [{actor} {skill}]"
+    feinted:
+      - "⚠ 虛招！{actor}在最後一刻收回了{skill} [{actor} 假動作]"
+      - "⚠ {actor}的{skill}只是個幌子，勁道忽然散去 [{actor} 假動作]"
+      - "⚠ 上當了！{actor}猛地收勢，{skill}根本沒打算出手 [{actor} 假動作]"
+    shifted:
+      - "⚠ {actor}手腕一翻，{skill}中途變招！ [{actor} 變招]"
+      - "⚠ 不對！{actor}放棄了{skill}，架勢瞬間改換 [{actor} 變招]"
+      - "⚠ {skill}是誘餌——{actor}臨時換了招 [{actor} 變招]"
     block_start:
       - "🛡 {actor}穩住下盤，舉起格擋架勢 [格擋]"
       - "🛡 {actor}沉肩收肘，把兵器橫在身前 [格擋]"

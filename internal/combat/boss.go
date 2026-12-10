@@ -103,7 +103,7 @@ func bossFromContent(f *Fighter, m content.Monster) {
 	for _, p := range m.Phases {
 		phase := BossPhase{HPBelow: p.HPBelow, Line: p.Line}
 		for _, move := range p.Moves {
-			phase.Moves = append(phase.Moves, Move{SkillID: move.SkillID, Weight: move.Weight})
+			phase.Moves = append(phase.Moves, moveFromContent(move))
 		}
 		f.Phases = append(f.Phases, phase)
 	}

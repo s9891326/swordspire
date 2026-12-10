@@ -69,6 +69,8 @@ func (r *Room) advance(ctx context.Context) {
 			}
 			r.strikes.started(e.ActorID)
 			r.acts[e.ActorID] = Act{SkillID: e.SkillID, Name: r.actionName(e.SkillID, e.ItemID), Telegraph: e.Telegraph, TargetID: e.TargetID}
+		case combat.EventFeinted:
+			delete(r.acts, e.ActorID) // 收招了，預兆倒數跟著消失
 		case combat.EventHit:
 			if r.hitAt[e.ActorID] != e.Tick {
 				r.hits[e.ActorID]++

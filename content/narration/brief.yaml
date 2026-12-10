@@ -12,6 +12,8 @@
     status_woken: ["◆ {actor} 清醒"]
     weapon_broken: ["⚠ {actor} 的武器碎裂"]
     telegraph: ["⚠ {actor} → {target}｜{skill} 蓄力中"]
+    feinted: ["⚠ {actor}｜{skill} 假動作"]
+    shifted: ["⚠ {actor}｜{skill} 變招"]
     block_start: ["🛡 {actor} 舉起格擋"]
     hit: ["⚔ {actor} {skill} → {target}｜{damage}{marks}｜HP {hp}/{max_hp}"]
     hit_blocked: ["🛡 {actor} {skill} → {target}｜{damage}{marks}・格擋｜HP {hp}/{max_hp}"]

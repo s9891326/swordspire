@@ -22,7 +22,7 @@ type Style struct {
 
 // TemplateKeys 是戰報模板的所有鍵；label_ 開頭的是填進句子的詞彙。
 var TemplateKeys = []string{
-	"attack_start", "telegraph", "block_start",
+	"attack_start", "telegraph", "feinted", "shifted", "block_start",
 	"hit", "hit_blocked", "missed", "missed_area", "dodged", "parried", "broken", "switched", "interrupted",
 	"guard_released", "guard_broken", "defeated", "item_start", "item_heal", "item_revive", "revived", "mode_changed", "phase_change", "enrage", "part_broken", "summoned", "part_summoned", "fled", "last_hit", "combo_start", "status_applied", "status_damage", "status_cured", "status_expired", "status_woken", "weapon_broken", "victory", "wipe",
 	"stage_chest", "stage_spring", "stage_trap", "stage_start",

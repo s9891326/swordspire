@@ -21,7 +21,7 @@
 | `rules/` | 固定一筆 `id: combat`：`party_scaling`（`hp_per_member` ≥ 0、`haste_per_member` 0 以上且小於 0.2、`full_party` ≥ 2，見 03-party.md）、`sp_regen_idle` ≥ 1、`sp_regen_busy` ≥ 0 且小於 `sp_regen_idle`（每秒回復點數）、`ai_stale_ticks` ≥ 1、`parry_threat` ≥ 0、`switch`（`damage_multiplier` ≥ 1、`sp_restore` ≥ 0）、`revive_hp_ratio` 大於 0 且不超過 1、`tower`（`boss_every` ≥ 1：每隔幾關一隻樓層 BOSS；`stages_per_layer` 必須是它的倍數；`stats_per_stage`、`reward_per_stage` ≥ 0；`layers` 至少一層，每層有 `multiplier` > 0、怪物輪替表 `monsters` 與 BOSS 輪替表 `bosses`〔至少一項，每項的 `monsters` 是至少一隻怪物 ID，依進場順序〕，可選 `stat_multiplier` > 0 與 `stats_per_stage` ≥ 0 覆寫怪物的部分；最高層以外另需 `open_next_at`：擊敗哪一關的 BOSS 開放下一層，必須是本層的 BOSS 關），以及破綻、防禦與自動戰鬥數值（見 02-combat.md） |
 | `narration/` | `id`、`name`、`templates`（戰報句型清單，格式見 02-combat.md）；必須有 `mixed` 與 `brief` |
 
-- 所有欄位必填，只有 `phases`、`enrage`、`parts`、`last_hit_drop`、招式的 `heavy`、`summon`、`part_multiplier`，以及戰鬥數值 `attributes.part_per_strength`（見 BOSS 一節）與體力、精神、幸運的各項數值（省略代表沒有效果，見 CHR-07）可省略；沒有弱點或掉落時寫 `[]`。未知欄位視為錯誤。
+- 所有欄位必填，只有 `phases`、`enrage`、`parts`、`last_hit_drop`、招式的 `heavy`、`trick`、`summon`、`part_multiplier`，以及戰鬥數值 `attributes.part_per_strength`（見 BOSS 一節）與體力、精神、幸運的各項數值（省略代表沒有效果，見 CHR-07）可省略；沒有弱點或掉落時寫 `[]`。未知欄位視為錯誤。
 
 - `id` 為小寫英數與底線、英文開頭，同一分類內不可重複。
 - 道具等其他欄位（價格等）由實作對應功能的項目擴充。
@@ -76,7 +76,7 @@ enrage:                     # 選填
 | BOS-06 | P1 | 部位破壞：部位有獨立耐久，破壞後封鎖招式並增加掉落（T26 已實作） |
 | BOS-07 | P1 | 召喚小怪，需分工處理（T26 已實作） |
 | BOS-08 | P1 | 最後一擊獎勵：額外掉落一件稀有素材（T26 已實作） |
-| BOS-09 | P2 | 熟練預兆：後期階段加入假動作與變招 |
+| BOS-09 | P2 | 熟練預兆：後期階段加入假動作與變招（T80 已實作） |
 
 ## 3. 樓層 BOSS 範例：赤斧犬人王
 
@@ -122,6 +122,30 @@ part_multiplier: 2.0                           # 選填；對部位的傷害倍�
 - **戰報**：新增 `part_broken`（`{actor}` 攻擊者、`{target}` 怪物、`{part}` 部位名稱）、`summoned`（`{actor}` 召喚者、`{target}` 小怪）、`last_hit`（`{actor}` 擊倒者、`{target}` 怪物）三種句型，代換欄位新增 `{part}`。
 - **狀態列**：怪物的 `fighters` 項目多一個 `parts`（`id`、`name`、`hp`、`max_hp`、`broken`），戰鬥畫面列出各部位的剩餘耐久；召喚出來的小怪在召喚後加入 `fighters`。
 
+
+### 熟練預兆：假動作與變招（BOS-09）
+
+怪物 `moves` 與各階段 `moves` 的項目可選填 `trick`；沒有的招式行為完全相同。
+
+```yaml
+- {skill: rending_claw, weight: 2, telegraph: 赤斧泛起紅光, trick: {chance: 0.25, lead: 3}}                      # 假動作
+- {skill: frenzied_claws, weight: 3, telegraph: 太刀緩緩舉過頭頂, heavy: true, trick: {chance: 0.3, lead: 8, into: king_pounce}}  # 變招
+```
+
+- `chance`（大於 0、不超過 1）：出招時帶花招的機率；沒有 `trick` 的招式不取亂數。`lead`（至少 1、小於該招前搖）：在第一段判定前幾 tick 發動。`into`（選填）：變招的目標，必須是這隻怪物的另一個招式。同一招式在不同階段可以有不同的 `trick`。
+- 帶花招的招式出招時，預兆文字與倒數和平常完全相同，玩家要到發動時才知道。
+- **假動作**（沒有 `into`）：發動時收招，不造成傷害，沒有硬直，同一 tick 可接下一招；原招冷卻照算。太早迴避或招架的人白白付出 SP 與硬直。
+- **變招**（有 `into`）：發動時改出 `into`，從該 tick 起跑完整前搖並顯示它的預兆，不受冷卻限制；單體招沿用原目標（原招是範圍或目標已倒地時重新挑選）。自動戰鬥角色對新招重新判定防禦。變出的招不會再帶花招。`into` 被部位破壞封鎖時不變招，照原招打完。
+- 發動前被打斷或暈眩的招式，花招一併取消。
+- 戰報新增 `feinted`、`shifted` 兩種句型，列入重點戰報（標記沿用 `telegraph`）。
+- 使用者：三隻樓層 BOSS 與霜夜背誓者的第三階段。普通單體或範圍招有 25% 是假動作（`lead` 3）；多段大招有 30% 變成單體重擊（`lead` 8）。
+
+| BOSS | 假動作 | 變招 |
+|---|---|---|
+| 赤斧犬人王 | 赤斧橫掃 | 狂亂太刀 → 躍身劈斬 |
+| 骸鐮蜈王 | 雙鐮連掃 | 尾槍連刺 → 毒鐮斬落 |
+| 蒼焰羊角魔 | 巨刀橫斬 | 蒼焰連斬 → 巨刀劈落 |
+| 霜夜背誓者 | 霜痕斬 | 背誓亂刃 → 寒芒突刺 |
 
 ## 骸鐮蜈王與蒼焰羊角魔（WLD-07）
 

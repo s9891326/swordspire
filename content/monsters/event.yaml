@@ -35,6 +35,7 @@
         - skill: oath_cleave
           weight: 2
           telegraph: 背誓者拖著結霜的長劍，緩緩抬起手腕
+          trick: {chance: 0.25, lead: 3}
         - skill: white_night
           weight: 1
           telegraph: 長劍倒插入地，四周的空氣開始凍結
@@ -43,6 +44,7 @@
           weight: 3
           telegraph: 背誓者雙手握劍，冰屑沿著劍身層層堆疊
           heavy: true
+          trick: {chance: 0.3, lead: 8, into: frost_pierce}
   enrage:
     after: 6000
     attack_multiplier: 1.8

@@ -206,6 +206,12 @@
 |---|---|---|---|---|
 | T79 | 製作者署名 | CRF-07 | T40 | [#160](https://github.com/s9891326/swordspire/issues/160) ✅ |
 
+### M20 熟練預兆
+
+| 代號 | 標題 | 需求 | 相依 | Issue |
+|---|---|---|---|---|
+| T80 | 熟練預兆：假動作與變招 | BOS-09 | T26 | [#162](https://github.com/s9891326/swordspire/issues/162) ✅ |
+
 ## P2（暫不排程）
 
-PTY-13、PTY-14、BOS-09、ITM-07
+PTY-13、PTY-14、ITM-07

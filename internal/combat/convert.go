@@ -109,6 +109,15 @@ func DropMultiplier(r content.AttributeRules, luck int) float64 {
 	return max(1, min(r.DropMultiplierCap, 1+float64(max(0, luck))*r.DropPerLuck))
 }
 
+// moveFromContent 將資料檔的怪物招式轉成 AI 招式。
+func moveFromContent(m content.Move) Move {
+	move := Move{SkillID: m.SkillID, Weight: m.Weight}
+	if t := m.Trick; t != nil {
+		move.Trick = &Trick{Chance: t.Chance, Lead: Tick(t.Lead), Into: t.Into}
+	}
+	return move
+}
+
 // MonsterFromContent 將資料檔的怪物轉成參戰者。skills 需包含怪物用到的所有招式。
 // 怪物只使用招式，沒有普通攻擊、SP 與防禦動作。
 func MonsterFromContent(m content.Monster, skills map[string]content.Skill, id, team string) (Fighter, error) {
@@ -138,7 +147,7 @@ func MonsterFromContent(m content.Monster, skills map[string]content.Skill, id, 
 		}
 	}
 	for _, move := range m.Moves {
-		f.Moves = append(f.Moves, Move{SkillID: move.SkillID, Weight: move.Weight})
+		f.Moves = append(f.Moves, moveFromContent(move))
 	}
 	bossFromContent(&f, m)
 	for _, p := range m.Parts {

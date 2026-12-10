@@ -216,6 +216,7 @@ type action struct {
 	hitsLeft int
 	window   Tick // 只用於迴避與招架
 	recovery Tick
+	trick    *Trick // 這次出招帶的花招，發動後清掉
 }
 
 // Battle 是一場戰鬥。
