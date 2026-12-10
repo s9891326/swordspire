@@ -124,6 +124,7 @@
         - skill: rending_claw
           weight: 2
           telegraph: 赤斧泛起紅光
+          trick: {chance: 0.25, lead: 3}
         - skill: ground_roar
           weight: 1
           telegraph: 深吸一口氣，胸口鼓起
@@ -132,6 +133,7 @@
           weight: 3
           telegraph: 太刀緩緩舉過頭頂
           heavy: true
+          trick: {chance: 0.3, lead: 8, into: king_pounce}
   enrage:
     after: 6000
     attack_multiplier: 1.8

@@ -27,6 +27,12 @@
     telegraph:
       - "⚠ 空氣為之凝結——{telegraph}！矛頭指向{target} [{actor} {skill}]"
       - "⚠ 「快躲開！」{telegraph}，{target}命懸一線 [{actor} {skill}]"
+    feinted:
+      - "⚠ 一觸即發的瞬間，{actor}忽然撤去了{skill}的勢頭——虛招 [{actor} 假動作]"
+      - "⚠ 那凌厲的起手不過是假象，{actor}悄然收招 [{actor} 假動作]"
+    shifted:
+      - "⚠ 眼看{skill}就要落下，{actor}卻在半途折轉鋒芒 [{actor} 變招]"
+      - "⚠ 殺機陡然偏移——{actor}棄{skill}不用，另起一式 [{actor} 變招]"
     block_start:
       - "🛡 「想過去，先踏過我！」{actor}架起格擋架勢 [格擋]"
       - "🛡 {actor}雙腳扎根大地，準備正面承受 [格擋]"

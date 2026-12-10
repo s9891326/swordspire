@@ -27,6 +27,12 @@
     telegraph:
       - "⚠ 注意看！{telegraph}，這招是衝著{target}來的 [{actor} {skill}]"
       - "⚠ 大招預兆出現：{telegraph}，{target}要小心了 [{actor} {skill}]"
+    feinted:
+      - "⚠ 假的！{actor}的{skill}是虛晃一招！ [{actor} 假動作]"
+      - "⚠ 漂亮的騙招，{actor}把{skill}硬生生收了回去 [{actor} 假動作]"
+    shifted:
+      - "⚠ 哇！{skill}打到一半換招了！ [{actor} 變招]"
+      - "⚠ 大家注意，{actor}沒有照劇本走，{skill}變招！ [{actor} 變招]"
     block_start:
       - "🛡 {actor}選擇防守，架勢擺出來了 [格擋]"
       - "🛡 我們看到{actor}擺出格擋架勢，打算穩住 [格擋]"

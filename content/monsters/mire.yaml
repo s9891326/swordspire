@@ -60,9 +60,9 @@
     - hp_below: 0.25
       line: 蜈王骨甲迸裂，長軀瘋狂扭動
       moves:
-        - {skill: scythe_legs, weight: 2, telegraph: 雙鐮泛起寒光}
+        - {skill: scythe_legs, weight: 2, telegraph: 雙鐮泛起寒光, trick: {chance: 0.25, lead: 3}}
         - {skill: acid_rain, weight: 1, telegraph: 腹節由下而上漲成墨綠, heavy: true}
-        - {skill: coil_crush, weight: 3, telegraph: 尾端骨槍高高揚起, heavy: true}
+        - {skill: coil_crush, weight: 3, telegraph: 尾端骨槍高高揚起, heavy: true, trick: {chance: 0.3, lead: 8, into: queen_bite}}
   enrage: {after: 6000, attack_multiplier: 1.8, line: 蜈王眼窩燃起紅光}
   parts:
     - id: mandible

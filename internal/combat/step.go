@@ -8,7 +8,7 @@ import (
 //
 //  1. 處理到期的階段：硬直、破綻與暈眩結束、防禦架勢生效、防禦窗口關閉。
 //     接著依進場順序結算狀態異常的持續傷害與到期。
-//     接著到達狂暴時限的怪物狂暴。
+//     接著到達狂暴時限的怪物狂暴，再發動到期的假動作與變招。
 //  2. 依傳入順序處理指令，接著依進場順序讓可行動的怪物 AI 下指令，
 //     再依進場順序讓自動戰鬥角色下指令。攻擊被接受時，被指向的自動戰鬥角色立即決定防禦。
 //  3. 結算本 tick 到期的判定。同一 tick 的判定視為同時發生：
@@ -34,6 +34,7 @@ func (b *Battle) Step(commands ...Command) []Event {
 		events = append(events, b.suffer(f)...)
 	}
 	events = append(events, b.enrage()...)
+	events = append(events, b.playTricks()...)
 	for _, c := range commands {
 		events = append(events, b.accept(c)...)
 	}
@@ -190,6 +191,10 @@ func (b *Battle) accept(c Command) []Event {
 		e.ImpactTick = actor.PhaseEnd
 		e.Telegraph = skill.Telegraph
 		actor.seq++
+		// 只有帶花招的招式才取亂數。
+		if t := actor.trickOf(next.skillID); t != nil && b.rng.Float64() < t.Chance {
+			actor.action.trick = t
+		}
 		b.react(actor)
 	}
 	return []Event{e}

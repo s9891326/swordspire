@@ -9,6 +9,7 @@ import (
 type Move struct {
 	SkillID string // 必須是同一參戰者的劍技
 	Weight  int    // 選中權重，至少 1
+	Trick   *Trick // 假動作或變招，nil 表示沒有
 }
 
 // validateMoves 檢查招式清單；skills 是參戰者擁有的劍技 ID。
@@ -22,6 +23,10 @@ func validateMoves(moves []Move, skills map[string]bool) error {
 			return fmt.Errorf("AI 招式 %q 重複", m.SkillID)
 		case m.Weight < 1:
 			return errors.New("AI 招式權重必須至少為 1")
+		case m.Trick != nil && !(m.Trick.Chance > 0 && m.Trick.Chance <= 1 && m.Trick.Lead >= 1):
+			return fmt.Errorf("AI 招式 %q 的花招機率必須大於 0 且不超過 1，提前量至少 1 tick", m.SkillID)
+		case m.Trick != nil && m.Trick.Into != "" && (m.Trick.Into == m.SkillID || !skills[m.Trick.Into]):
+			return fmt.Errorf("AI 招式 %q 只能變成清單中的另一個劍技", m.SkillID)
 		}
 		seen[m.SkillID] = true
 	}

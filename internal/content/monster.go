@@ -87,6 +87,15 @@ type Move struct {
 	Weight    int    // AI 選招權重
 	Telegraph string // 發動前顯示的預兆文字
 	Heavy     bool   // 大招：前搖須為 HeavyWindupMin 到 HeavyWindupMax
+	Trick     *Trick // 假動作或變招（BOS-09），nil 表示沒有
+}
+
+// Trick 是招式的花招：出招時有 Chance 的機率帶花招，在第一段判定前 Lead tick 發動。
+// Into 為空是假動作（收招），否則改出 Into。
+type Trick struct {
+	Chance float64 // 大於 0、不超過 1
+	Lead   int     // 至少 1、小於招式的前搖
+	Into   string  // 這隻怪物的另一個招式
 }
 
 // Drop 是掉落表的一項。
@@ -139,6 +148,7 @@ func parseMonster(o *object, id string, c *Content) Monster {
 		m.Phases = append(m.Phases, phase)
 	}
 	checkTelegraphs(m, o)
+	checkTricks(m, o)
 	m.Immune = o.statusList("immune")
 	m.Parts = parseParts(o, m, c)
 
@@ -292,6 +302,19 @@ func parseMoves(list []element, c *Content) []Move {
 		if move.Heavy && known && (def.Windup < HeavyWindupMin || def.Windup > HeavyWindupMax) {
 			mo.failField("heavy", "大招 %q 的前搖是 %d tick，必須介於 %d 與 %d", skill, def.Windup, HeavyWindupMin, HeavyWindupMax)
 		}
+		if t := mo.optionalObject("trick"); t != nil {
+			move.Trick = &Trick{Chance: t.chance("chance"), Lead: t.integer("lead", 1)}
+			if t.has("into") {
+				move.Trick.Into = t.str("into")
+				if move.Trick.Into == skill {
+					t.failField("into", "必須是另一個招式")
+				}
+			}
+			if known && move.Trick.Lead >= def.Windup {
+				t.failField("lead", "必須小於招式 %q 的前搖 %d tick", skill, def.Windup)
+			}
+			t.done()
+		}
 		moves = append(moves, move)
 		mo.done()
 	}
@@ -315,6 +338,20 @@ func checkTelegraphs(m Monster, o *object) {
 			if _, ok := first[mv.SkillID]; !ok {
 				first[mv.SkillID] = mv
 			}
+		}
+	}
+}
+
+// checkTricks 確認變招的目標是這隻怪物任一招式組裡的招式，引擎才拿得到它的預兆。
+func checkTricks(m Monster, o *object) {
+	groups := [][]Move{m.Moves}
+	for _, p := range m.Phases {
+		groups = append(groups, p.Moves)
+	}
+	all := slices.Concat(groups...)
+	for _, mv := range all {
+		if t := mv.Trick; t != nil && t.Into != "" && !slices.ContainsFunc(all, func(other Move) bool { return other.SkillID == t.Into }) {
+			o.failField("moves", "招式 %q 的變招目標 %q 不是怪物 %q 的招式", mv.SkillID, t.Into, m.ID)
 		}
 	}
 }

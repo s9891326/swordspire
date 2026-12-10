@@ -254,6 +254,10 @@ func (n *Narrator) describe(e combat.Event) (key string, category Category, valu
 		key, category = "phase_change", Warning
 	case combat.EventEnraged:
 		key, category = "enrage", Warning
+	case combat.EventFeinted:
+		key, category = "feinted", Warning
+	case combat.EventShifted:
+		key, category = "shifted", Warning
 	case combat.EventWeaponBroken:
 		key, category = "weapon_broken", Warning
 	case combat.EventPartBroken:
@@ -382,6 +386,8 @@ func (n *Narrator) tags(e combat.Event) []Tag {
 		return []Tag{TagPhase}
 	case combat.EventEnraged:
 		return []Tag{TagEnrage}
+	case combat.EventFeinted, combat.EventShifted:
+		return []Tag{TagTelegraph}
 	case combat.EventWeaponBroken:
 		return []Tag{TagWeapon}
 	case combat.EventStageStarted:
