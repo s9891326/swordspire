@@ -48,6 +48,8 @@ export interface Durability {
 /** /api/character 的回應，欄位定義以 internal/account/character_http.go 為準。 */
 export interface Character {
   name: string;
+  /** 掛上的稱號，空字串代表沒有。 */
+  title: string;
   weapon: Option;
   level: number;
   exp: number;

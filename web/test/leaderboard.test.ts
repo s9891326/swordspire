@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { endedDate, memberText, outcomeText, partySize, rankCells, rankDetail } from "../src/leaderboard.ts";
+import { endedDate, firstClearDetail, memberText, outcomeText, partySize, rankCells, rankDetail } from "../src/leaderboard.ts";
 import type { RankEntry } from "../src/protocol.ts";
 
 const entry: RankEntry = {
@@ -39,4 +39,15 @@ test("武器名稱與種類相同時不重複", () => {
 test("無法解析的時間不顯示日期", () => {
   assert.equal(endedDate("not a date"), "");
   assert.equal(rankDetail({ ...entry, ended_at: "" }).lines[0], "從第 2 層第 1 關出發，在第 2 層第 13 關全滅");
+});
+
+test("首殺紀錄列出日期、人數與帶稱號的隊員", () => {
+  const detail = firstClearDetail({
+    floor: 10,
+    cleared_at: "not a date",
+    self: true,
+    members: [{ name: "艾琳", title: "弒王者", weapon: "拳頭" }],
+  });
+  assert.ok(detail.title.endsWith("（你的隊伍）"));
+  assert.deepEqual(detail.lines, ["單人", "【弒王者】艾琳・拳頭"]);
 });

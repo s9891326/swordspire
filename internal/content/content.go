@@ -29,7 +29,9 @@ type Content struct {
 	// Events 是關卡間事件（WLD-04）；Quests 依檔案中的順序列出任務（WLD-05）。
 	Events map[string]StageEvent
 	Quests []Quest
-	Rules  CombatRules
+	// Achievements 依檔案中的順序列出成就（WLD-08）。
+	Achievements []Achievement
+	Rules        CombatRules
 	// Character 是角色成長數值。
 	Character CharacterRules
 	Styles    map[string]Style

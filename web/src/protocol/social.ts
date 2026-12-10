@@ -42,6 +42,8 @@ export interface Invitation {
 /** /api/leaderboard 的一位隊員，欄位定義以 internal/account/leaderboard_http.go 為準。 */
 export interface RankMember {
   name: string;
+  /** 目前掛上的稱號，沒有時省略。 */
+  title?: string;
   /** 結束當下的主手武器名稱；碎裂或徒手時是拳頭。 */
   weapon: string;
   /** 武器種類，徒手時省略。 */
@@ -52,6 +54,7 @@ export interface RankMember {
 export interface RankEntry {
   rank: number;
   name: string;
+  title?: string;
   level: number;
   /** 自己的角色。 */
   self: boolean;
@@ -68,4 +71,17 @@ export interface RankEntry {
 
 export interface Leaderboard {
   entries: RankEntry[];
+  /** BOSS 關首殺紀錄，依關卡由高到低。 */
+  first_clears: FirstClear[];
+}
+
+/** 一個 BOSS 關第一支通過的隊伍。 */
+export interface FirstClear {
+  /** 全塔序號。 */
+  floor: number;
+  /** ISO 8601 時間。 */
+  cleared_at: string;
+  /** 自己在這支隊伍裡。 */
+  self: boolean;
+  members: RankMember[];
 }

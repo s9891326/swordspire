@@ -25,10 +25,11 @@ const (
 	dirEvents   = "events"
 	dirQuests   = "quests"
 
-	dirNarration = "narration"
+	dirNarration    = "narration"
+	dirAchievements = "achievements"
 )
 
-var dirs = []string{dirSkills, dirItems, dirMonsters, dirWeapons, dirRules, dirRecipes, dirEvents, dirQuests, dirNarration}
+var dirs = []string{dirSkills, dirItems, dirMonsters, dirWeapons, dirRules, dirRecipes, dirEvents, dirQuests, dirAchievements, dirNarration}
 
 // Load 讀取 fsys 根目錄下各分類子目錄的內容，每個 YAML 檔是一個清單。
 // 回傳的錯誤包含所有找到的問題，各自標示檔案、行號與欄位。
@@ -75,6 +76,11 @@ func Load(fsys fs.FS) (*Content, error) {
 	if _, err := fs.Stat(fsys, dirQuests); err == nil {
 		l.each(dirQuests, func(o *object, id string) {
 			c.Quests = append(c.Quests, parseQuest(o, id, c))
+		})
+	}
+	if _, err := fs.Stat(fsys, dirAchievements); err == nil {
+		l.each(dirAchievements, func(o *object, id string) {
+			c.Achievements = append(c.Achievements, parseAchievement(o, id, c))
 		})
 	}
 	hasRules, hasCharacter := false, false

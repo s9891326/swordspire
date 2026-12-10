@@ -191,6 +191,9 @@ func (r *Room) endStage(ctx context.Context, victory bool) {
 	for i, id := range r.players {
 		r.gained[id] = saved[i]
 	}
+	if victory {
+		r.reportBossClear(ctx)
+	}
 	r.hits = map[string]int{}
 	r.hitAt = map[string]combat.Tick{}
 	r.used = map[string]map[string]int{}
@@ -367,4 +370,17 @@ func (r *Room) retreat(ctx context.Context, reason string) {
 	r.push = nil
 	r.retreated = reason
 	r.finishRun(ctx, true)
+}
+
+// reportBossClear 在剛通過的關是 BOSS 關時回報（限時活動挑戰不算）。
+func (r *Room) reportBossClear(ctx context.Context) {
+	if r.bossClear == nil || r.floor == content.EventFloor {
+		return
+	}
+	if s, ok := r.content.Rules.Tower.Stage(r.floor); !ok || !s.Boss {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
+	defer cancel()
+	r.bossClear(ctx, r.floor, r.runRecord(false).Members)
 }

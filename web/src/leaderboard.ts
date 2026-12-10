@@ -1,5 +1,6 @@
 // 爬塔排行榜（WLD-16）的 API 與顯示文字：不碰 DOM，供單元測試。名次與紀錄由伺服器決定。
-import type { Leaderboard, RankEntry, RankMember } from "./protocol.ts";
+import { titled } from "./achievements.ts";
+import type { FirstClear, Leaderboard, RankEntry, RankMember } from "./protocol.ts";
 import { stageName } from "./tower.ts";
 
 export async function fetchLeaderboard(): Promise<Leaderboard> {
@@ -17,7 +18,7 @@ export function partySize(n: number): string {
 
 /** 一列的各欄文字：名次、名稱、等級、最高關、隊伍人數。 */
 export function rankCells(e: RankEntry): string[] {
-  return [`${e.rank}`, e.name, `等級 ${e.level}`, stageName(e.floor), partySize(e.members.length)];
+  return [`${e.rank}`, titled(e.name, e.title), `等級 ${e.level}`, stageName(e.floor), partySize(e.members.length)];
 }
 
 function pad(n: number): string {
@@ -37,7 +38,8 @@ export function outcomeText(e: RankEntry): string {
 }
 
 export function memberText(m: RankMember): string {
-  return m.weapon_kind && m.weapon_kind !== m.weapon ? `${m.name}・${m.weapon}（${m.weapon_kind}）` : `${m.name}・${m.weapon}`;
+  const weapon = m.weapon_kind && m.weapon_kind !== m.weapon ? `${m.weapon}（${m.weapon_kind}）` : m.weapon;
+  return `${titled(m.name, m.title)}・${weapon}`;
 }
 
 /** 滑鼠移上時的明細：標題與各行。 */
@@ -49,5 +51,14 @@ export function rankDetail(e: RankEntry): { title: string; lines: string[] } {
       `從${stageName(e.start_floor)}出發，${outcomeText(e)}${date ? `（${date}）` : ""}`,
       ...e.members.map(memberText),
     ],
+  };
+}
+
+/** 首殺榜的一張卡片：標題是關卡，內容是日期與隊員（WLD-08）。 */
+export function firstClearDetail(f: FirstClear): { title: string; lines: string[] } {
+  const date = endedDate(f.cleared_at);
+  return {
+    title: `${stageName(f.floor)}${f.self ? "（你的隊伍）" : ""}`,
+    lines: [`${date ? `${date}・` : ""}${partySize(f.members.length)}`, ...f.members.map(memberText)],
   };
 }

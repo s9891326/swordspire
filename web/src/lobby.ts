@@ -13,6 +13,8 @@ import { renderEnhance } from "./enhanceView.ts";
 import { renderLocation, selectedFloor } from "./locationView.ts";
 import { renderParty } from "./partyView.ts";
 import type { Character, EnhanceOutcome } from "./protocol.ts";
+import { fetchAchievements, setTitle } from "./achievements.ts";
+import { renderAchievements } from "./achievementView.ts";
 import { claimQuest, fetchQuests } from "./quests.ts";
 import { renderQuests } from "./questView.ts";
 import { renderSheet } from "./sheet.ts";
@@ -83,9 +85,14 @@ export function showCharacter(next: Character | null): void {
   }
   renderTown();
   updateControls();
-  // 角色一有變化，任務進度就可能跟著變。
-  if (next) void loadQuests();
-  else app.quests = [];
+  // 角色一有變化，任務與成就進度就可能跟著變。
+  if (next) {
+    void loadQuests();
+    void loadAchievements();
+  } else {
+    app.quests = [];
+    app.achievements = null;
+  }
 }
 
 /** 重畫商店與製作頁；商品與配方還沒讀到時畫空的。 */
@@ -95,6 +102,7 @@ export function renderTown(): void {
   // 請求進行中按鈕暫時停用，焦點等 save 結束再放回。
   const restore = app.saving ? () => {} : rememberFocus();
   renderQuests(app.quests, app.saving, (questId) => void save(() => claimQuest(questId), "已領取獎勵。"));
+  renderAchievements(app.achievements, app.saving, (id) => void save(() => setTitle(id), id ? "已掛上稱號。" : "已取下稱號。"));
   renderCraft(app.recipes, character, app.saving, (recipeId, name) => void forgeOrCraft(recipeId, name));
   renderEnhance(app.enhanceRules, character, app.saving, (equipmentId, direction, boosters) => void upgrade(equipmentId, direction, boosters));
   renderShop(app.stock, character, app.saving, {
@@ -215,4 +223,13 @@ export async function save(request: () => Promise<Character>, done = ""): Promis
   updateControls();
   restore();
   return reached;
+}
+
+export async function loadAchievements(): Promise<void> {
+  try {
+    app.achievements = await fetchAchievements();
+    renderTown();
+  } catch {
+    notify("無法讀取成就。");
+  }
 }

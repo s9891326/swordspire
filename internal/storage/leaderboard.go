@@ -47,7 +47,7 @@ func (s *Store) Leaderboard(ctx context.Context, limit int) ([]account.RankEntry
 	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 	err := pgx.BeginTxFunc(ctx, s.pool, opts, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx,
-			`SELECT c.account_id, c.name, c.level, b.id, b.start_floor, b.best_floor, b.end_floor, b.wiped, b.ended_at
+			`SELECT c.account_id, c.name, c.level, c.title, b.id, b.start_floor, b.best_floor, b.end_floor, b.wiped, b.ended_at
 			 FROM (
 			     SELECT DISTINCT ON (m.character_id) m.character_id, r.*
 			     FROM tower_run_members m JOIN tower_runs r ON r.id = m.run_id
@@ -62,7 +62,7 @@ func (s *Store) Leaderboard(ctx context.Context, limit int) ([]account.RankEntry
 		var e account.RankEntry
 		var runID int64
 		var ids []int64
-		_, err = pgx.ForEachRow(rows, []any{&e.AccountID, &e.Name, &e.Level, &runID,
+		_, err = pgx.ForEachRow(rows, []any{&e.AccountID, &e.Name, &e.Level, &e.Title, &runID,
 			&e.Run.StartFloor, &e.Run.BestFloor, &e.Run.EndFloor, &e.Run.Wiped, &e.EndedAt}, func() error {
 			e.Run.Members = []account.RunMember{}
 			out = append(out, e)
@@ -74,14 +74,14 @@ func (s *Store) Leaderboard(ctx context.Context, limit int) ([]account.RankEntry
 		}
 		members := map[int64][]account.RunMember{}
 		rows, err = tx.Query(ctx,
-			`SELECT m.run_id, c.account_id, m.name, m.weapon, m.weapon_kind
+			`SELECT m.run_id, c.account_id, m.name, m.weapon, m.weapon_kind, c.title
 			 FROM tower_run_members m JOIN characters c ON c.id = m.character_id
 			 WHERE m.run_id = ANY($1) ORDER BY m.run_id, m.seat`, ids)
 		if err != nil {
 			return err
 		}
 		var m account.RunMember
-		_, err = pgx.ForEachRow(rows, []any{&runID, &m.AccountID, &m.Name, &m.Weapon, &m.WeaponKind}, func() error {
+		_, err = pgx.ForEachRow(rows, []any{&runID, &m.AccountID, &m.Name, &m.Weapon, &m.WeaponKind, &m.Title}, func() error {
 			members[runID] = append(members[runID], m)
 			return nil
 		})

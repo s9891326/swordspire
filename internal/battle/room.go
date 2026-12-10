@@ -138,6 +138,8 @@ type Room struct {
 	start  int
 	best   int
 	runLog func(ctx context.Context, run RunLog)
+	// bossClear 為 nil 時不回報 BOSS 過關。
+	bossClear func(ctx context.Context, floor int, members []RunMember)
 	// observer 為 nil 時不回報指標；saving 是累計花在結算存檔的時間。
 	observer Observer
 	saving   time.Duration

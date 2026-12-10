@@ -71,6 +71,8 @@ func NewHandler(service *Service, opts HandlerOptions) http.Handler {
 		mux.HandleFunc("POST /api/character/equipment", a.idle(a.equip))
 		mux.HandleFunc("POST /api/character/skills", a.idle(a.loadout))
 		mux.HandleFunc("POST /api/character/lock", a.lock)
+		mux.HandleFunc("GET /api/achievements", a.achievements)
+		mux.HandleFunc("POST /api/character/title", a.setTitle)
 		mux.HandleFunc("GET /api/moves", a.moves)
 		mux.HandleFunc("GET /api/quests", a.quests)
 		mux.HandleFunc("POST /api/quests/claim", a.idle(a.claimQuest))

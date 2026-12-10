@@ -3,7 +3,7 @@ import { byId } from "./dom.ts";
 import { bindFriends } from "./friendView.ts";
 import { bindLeaderboard } from "./leaderboardView.ts";
 import { announcement, createNotifier } from "./notice.ts";
-import type { Catalog, Character, EnhanceRules, Party, Quest, Recipes, ShopItem } from "./protocol.ts";
+import type { Achievements, Catalog, Character, EnhanceRules, Party, Quest, Recipes, ShopItem } from "./protocol.ts";
 import { RequestIds } from "./shop.ts";
 import { bindSound } from "./soundView.ts";
 import type { Anchor, Battle } from "./state.ts";
@@ -35,6 +35,7 @@ interface AppState {
   recipes: Recipes | null;
   enhanceRules: EnhanceRules | null;
   quests: Quest[];
+  achievements: Achievements | null;
   /** 已送出 battle.start、還沒收到回應。 */
   starting: boolean;
   seq: number;
@@ -52,6 +53,7 @@ export const app: AppState = {
   recipes: null,
   enhanceRules: null,
   quests: [],
+  achievements: null,
   starting: false,
   seq: 0,
   anchor: { tick: 0, at: 0 },

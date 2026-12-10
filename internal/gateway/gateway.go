@@ -70,6 +70,8 @@ type Options struct {
 // RunRecorder 保存一趟爬塔的紀錄，需可由多個房間同時呼叫。
 type RunRecorder interface {
 	Record(ctx context.Context, run account.TowerRun) error
+	// RecordFirstClear 在通過 BOSS 關時呼叫；只有第一支通過的隊伍會留下紀錄（WLD-08）。
+	RecordFirstClear(ctx context.Context, floor int, members []account.RunMember) error
 }
 
 // Recorder 接收閘道的指標，需可由多個 goroutine 同時呼叫。
