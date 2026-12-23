@@ -12,7 +12,8 @@ const out = join(root, "web/static");
 const wasm = join(out, "game.wasm");
 
 mkdirSync(out, { recursive: true });
-const version = process.env.SWORDSPIRE_VERSION ?? "dev";
+// 名稱以 VITE_ 開頭，前端建置時也讀得到，兩邊的版本才會相同。
+const version = process.env.VITE_VERSION ?? "dev";
 execFileSync("go", ["build", "-trimpath", `-ldflags=-s -w -X main.version=${version}`, "-o", wasm, "./cmd/wasm"], {
   cwd: root,
   env: { ...process.env, GOOS: "js", GOARCH: "wasm" },

@@ -55,6 +55,8 @@ export function startCore(): Port {
         () => {
           worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
           worker.addEventListener("message", (event: MessageEvent<FromCore>) => handler(event.data));
+          // 剛好在發布新版時開啟網頁，舊頁面指向的檔案可能已經不存在。
+          worker.addEventListener("error", () => handler({ type: "failed", message: "遊戲載入失敗，請重新整理網頁。" }));
           worker.postMessage(new URL(import.meta.env.BASE_URL, location.href).href);
         },
         () => handler({ type: "failed", message: "遊戲已在另一個分頁開啟，請關閉那個分頁後重新整理。" }),
