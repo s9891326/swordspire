@@ -1,5 +1,6 @@
 // 帳號 API 與連線中斷原因。session token 在 HttpOnly cookie 裡，程式讀不到。
 import { request } from "./transport.ts";
+import { unreachable } from "./edition.ts";
 
 /** 伺服器主動中斷 WebSocket 的關閉碼，定義見 internal/gateway。 */
 export const CLOSE_GOING_AWAY = 1001;
@@ -41,7 +42,7 @@ export async function submitCredentials(action: "register" | "login", credential
   });
   // 代理或伺服器故障時內文可能不是 JSON。
   const body = (await response.json().catch(() => ({}))) as { username?: string; message?: string };
-  if (!response.ok || !body.username) throw new Error(body.message ?? "無法連到伺服器");
+  if (!response.ok || !body.username) throw new Error(body.message ?? unreachable);
   return body.username;
 }
 

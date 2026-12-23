@@ -137,6 +137,34 @@ func (s *Store) view() (save, error) {
 	return decode(data)
 }
 
+// Export 回傳整份存檔。
+func (s *Store) Export() []byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.data)
+}
+
+// Import 以 data 取代整份存檔。check 檢查裡面的角色；任何一步失敗時存檔不變。
+func (s *Store) Import(ctx context.Context, data []byte, check func(account.Character) error) error {
+	next, err := decode(data)
+	if err != nil {
+		return err
+	}
+	if next.Character == nil {
+		return fmt.Errorf("%w: 沒有角色", ErrBadSave)
+	}
+	if err := check(*next.Character); err != nil {
+		return fmt.Errorf("%w: %w", ErrBadSave, err)
+	}
+	for _, e := range next.Character.Equipment {
+		next.LastID = max(next.LastID, e.ID) // 新裝備的編號不可與現有的重複
+	}
+	return s.update(ctx, func(current *save) error {
+		*current = next
+		return nil
+	})
+}
+
 // CreateAccount 不支援：靜態版沒有帳號。
 func (s *Store) CreateAccount(context.Context, string, string) (account.Account, error) {
 	return account.Account{}, errNoAccounts
@@ -256,8 +284,15 @@ func (s *save) normalize() {
 
 // Secret 回傳名為 name 的機密值；還沒有時先把 candidate 存進去再回傳。
 func (s *Store) Secret(ctx context.Context, name string, candidate []byte) ([]byte, error) {
+	current, err := s.view()
+	if err != nil {
+		return nil, err
+	}
+	if value, ok := current.Secrets[name]; ok {
+		return value, nil
+	}
 	var out []byte
-	err := s.update(ctx, func(next *save) error {
+	err = s.update(ctx, func(next *save) error {
 		if next.Secrets == nil {
 			next.Secrets = map[string][]byte{}
 		}

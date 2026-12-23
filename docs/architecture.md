@@ -163,4 +163,4 @@ migrations/          資料庫 migration
 - 前端以 Vite 的 `static` 模式建置，`web/src/edition.ts` 的 `STATIC` 區分兩版；另一版的程式不會打包。
 - 進入點是 `cmd/wasm/`，內容由根目錄的 `embed.go` 內嵌。`npm --prefix web run build:static` 編譯 WASM 並建置到 `web/dist-static/`；`dev:static` 是開發伺服器（先執行一次 `npm --prefix web run wasm`）。
 - WASM 自行以 gzip 壓縮成 `game.bin`，由 Worker 解壓縮，不依賴主機的壓縮設定。
-- 靜態版專用的前端在 `web/src/static/`：`core.ts` 啟動 Worker 並實作傳輸層、`link.ts` 是瀏覽器之間的連線。
+- 靜態版專用的前端在 `web/src/static/`：`start.ts` 是啟動流程、`page.ts` 把共用的頁面調整成靜態版、`core.ts` 啟動 Worker 並實作傳輸層、`save.ts` 匯出與匯入存檔、`link.ts` 是瀏覽器之間的連線。

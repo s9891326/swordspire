@@ -1,9 +1,11 @@
 // 靜態版的遊戲核心：在 Web Worker 執行的 Go 程式（cmd/wasm），以訊息溝通。
-import type { Socket, SocketHandlers, Transport } from "../transport.ts";
+import { FatalError, type Socket, type SocketHandlers, type Transport } from "../transport.ts";
 
 /** 頁面送給核心的訊息。 */
 export type ToCore =
   | { type: "request"; id: number; method: string; path: string; body: string }
+  | { type: "export"; id: number }
+  | { type: "import"; id: number; save: string }
   | { type: "socket.open"; socket: number }
   | { type: "socket.send"; socket: number; text: string }
   | { type: "socket.close"; socket: number };
@@ -13,6 +15,8 @@ export type FromCore =
   | { type: "ready"; version: string }
   | { type: "failed"; message: string }
   | { type: "response"; id: number; status: number; body: string }
+  | { type: "exported"; id: number; save: string }
+  | { type: "imported"; id: number; error: string }
   | { type: "socket.open"; socket: number }
   | { type: "socket.message"; socket: number; text: string }
   | { type: "socket.close"; socket: number; code: number; reason: string };
@@ -23,25 +27,49 @@ export interface Port {
   listen(handler: (message: FromCore) => void): void;
 }
 
-/** 建立 Worker 並開始載入遊戲核心。 */
+const LOCK = "swordspire-save";
+/** 重新整理時，等前一個頁面釋放存檔的時間（毫秒）。 */
+const LOCK_WAIT_MS = 1500;
+
+/** 取得存檔的使用權直到頁面關閉；已有其他分頁在使用時失敗。 */
+async function lockSave(): Promise<void> {
+  // 舊瀏覽器或非安全來源沒有鎖定功能，這時不阻擋遊玩。
+  if (!navigator.locks) return;
+  await new Promise<void>((resolve, reject) => {
+    navigator.locks
+      .request(LOCK, { signal: AbortSignal.timeout(LOCK_WAIT_MS) }, () => {
+        resolve();
+        return new Promise(() => {}); // 持有到頁面關閉
+      })
+      .catch(reject);
+  });
+}
+
+/** 取得存檔後建立 Worker 並載入遊戲核心；在那之前的訊息由 Core 等待 ready 才送出。 */
 export function startCore(): Port {
-  const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-  worker.postMessage(new URL(import.meta.env.BASE_URL, location.href).href);
+  let worker: Worker | null = null;
   return {
-    post: (message) => worker.postMessage(message),
-    listen: (handler) => worker.addEventListener("message", (event: MessageEvent<FromCore>) => handler(event.data)),
+    post: (message) => worker?.postMessage(message),
+    listen: (handler) => {
+      lockSave().then(
+        () => {
+          worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+          worker.addEventListener("message", (event: MessageEvent<FromCore>) => handler(event.data));
+          worker.postMessage(new URL(import.meta.env.BASE_URL, location.href).href);
+        },
+        () => handler({ type: "failed", message: "遊戲已在另一個分頁開啟，請關閉那個分頁後重新整理。" }),
+      );
+    },
   };
 }
 
-/** 核心無法啟動，message 可直接顯示給玩家。 */
-export class CoreError extends Error {}
-
 /** 以核心回應請求與即時連線。 */
 export class Core implements Transport {
-  /** 核心可以使用時完成，回傳遊戲版本；無法啟動時以 CoreError 失敗。 */
+  /** 核心可以使用時完成，回傳遊戲版本；無法啟動時以 FatalError 失敗。 */
   readonly ready: Promise<string>;
   readonly #port: Port;
   readonly #requests = new Map<number, (response: Response) => void>();
+  readonly #saves = new Map<number, (result: string) => void>();
   readonly #sockets = new Map<number, { handlers: SocketHandlers; open: boolean }>();
   #last = 0;
 
@@ -50,7 +78,7 @@ export class Core implements Transport {
     this.ready = new Promise((resolve, reject) => {
       port.listen((message) => {
         if (message.type === "ready") resolve(message.version);
-        else if (message.type === "failed") reject(new CoreError(message.message));
+        else if (message.type === "failed") reject(new FatalError(message.message));
         else this.#receive(message);
       });
     });
@@ -65,6 +93,26 @@ export class Core implements Transport {
       this.#requests.set(id, resolve);
       const body = typeof init.body === "string" ? init.body : "";
       this.#port.post({ type: "request", id, method: init.method ?? "GET", path, body });
+    });
+  }
+
+  /** 匯出整份存檔。 */
+  async exportSave(): Promise<string> {
+    await this.ready;
+    const id = ++this.#last;
+    return new Promise((resolve) => {
+      this.#saves.set(id, resolve);
+      this.#port.post({ type: "export", id });
+    });
+  }
+
+  /** 以 save 取代存檔；回傳錯誤訊息，成功時是空字串，之後需重新載入頁面。 */
+  async importSave(save: string): Promise<string> {
+    await this.ready;
+    const id = ++this.#last;
+    return new Promise((resolve) => {
+      this.#saves.set(id, resolve);
+      this.#port.post({ type: "import", id, save });
     });
   }
 
@@ -92,6 +140,12 @@ export class Core implements Transport {
       // 204 等狀態的回應不可帶內文。
       const init = { status: message.status, headers: { "Content-Type": "application/json" } };
       resolve?.(new Response(message.body === "" ? null : message.body, init));
+      return;
+    }
+    if (message.type === "exported" || message.type === "imported") {
+      const resolve = this.#saves.get(message.id);
+      this.#saves.delete(message.id);
+      resolve?.(message.type === "exported" ? message.save : message.error);
       return;
     }
     const socket = this.#sockets.get(message.socket);

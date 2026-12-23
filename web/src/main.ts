@@ -19,11 +19,10 @@ import { loadEnhance, loadQuests, loadRecipes, loadStock, refreshCharacter, rend
 import { authenticate, boot, refreshEvent, showLogin, showRefill } from "./session.ts";
 import { selectedWeapon } from "./weaponCards.ts";
 import { STATIC } from "./edition.ts";
-import { useTransport } from "./transport.ts";
 
 if (STATIC) {
-  const { Core, startCore } = await import("./static/core.ts");
-  useTransport(new Core(startCore()));
+  const { startStatic } = await import("./static/start.ts");
+  startStatic();
 }
 
 byId<HTMLFormElement>("auth-form").addEventListener("submit", (event) => {

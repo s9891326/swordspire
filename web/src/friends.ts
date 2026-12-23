@@ -2,6 +2,7 @@
 import type { Friend, FriendList, Invitation, Party } from "./protocol.ts";
 import { destination } from "./tower.ts";
 import { request } from "./transport.ts";
+import { unreachable } from "./edition.ts";
 
 export type FriendAction = "request" | "accept" | "decline" | "cancel" | "remove";
 
@@ -11,7 +12,7 @@ const PARTY_SIZE = 6;
 async function read(response: Response): Promise<FriendList> {
   // 代理或伺服器故障時內文可能不是 JSON。
   const body = (await response.json().catch(() => ({}))) as Partial<FriendList> & { message?: string };
-  if (!response.ok || !body.friends) throw new Error(body.message ?? "無法連到伺服器");
+  if (!response.ok || !body.friends) throw new Error(body.message ?? unreachable);
   return body as FriendList;
 }
 

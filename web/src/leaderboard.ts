@@ -3,12 +3,13 @@ import { titled } from "./achievements.ts";
 import type { FirstClear, Leaderboard, RankEntry, RankMember } from "./protocol.ts";
 import { stageName } from "./tower.ts";
 import { request } from "./transport.ts";
+import { unreachable } from "./edition.ts";
 
 export async function fetchLeaderboard(): Promise<Leaderboard> {
   const response = await request("/api/leaderboard");
   // 代理或伺服器故障時內文可能不是 JSON。
   const body = (await response.json().catch(() => ({}))) as Partial<Leaderboard> & { message?: string };
-  if (!response.ok || !body.entries) throw new Error(body.message ?? "無法連到伺服器");
+  if (!response.ok || !body.entries) throw new Error(body.message ?? unreachable);
   return body as Leaderboard;
 }
 

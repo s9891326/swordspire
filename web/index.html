@@ -17,6 +17,17 @@
           <label><span>音量 <span id="sound-level"></span></span><input id="sound-volume" type="range" min="0" max="100" step="1" /></label>
           <span id="username"></span>
           <button id="logout" type="button">登出</button>
+          <div id="save-menu" hidden>
+            <p class="hint">進度只存在這個瀏覽器，清除瀏覽器資料就會消失，請定期匯出備份。</p>
+            <button id="save-export" type="button">匯出存檔</button>
+            <button id="save-import" type="button">匯入存檔</button>
+            <input id="save-file" type="file" accept="application/json,.json" aria-label="選擇存檔" hidden />
+            <div id="save-confirm" hidden>
+              <p id="save-confirm-text"></p>
+              <button id="save-confirm-yes" type="button">覆蓋並匯入</button>
+              <button id="save-confirm-no" type="button">取消</button>
+            </div>
+          </div>
         </div>
       </details>
     </header>
@@ -161,7 +172,7 @@
               </section>
             </div>
             <div id="hero-achievements" role="tabpanel" aria-labelledby="tab-hero-achievements" hidden>
-              <p class="hint">達成成就後可以把稱號掛在名字旁，排行榜上的人都看得到；稱號不影響能力。</p>
+              <p id="title-hint" class="hint">達成成就後可以把稱號掛在名字旁，排行榜上的人都看得到；稱號不影響能力。</p>
               <p id="achievement-summary"></p>
               <ul id="achievement-list" class="cards" aria-label="成就"></ul>
             </div>
@@ -236,13 +247,13 @@
           <div id="town-ranks" role="tabpanel" aria-labelledby="tab-town-ranks" hidden>
             <section aria-labelledby="rank-title">
               <h3 id="rank-title">爬塔排行</h3>
-              <p class="rank-hint">每位角色取自己最好的一趟，依通過的最高關排名，同關較早達成者在前。滑鼠移到某一列可看那一趟的隊員與武器。</p>
+              <p id="rank-hint" class="rank-hint">每位角色取自己最好的一趟，依通過的最高關排名，同關較早達成者在前。滑鼠移到某一列可看那一趟的隊員與武器。</p>
               <p id="rank-status" class="empty" aria-live="polite"></p>
               <ol id="rank-list" class="rank-rows"></ol>
             </section>
             <section class="first-clears" aria-labelledby="first-clear-title">
               <h3 id="first-clear-title">樓層首殺</h3>
-              <p class="rank-hint">每個 BOSS 關第一支打通的隊伍。</p>
+              <p id="first-clear-hint" class="rank-hint">每個 BOSS 關第一支打通的隊伍。</p>
               <ul id="first-clear-list" class="cards" aria-labelledby="first-clear-title"></ul>
             </section>
           </div>
