@@ -2,9 +2,10 @@
 import { post } from "./character.ts";
 import { num } from "./format.ts";
 import type { Achievement, Achievements, Character } from "./protocol.ts";
+import { request } from "./transport.ts";
 
 export async function fetchAchievements(): Promise<Achievements> {
-  const response = await fetch("/api/achievements");
+  const response = await request("/api/achievements");
   const body = (await response.json().catch(() => ({}))) as Partial<Achievements> & { message?: string };
   if (!response.ok || !body.achievements) throw new Error(body.message ?? "無法連到伺服器");
   return body as Achievements;

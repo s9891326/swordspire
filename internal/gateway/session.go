@@ -2,15 +2,13 @@ package gateway
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
 	"time"
-
-	"github.com/coder/websocket"
-	"github.com/coder/websocket/wsjson"
 
 	"github.com/s9891326/swordspire/internal/account"
 	"github.com/s9891326/swordspire/internal/battle"
@@ -21,7 +19,7 @@ import (
 // session 是一條連線。
 type session struct {
 	gateway   *Gateway
-	ws        *websocket.Conn
+	conn      Conn
 	ctx       context.Context // 連線中斷時取消；建立後不再更改
 	accountID int64
 	party     *party.Client
@@ -50,17 +48,14 @@ func (s *session) read(ctx context.Context) error {
 	limit := newBucket(opts.Rate, opts.Burst, time.Now())
 	dropped := 0
 	for {
-		kind, data, err := s.ws.Read(ctx)
+		data, err := s.conn.Read(ctx)
 		if err != nil {
 			return fmt.Errorf("讀取: %w", err)
-		}
-		if kind != websocket.MessageText {
-			return s.ws.Close(websocket.StatusUnsupportedData, "只接受文字訊息")
 		}
 		allowed := limit.allow(time.Now())
 		if !allowed {
 			if dropped++; dropped >= opts.MaxDropped {
-				return s.ws.Close(websocket.StatusPolicyViolation, "訊息過於頻繁")
+				return s.conn.Close(StatusPolicyViolation, "訊息過於頻繁")
 			}
 		}
 
@@ -282,7 +277,7 @@ func (s *session) forward(ctx context.Context, sub *battle.Subscriber, leaving <
 	for m := range sub.Messages() {
 		if err := s.write(ctx, response{Type: m.Type, Data: m.Data}); err != nil {
 			slog.Debug("寫入失敗", "error", err)
-			_ = s.ws.CloseNow()
+			_ = s.conn.CloseNow()
 			return
 		}
 	}
@@ -291,7 +286,7 @@ func (s *session) forward(ctx context.Context, sub *battle.Subscriber, leaving <
 	case <-ctx.Done():
 	case <-s.gateway.drain.Done(): // 閘道關閉時房間一併結束
 	default:
-		_ = s.ws.Close(websocket.StatusPolicyViolation, "接收速度過慢")
+		_ = s.conn.Close(StatusPolicyViolation, "接收速度過慢")
 	}
 }
 
@@ -303,7 +298,11 @@ func (s *session) fail(ctx context.Context, seq int64, code, message string) err
 func (s *session) write(ctx context.Context, m response) error {
 	ctx, cancel := context.WithTimeout(ctx, s.gateway.opts.WriteTimeout)
 	defer cancel()
-	if err := wsjson.Write(ctx, s.ws, m); err != nil {
+	data, err := json.Marshal(m)
+	if err != nil {
+		return fmt.Errorf("編碼 %s: %w", m.Type, err)
+	}
+	if err := s.conn.Write(ctx, data); err != nil {
 		return fmt.Errorf("寫入 %s: %w", m.Type, err)
 	}
 	return nil
@@ -320,10 +319,10 @@ func (s *session) keepAlive(ctx context.Context) {
 		case <-ticker.C:
 		}
 		pingCtx, cancel := context.WithTimeout(ctx, s.gateway.opts.WriteTimeout)
-		err := s.ws.Ping(pingCtx)
+		err := s.conn.Ping(pingCtx)
 		cancel()
 		if err != nil {
-			_ = s.ws.CloseNow()
+			_ = s.conn.CloseNow()
 			return
 		}
 	}

@@ -2,9 +2,10 @@
 import { num } from "./format.ts";
 import { post } from "./character.ts";
 import type { Character, Quest } from "./protocol.ts";
+import { request } from "./transport.ts";
 
 export async function fetchQuests(): Promise<Quest[]> {
-  const response = await fetch("/api/quests");
+  const response = await request("/api/quests");
   const body = (await response.json().catch(() => ({}))) as { quests?: Quest[]; message?: string };
   if (!response.ok || !body.quests) throw new Error(body.message ?? "無法連到伺服器");
   return body.quests;

@@ -2,9 +2,10 @@
 import { num } from "./format.ts";
 import { post } from "./character.ts";
 import type { Character, EnhanceDirection, EnhanceOutcome, EnhanceRules, Equipment } from "./protocol.ts";
+import { request } from "./transport.ts";
 
 export async function fetchEnhanceRules(): Promise<EnhanceRules> {
-  const response = await fetch("/api/enhance");
+  const response = await request("/api/enhance");
   const body = (await response.json().catch(() => ({}))) as Partial<EnhanceRules> & { message?: string };
   if (!response.ok || !body.levels) throw new Error(body.message ?? "無法連到伺服器");
   return body as EnhanceRules;

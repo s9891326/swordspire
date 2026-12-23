@@ -1,4 +1,5 @@
 // 帳號 API 與連線中斷原因。session token 在 HttpOnly cookie 裡，程式讀不到。
+import { request } from "./transport.ts";
 
 /** 伺服器主動中斷 WebSocket 的關閉碼，定義見 internal/gateway。 */
 export const CLOSE_GOING_AWAY = 1001;
@@ -25,7 +26,7 @@ export function disconnect(code: number, inBattle: boolean): Disconnect {
 
 /** 目前登入的帳號名稱；尚未登入回傳 null。 */
 export async function currentUser(): Promise<string | null> {
-  const response = await fetch("/api/session");
+  const response = await request("/api/session");
   if (response.status === 401) return null;
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return ((await response.json()) as { username: string }).username;
@@ -33,7 +34,7 @@ export async function currentUser(): Promise<string | null> {
 
 /** 呼叫 register 或 login；伺服器拒絕時丟出可直接顯示的訊息。 */
 export async function submitCredentials(action: "register" | "login", credentials: Credentials): Promise<string> {
-  const response = await fetch(`/api/${action}`, {
+  const response = await request(`/api/${action}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(credentials),
@@ -45,6 +46,6 @@ export async function submitCredentials(action: "register" | "login", credential
 }
 
 export async function logout(): Promise<void> {
-  const response = await fetch("/api/logout", { method: "POST" });
+  const response = await request("/api/logout", { method: "POST" });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
 }

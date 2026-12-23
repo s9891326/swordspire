@@ -1,10 +1,11 @@
 // 製作 API 與顯示文字：不碰 DOM，供單元測試。材料、品質範圍與可否製作一律由伺服器判定。
 import { kindNames, post, rarityNames } from "./character.ts";
 import type { Character, Equipment, Naming, Recipe, Recipes } from "./protocol.ts";
+import { request } from "./transport.ts";
 
 /** 配方列表與角色的鍛造熟練度；品質範圍已含熟練度加成。 */
 export async function fetchRecipes(): Promise<Recipes> {
-  const response = await fetch("/api/recipes");
+  const response = await request("/api/recipes");
   const body = (await response.json().catch(() => ({}))) as Partial<Recipes> & { message?: string };
   if (!response.ok || !body.recipes) throw new Error(body.message ?? "無法連到伺服器");
   return body as Recipes;

@@ -20,6 +20,7 @@ import { renderTelegraphs } from "./telegraph.ts";
 import { setTower } from "./tower.ts";
 import { renderWeaponCards } from "./weaponCards.ts";
 import { show, showCharacter, updateControls } from "./lobby.ts";
+import { connectSocket, request } from "./transport.ts";
 
 function fill(select: HTMLSelectElement, choices: Choice[]): void {
   select.replaceChildren(...choices.map((c) => new Option(c.name, c.id)));
@@ -142,45 +143,45 @@ export function showLogin(): void {
 }
 
 function connect(): void {
-  const scheme = location.protocol === "https:" ? "wss:" : "ws:";
-  const ws = new WebSocket(`${scheme}//${location.host}/ws`);
-  app.socket = ws;
+  const socket = connectSocket({
+    open: () => {
+      notify("");
+      // 伺服器只記在記憶體，每次連線都送一次偏好。
+      sendRefill();
+      // 有待回覆的好友邀請時，分頁按鈕要標示。
+      if (app.character) friends.refresh(true);
+      updateControls();
+    },
+    message: (text) => {
+      if (app.socket === socket) receive(JSON.parse(text) as ServerMessage);
+    },
+    close: (code) => {
+      // 主動放棄的連線不用處理。
+      if (app.socket !== socket) return;
+      const lost = app.battle !== null && !app.battle.ended;
+      const result = disconnect(code, lost);
+      if (result.login) {
+        showLogin();
+        return;
+      }
+      app.battle = null;
+      app.party = null;
+      clearChat();
+      friends.clearInvitations();
+      byId("party-list").replaceChildren();
+      app.starting = false;
+      renderTelegraphs([]);
+      if (lost) showResult("戰鬥連線中斷");
+      notify(result.notice, "error", true);
+      updateControls();
+    },
+  });
+  app.socket = socket;
   app.seq = 0;
-  ws.addEventListener("open", () => {
-    notify("");
-    // 伺服器只記在記憶體，每次連線都送一次偏好。
-    sendRefill();
-    // 有待回覆的好友邀請時，分頁按鈕要標示。
-    if (app.character) friends.refresh(true);
-    updateControls();
-  });
-  ws.addEventListener("message", (event) => {
-    if (app.socket === ws) receive(JSON.parse(String(event.data)) as ServerMessage);
-  });
-  ws.addEventListener("close", (event) => {
-    // 主動放棄的連線不用處理。
-    if (app.socket !== ws) return;
-    const lost = app.battle !== null && !app.battle.ended;
-    const result = disconnect(event.code, lost);
-    if (result.login) {
-      showLogin();
-      return;
-    }
-    app.battle = null;
-    app.party = null;
-    clearChat();
-    friends.clearInvitations();
-    byId("party-list").replaceChildren();
-    app.starting = false;
-    renderTelegraphs([]);
-    if (lost) showResult("戰鬥連線中斷");
-    notify(result.notice, "error", true);
-    updateControls();
-  });
 }
 
 async function loadCatalog(): Promise<Catalog> {
-  const response = await fetch("/api/battle/options");
+  const response = await request("/api/battle/options");
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const loaded = (await response.json()) as Catalog;
   renderWeaponCards(weaponCards, loaded.weapons);

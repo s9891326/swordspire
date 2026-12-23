@@ -1,6 +1,7 @@
 // 好友 API 與顯示規則：不碰 DOM，供單元測試。關係與能否邀請一律由伺服器判定。
 import type { Friend, FriendList, Invitation, Party } from "./protocol.ts";
 import { destination } from "./tower.ts";
+import { request } from "./transport.ts";
 
 export type FriendAction = "request" | "accept" | "decline" | "cancel" | "remove";
 
@@ -15,11 +16,11 @@ async function read(response: Response): Promise<FriendList> {
 }
 
 export async function fetchFriends(): Promise<FriendList> {
-  return read(await fetch("/api/friends"));
+  return read(await request("/api/friends"));
 }
 
 export async function changeFriend(action: FriendAction, name: string): Promise<FriendList> {
-  const response = await fetch(`/api/friends/${action}`, {
+  const response = await request(`/api/friends/${action}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name }),

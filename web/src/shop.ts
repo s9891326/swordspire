@@ -2,10 +2,11 @@
 import { num } from "./format.ts";
 import { equipmentDetails, equipmentTitle, kindNames, post } from "./character.ts";
 import type { Character, ShopItem } from "./protocol.ts";
+import { request } from "./transport.ts";
 
 /** 商店販售的道具。 */
 export async function fetchShop(): Promise<ShopItem[]> {
-  const response = await fetch("/api/shop");
+  const response = await request("/api/shop");
   const body = (await response.json().catch(() => ({}))) as { items?: ShopItem[]; message?: string };
   if (!response.ok || !body.items) throw new Error(body.message ?? "無法連到伺服器");
   return body.items;
