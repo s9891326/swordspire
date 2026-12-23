@@ -18,6 +18,13 @@ import { bindTownNav } from "./townNav.ts";
 import { loadEnhance, loadQuests, loadRecipes, loadStock, refreshCharacter, renderDepart, save, show, updateControls } from "./lobby.ts";
 import { authenticate, boot, refreshEvent, showLogin, showRefill } from "./session.ts";
 import { selectedWeapon } from "./weaponCards.ts";
+import { STATIC } from "./edition.ts";
+import { useTransport } from "./transport.ts";
+
+if (STATIC) {
+  const { Core, startCore } = await import("./static/core.ts");
+  useTransport(new Core(startCore()));
+}
 
 byId<HTMLFormElement>("auth-form").addEventListener("submit", (event) => {
   event.preventDefault();
