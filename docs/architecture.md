@@ -153,7 +153,8 @@ migrations/          資料庫 migration
 隊員：頁面 ─postMessage─ Worker（角色與城鎮）─ IndexedDB
 ```
 
-- 閘道改為依賴連線介面，WebSocket、Worker 訊息與 DataChannel 各自實作；`internal/combat`、`internal/battle` 不需更動。
+- 閘道依賴連線介面 `gateway.Conn`（依序、可靠的文字訊息），由 `Gateway.Serve` 服務；WebSocket 是其中一種實作，只編進伺服器版。Worker 訊息與 DataChannel 之後各自實作。
+- 前端的請求與連線集中在 `web/src/transport.ts`，其他模組不直接使用 `fetch` 與 `WebSocket`；靜態版以 `useTransport` 換成瀏覽器內的核心。
 - 閘道只透過 `Characters` 介面（`Get`、`Settle`、`Equip`）存取角色：隊長自己的讀本機存檔，隊員的轉成 DataChannel 請求。
 - 儲存層以 IndexedDB 實作 `internal/account` 的儲存介面，取代 PostgreSQL。
 - 進入點是 `cmd/wasm/`，內容由根目錄的 `embed.go` 內嵌。`npm --prefix web run build:static` 編譯 WASM 並建置到 `web/dist-static/`；`dev:static` 是開發伺服器（先執行一次 `npm --prefix web run wasm`）。

@@ -221,7 +221,7 @@ T81 是技術驗證，WASM 或瀏覽器直連做不到時不開始 T82。
 | 代號 | 標題 | 需求 | 相依 | Issue |
 |---|---|---|---|---|
 | T81 | 技術驗證：瀏覽器 WASM 戰鬥與跨網路直連 | WEB-01 | T80 | [#164](https://github.com/s9891326/swordspire/issues/164) ✅ |
-| T82 | 閘道與 WebSocket 脫鉤、前端傳輸層抽換 | WEB-02 | T81 | |
+| T82 | 閘道與 WebSocket 脫鉤、前端傳輸層抽換 | WEB-02 | T81 | [#166](https://github.com/s9891326/swordspire/issues/166) ✅ |
 | T83 | WASM 進入點與 IndexedDB 存檔 | WEB-02、WEB-03 | T82 | |
 | T84 | 單人靜態版：免登入、個人紀錄、存檔匯出與匯入 | WEB-03、WEB-04 | T83 | |
 | T85 | 自動發布到 GitHub Pages | WEB-05 | T84 | |

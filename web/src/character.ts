@@ -2,10 +2,11 @@
 import { num } from "./format.ts";
 import type { Character, Equipment, GearView, Intermission, Settlement, Slot, Stat, StageEvent } from "./protocol.ts";
 import { stageName } from "./tower.ts";
+import { request } from "./transport.ts";
 
 /** 目前帳號的角色；尚未建立時回傳 null。 */
 export async function fetchCharacter(): Promise<Character | null> {
-  const response = await fetch("/api/character");
+  const response = await request("/api/character");
   if (response.status === 404) return null;
   return readCharacter(response);
 }
@@ -31,7 +32,7 @@ export function setLoadout(skills: string[]): Promise<Character> {
 }
 
 export async function post(path: string, body: object): Promise<Character> {
-  const response = await fetch(path, {
+  const response = await request(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

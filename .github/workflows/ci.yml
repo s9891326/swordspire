@@ -33,7 +33,13 @@ jobs:
       - run: go build ./...
       - run: go vet ./...
       - name: 靜態網頁版（WASM）
-        run: go vet ./cmd/wasm
+        run: |
+          go vet ./cmd/wasm
+          go build ./internal/gateway
+          if go list -deps ./cmd/wasm ./internal/gateway | grep -E "coder/websocket|jackc/pgx"; then
+            echo "WASM 不應包含伺服器專用的套件"
+            exit 1
+          fi
         env:
           GOOS: js
           GOARCH: wasm

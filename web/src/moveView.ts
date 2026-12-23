@@ -2,6 +2,7 @@
 import { byId, make } from "./dom.ts";
 import type { MoveInfo } from "./protocol.ts";
 import { placeTip } from "./tooltip.ts";
+import { request } from "./transport.ts";
 
 /** 招式的描述與各項數值：每行「標籤：內容」拆成兩欄；沒有標籤的行（如註記）橫跨兩欄。 */
 export function moveDetail(move: MoveInfo): HTMLElement {
@@ -34,7 +35,7 @@ let catalog: Promise<Map<string, MoveInfo>> | null = null;
 
 /** 招式資料整份讀一次；讀取失敗時下次點選再試。 */
 function moves(): Promise<Map<string, MoveInfo>> {
-  catalog ??= fetch("/api/moves")
+  catalog ??= request("/api/moves")
     .then(async (response) => {
       if (!response.ok) throw new Error("無法讀取招式說明");
       const body = (await response.json()) as { moves: MoveInfo[] };

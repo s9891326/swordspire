@@ -1,4 +1,4 @@
-// Package gateway 處理 WebSocket 連線：驗證與限制客戶端訊息，把意圖交給戰鬥房間。
+// Package gateway 處理客戶端的即時連線（伺服器版是 WebSocket）：驗證與限制客戶端訊息，把意圖交給戰鬥房間。
 //
 // 客戶端只送意圖，判定與亂數都在伺服器。
 package gateway
@@ -8,11 +8,8 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
-	"net/http"
 	"sync"
 	"time"
-
-	"github.com/coder/websocket"
 
 	"github.com/s9891326/swordspire/internal/account"
 	"github.com/s9891326/swordspire/internal/battle"
@@ -21,13 +18,6 @@ import (
 )
 
 // 伺服器主動中斷連線時使用的應用程式關閉碼，客戶端據此顯示原因。
-const (
-	// StatusReplaced 表示同一帳號有了新連線。
-	StatusReplaced websocket.StatusCode = 4001
-	// StatusLoggedOut 表示這次登入已登出。
-	StatusLoggedOut websocket.StatusCode = 4002
-)
-
 var (
 	errReplaced  = errors.New("已在其他地方連線")
 	errLoggedOut = errors.New("已登出")
@@ -134,7 +124,7 @@ func (o Options) withDefaults() Options {
 	return defaults
 }
 
-// Gateway 是 WebSocket 端點。
+// Gateway 服務客戶端的即時連線。
 type Gateway struct {
 	content    *content.Content
 	auth       Authenticator
@@ -285,56 +275,49 @@ func (g *Gateway) flush() {
 	}
 }
 
-// ServeHTTP 接受已登入的 WebSocket 連線並服務到它中斷為止。跨來源的瀏覽器連線會被拒絕。
-func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+// begin 登記一條新連線，回報閘道是否仍接受連線；成功時呼叫端需在結束後呼叫 g.conns.Done。
+func (g *Gateway) begin() bool {
 	g.mu.Lock()
+	defer g.mu.Unlock()
 	if g.closed {
-		g.mu.Unlock()
-		http.Error(w, "伺服器關閉中", http.StatusServiceUnavailable)
-		return
+		return false
 	}
 	g.conns.Add(1)
-	g.mu.Unlock()
+	return true
+}
+
+// Serve 服務一條已確認身分的連線到它中斷為止，供 WebSocket 以外的傳輸方式使用。
+func (g *Gateway) Serve(ctx context.Context, conn Conn, identity account.Identity) {
+	if !g.begin() {
+		_ = conn.Close(StatusGoingAway, "伺服器關閉")
+		return
+	}
 	defer g.conns.Done()
+	g.serve(ctx, conn, identity, nil)
+}
 
-	token := account.Token(r)
-	identity, err := g.auth.Authenticate(r.Context(), token)
-	if errors.Is(err, account.ErrUnauthorized) {
-		http.Error(w, err.Error(), http.StatusUnauthorized)
-		return
-	}
-	if err != nil {
-		slog.Error("驗證 WebSocket 連線失敗", "error", err)
-		http.Error(w, "伺服器發生錯誤", http.StatusInternalServerError)
-		return
-	}
-
-	ws, err := websocket.Accept(w, r, nil)
-	if err != nil { // Accept 已寫出錯誤回應
-		slog.Debug("拒絕 WebSocket 連線", "error", err)
-		return
-	}
-	ws.SetReadLimit(g.opts.ReadLimit)
+// serve 服務連線到它中斷為止。verify 非 nil 時在登記後再確認一次身分：
+// 兩次確認之間登出時，Disconnect 可能還看不到這條連線。
+func (g *Gateway) serve(ctx context.Context, conn Conn, identity account.Identity, verify func(context.Context) error) {
 	g.opts.Metrics.ConnOpened()
 	defer g.opts.Metrics.ConnClosed()
 
-	ctx, cancel := context.WithCancel(r.Context())
-	s := &session{gateway: g, ws: ws, accountID: identity.Account.ID, style: content.StyleMixed}
+	ctx, cancel := context.WithCancel(ctx)
+	s := &session{gateway: g, conn: conn, accountID: identity.Account.ID, style: content.StyleMixed}
 	// 關閉閘道、被新連線取代或登出時，送出關閉原因並讓讀取返回。
 	kicked, kick := context.WithCancelCause(g.ctx)
 	closed := make(chan struct{})
 	stop := context.AfterFunc(kicked, func() {
 		defer close(closed)
 		status, reason := closeReason(context.Cause(kicked))
-		_ = ws.Close(status, reason)
+		_ = conn.Close(status, reason)
 	})
 
-	conn := &connection{sessionID: identity.SessionID, kick: kick, session: s}
+	c := &connection{sessionID: identity.SessionID, kick: kick, session: s}
 	s.ctx = ctx
-	previous, resumable := g.register(identity.Account.ID, conn)
-	defer g.unregister(identity.Account.ID, conn)
-	// 登記後再驗證一次：兩次驗證之間登出時，Disconnect 可能還看不到這條連線。
-	if _, err := g.auth.Authenticate(ctx, token); errors.Is(err, account.ErrUnauthorized) {
+	previous, resumable := g.register(identity.Account.ID, c)
+	defer g.unregister(identity.Account.ID, c)
+	if verify != nil && errors.Is(verify(ctx), account.ErrUnauthorized) {
 		kick(errLoggedOut)
 	}
 
@@ -343,8 +326,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if resumable {
 		s.resume(previous)
 	}
-	err = s.read(ctx)
-	slog.Debug("WebSocket 連線結束", "account", identity.Account.ID, "error", err)
+	err := s.read(ctx)
+	slog.Debug("連線結束", "account", identity.Account.ID, "error", err)
 
 	if !stop() {
 		<-closed
@@ -353,7 +336,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	loggedOut := errors.Is(context.Cause(kicked), errLoggedOut)
 	kick(nil) // 釋放 context
 	// 連線多半已中斷，這裡只確保資源釋放。
-	_ = ws.CloseNow()
+	_ = conn.CloseNow()
 	// ctx 已取消，轉送 goroutine 不會把 channel 關閉當成過慢。
 	// 登出視為離開隊伍；其他中斷在戰鬥中保留位置。
 	if loggedOut {
@@ -368,14 +351,14 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.wg.Wait()
 }
 
-func closeReason(cause error) (websocket.StatusCode, string) {
+func closeReason(cause error) (int, string) {
 	switch {
 	case errors.Is(cause, errReplaced):
 		return StatusReplaced, errReplaced.Error()
 	case errors.Is(cause, errLoggedOut):
 		return StatusLoggedOut, errLoggedOut.Error()
 	default:
-		return websocket.StatusGoingAway, "伺服器關閉"
+		return StatusGoingAway, "伺服器關閉"
 	}
 }
 

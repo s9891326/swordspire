@@ -7,6 +7,7 @@ import type { Achievements, Catalog, Character, EnhanceRules, Party, Quest, Reci
 import { RequestIds } from "./shop.ts";
 import { bindSound } from "./soundView.ts";
 import type { Anchor, Battle } from "./state.ts";
+import type { Socket } from "./transport.ts";
 
 export const storage = () => window.localStorage;
 export const unreachable = "無法連到伺服器";
@@ -23,7 +24,7 @@ export const attributeButtons = [...document.querySelectorAll<HTMLButtonElement>
 
 interface AppState {
   catalog: Catalog | null;
-  socket: WebSocket | null;
+  socket: Socket | null;
   battle: Battle | null;
   character: Character | null;
   /** 目前所在的隊伍；連線中斷就離開隊伍。 */
@@ -63,7 +64,7 @@ export const requestIds = new RequestIds();
 export const sound = bindSound(storage);
 
 export function connected(): boolean {
-  return app.socket?.readyState === WebSocket.OPEN;
+  return app.socket?.open === true;
 }
 
 export function send(type: string, data: object): void {

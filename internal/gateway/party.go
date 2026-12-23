@@ -6,8 +6,6 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/coder/websocket"
-
 	"github.com/s9891326/swordspire/internal/account"
 	"github.com/s9891326/swordspire/internal/battle"
 	"github.com/s9891326/swordspire/internal/content"
@@ -224,13 +222,13 @@ func (s *session) forwardParty(ctx context.Context) {
 		}
 		if err := s.write(ctx, message); err != nil {
 			slog.Debug("寫入失敗", "error", err)
-			_ = s.ws.CloseNow()
+			_ = s.conn.CloseNow()
 			return
 		}
 	}
 	// 中斷連線時 ctx 先取消；否則是 channel 因跟不上進度而關閉。
 	if ctx.Err() == nil {
-		_ = s.ws.Close(websocket.StatusPolicyViolation, "接收速度過慢")
+		_ = s.conn.Close(StatusPolicyViolation, "接收速度過慢")
 	}
 }
 
