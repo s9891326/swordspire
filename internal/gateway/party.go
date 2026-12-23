@@ -60,7 +60,8 @@ func (s *session) handleParty(ctx context.Context, req request) error {
 		if err := decodeStrict(req.Data, &data); err != nil || data.Code == "" {
 			return s.fail(ctx, req.Seq, codeInvalidData, "party.join 需要 code")
 		}
-		if s.fighting() {
+		// 已在隊伍中由 Join 回報：斷線後接回的隊員依此確認位置還在。
+		if s.fighting() && !parties.Joined(s.party) {
 			return s.fail(ctx, req.Seq, codeBattleInProgress, "戰鬥進行中")
 		}
 		return s.enterParty(ctx, req, func(p party.Profile) error {

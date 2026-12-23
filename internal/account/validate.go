@@ -15,6 +15,7 @@ const (
 	maxGearCount  = 5_000         // 持有的裝備件數
 	maxEntries    = 10_000        // 其他清單的項目數
 	maxGearString = 64            // 裝備自訂名稱與製作者的字數
+	maxGainItems  = 1_000         // 一次結算中單一道具的數量
 )
 
 // Validate 檢查來自外部（匯入的存檔、其他玩家的瀏覽器）的角色資料能否安全使用。
@@ -87,6 +88,43 @@ func (s *Characters) Inspect(c Character) (Sheet, error) {
 		return Sheet{}, err
 	}
 	return s.sheet(c)
+}
+
+// validateGain 檢查來自外部的結算內容，避免異常資料寫壞存檔。
+func (s *Characters) validateGain(g Gain) error {
+	if _, ok := s.content.Weapons[g.WeaponID]; !ok && g.WeaponID != "" {
+		return fmt.Errorf("沒有武器 %q", g.WeaponID)
+	}
+	r := g.Record
+	for _, n := range []int{g.Exp, g.Coins, g.Proficiency, g.Wear.Amount, r.Clears, r.Wipes, r.HighestFloor,
+		r.Damage, r.Taken, r.Parries, r.Switches} {
+		if n < 0 || n > maxAmount {
+			return errors.New("數值超出範圍")
+		}
+	}
+	for _, items := range []map[string]int{g.Items, g.Used} {
+		if err := checkCounts(items, func(id string) bool { _, ok := s.content.Items[id]; return ok }); err != nil {
+			return fmt.Errorf("道具: %w", err)
+		}
+		for _, n := range items {
+			if n > maxGainItems {
+				return errors.New("道具數量超出範圍")
+			}
+		}
+	}
+	if len(g.Kills) > maxEntries {
+		return errors.New("紀錄過多")
+	}
+	if err := checkCounts(g.Kills, nil); err != nil {
+		return fmt.Errorf("擊倒數: %w", err)
+	}
+	tower := s.content.Rules.Tower
+	for _, stage := range g.Unlocks {
+		if stage < 1 || stage > len(tower.Layers)*tower.StagesPerLayer {
+			return errors.New("解鎖的起始關超出範圍")
+		}
+	}
+	return nil
 }
 
 // checkCounts 檢查數量都在範圍內，known 非 nil 時鍵也要是已知的。

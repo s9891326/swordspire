@@ -43,7 +43,7 @@ internal/content/    讀取與驗證 YAML
 internal/narrate/    戰鬥事件轉戰報文字
 internal/storage/    資料庫存取
 internal/local/      靜態網頁版的核心：本機存檔、組裝（見下方「靜態網頁版」）
-internal/peer/       靜態網頁版的隊伍連線：身分確認、隊長與隊員之間的轉送、隊長轉移
+internal/peer/       靜態網頁版的隊伍連線：身分確認、隊長與隊員之間的轉送、隊長轉移、隊員角色讀寫與重連
 internal/pipe/       以事件收發的通道包裝成 `gateway.Conn`
 internal/metrics/    指標（房間數、連線數、tick 耗時），標準函式庫輸出 Prometheus 文字格式
 content/             招式、怪物、道具、配方、成就、戰報模板
@@ -164,7 +164,9 @@ migrations/          資料庫 migration
 - 頁面與 Worker 的訊息格式定義在 `web/src/static/core.ts`：HTTP API 請求、即時連線的開啟、收發與關閉。`internal/pipe` 把這種事件式的通道包裝成 `gateway.Conn`。
 - `internal/peer` 的 `Node` 介於頁面與本機閘道之間：沒有組隊或自己是隊長時交給本機閘道，加入別人的隊伍後改為轉送給隊長。隊員在隊長的閘道是一般連線，帳號 ID 由隊員的公鑰對應，只在隊長的瀏覽器有意義。
 - 瀏覽器之間的訊息是 JSON，`t` 為種類：`hello`、`proof`（確認版本與身分，完成前不接受其他訊息）、`game`（包一則閘道訊息）、`call`／`reply`（隊長請隊員的瀏覽器執行一件事，例如回傳角色）、`bye`、`transfer`／`moved`／`move`（轉移隊長）。定義見 `internal/peer/link.go`。
-- WebRTC 只能在頁面使用：`web/src/static/network.ts` 依核心的要求配對與收發文字，`link.ts` 用 Trystero 以邀請碼配對，`manual.ts` 是手動連線碼。核心只看得到連線編號。
+- 隊員的角色在自己的存檔裡，隊長以 `Node.Characters` 與 `Node.Runs` 存取（`internal/peer/characters.go`）：讀取與換裝等對方回覆；結算以角色副本先算出結果，內容放進待送清單，收到回覆才移除，重連後依序補送。隊員以 `account.Characters.SettleOnce` 檢查內容並略過重複的編號。
+- 隊員把隊長送來的訊息放進佇列，由一個 goroutine 依序處理，存檔更新一定早於對應的畫面。
+- WebRTC 只能在頁面使用：`web/src/static/network.ts` 依核心的要求配對與收發文字，`link.ts` 用 Trystero 以邀請碼配對，並以流水號確保依序交付（`ordered.ts`；大訊息會分塊，小訊息可能先到），`manual.ts` 是手動連線碼。核心只看得到連線編號。
 - 靜態版的閘道設定 `FixedLeader`：隊長不會換人，隊長離開時隊伍解散，`party.state` 的 `reason` 為 `disbanded`；和隊長斷線時為 `lost`。
 - 前端以 Vite 的 `static` 模式建置，`web/src/edition.ts` 的 `STATIC` 區分兩版；另一版的程式不會打包。
 - 進入點是 `cmd/wasm/`，內容由根目錄的 `embed.go` 內嵌。`npm --prefix web run build:static` 編譯 WASM 並建置到 `web/dist-static/`；`dev:static` 是開發伺服器（先執行一次 `npm --prefix web run wasm`）。

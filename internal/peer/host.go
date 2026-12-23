@@ -1,22 +1,14 @@
 package peer
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
 	"github.com/s9891326/swordspire/internal/account"
-	"github.com/s9891326/swordspire/internal/gateway"
 	"github.com/s9891326/swordspire/internal/party"
 	"github.com/s9891326/swordspire/internal/pipe"
 )
-
-// callTimeout 是等待隊員的瀏覽器回覆的時限。
-const callTimeout = 10 * time.Second
-
-var errGuestGone = errors.New("隊員已經離線")
 
 // guest 是連到本機閘道的隊員。
 type guest struct {
@@ -25,7 +17,7 @@ type guest struct {
 	conn      *pipe.Pipe
 	gone      chan struct{} // 連線中斷時關閉
 	lastCall  int64
-	calls     map[int64]chan frame // 等待中的請求
+	calls     map[int64]func(frame) // 等待中的請求收到回覆時的處理，呼叫時持有 Node.mu
 }
 
 // handing 是進行中的隊長轉移。
@@ -50,13 +42,14 @@ func (n *Node) welcome(l *link) {
 		id = n.cfg.Self.Account.ID + int64(len(n.accounts)) + 1
 		n.accounts[string(l.key)] = id
 	}
-	g := &guest{link: l, accountID: id, gone: make(chan struct{}), calls: map[int64]chan frame{}}
+	g := &guest{link: l, accountID: id, gone: make(chan struct{}), calls: map[int64]func(frame){}}
 	g.conn = pipe.New(func(data []byte) error {
 		n.cfg.Network.Send(l.id, wrapGame(data))
 		return nil
 	}, func(int, string) { go n.expel(l) }) // 可能在持有 n.mu 時呼叫
 	l.guest = g
 	n.guests[id] = g
+	n.resend(g)
 	name := fmt.Sprintf("guest-%d", id)
 	go n.gateway.Serve(n.ctx, g.conn, account.Identity{Account: account.Account{ID: id, Username: name}, SessionID: name})
 }
@@ -86,9 +79,9 @@ func (n *Node) fromGuest(l *link, f frame) {
 		}
 		l.guest.conn.Receive(f.Data)
 	case frameReply:
-		if waiting := l.guest.calls[f.ID]; waiting != nil {
+		if done := l.guest.calls[f.ID]; done != nil {
 			delete(l.guest.calls, f.ID)
-			waiting <- f // 有緩衝，不會阻塞
+			done(f)
 		}
 	case frameMoved:
 		if n.handing != nil && n.handing.link == l {
@@ -117,6 +110,7 @@ func (n *Node) closeLinks() {
 	}
 	for id, l := range n.links {
 		delete(n.links, id)
+		l.stop()
 		if l.guest != nil {
 			n.dropGuest(l.guest)
 		}
@@ -200,81 +194,4 @@ func (n *Node) expel(l *link) {
 		n.sendFrame(l, frame{Type: frameBye, Reason: reasonLost})
 		n.drop(l)
 	}
-}
-
-// call 請隊員的瀏覽器執行一件事並等待結果。不可在持有 n.mu 時呼叫。
-func (n *Node) call(ctx context.Context, accountID int64, method string, result any) error {
-	n.mu.Lock()
-	g := n.guests[accountID]
-	if g == nil {
-		n.mu.Unlock()
-		return errGuestGone
-	}
-	g.lastCall++
-	id := g.lastCall
-	waiting := make(chan frame, 1)
-	g.calls[id] = waiting
-	n.sendFrame(g.link, frame{Type: frameCall, ID: id, Method: method})
-	n.mu.Unlock()
-	defer func() {
-		n.mu.Lock()
-		defer n.mu.Unlock()
-		delete(g.calls, id)
-	}()
-
-	ctx, cancel := context.WithTimeout(ctx, callTimeout)
-	defer cancel()
-	select {
-	case f := <-waiting:
-		if f.Error == account.ErrNoCharacter.Error() {
-			return account.ErrNoCharacter
-		}
-		if f.Error != "" {
-			return fmt.Errorf("隊員回報錯誤: %s", f.Error)
-		}
-		if err := json.Unmarshal(f.Data, result); err != nil {
-			return fmt.Errorf("解析隊員的回覆: %w", err)
-		}
-		return nil
-	case <-g.gone:
-		return errGuestGone
-	case <-ctx.Done():
-		return fmt.Errorf("等待隊員回覆: %w", ctx.Err())
-	}
-}
-
-// Characters 回傳給本機閘道使用的角色存取：自己的讀寫本機存檔，隊員的向對方的瀏覽器請求。
-func (n *Node) Characters() gateway.Characters { return characters{node: n} }
-
-type characters struct{ node *Node }
-
-func (c characters) local(accountID int64) bool { return accountID == c.node.cfg.Self.Account.ID }
-
-func (c characters) Get(ctx context.Context, accountID int64) (account.Sheet, error) {
-	if c.local(accountID) {
-		return c.node.cfg.Characters.Get(ctx, accountID)
-	}
-	var raw account.Character
-	if err := c.node.call(ctx, accountID, callCharacter, &raw); err != nil {
-		return account.Sheet{}, fmt.Errorf("讀取隊員的角色: %w", err)
-	}
-	sheet, err := c.node.cfg.Characters.Inspect(raw)
-	if err != nil {
-		return account.Sheet{}, fmt.Errorf("隊員的角色資料不正確: %w", err)
-	}
-	return sheet, nil
-}
-
-func (c characters) Settle(ctx context.Context, accountID int64, g account.Gain) (account.Progress, error) {
-	if c.local(accountID) {
-		return c.node.cfg.Characters.Settle(ctx, accountID, g)
-	}
-	return account.Progress{}, errors.New("還不能結算隊員的角色")
-}
-
-func (c characters) Equip(ctx context.Context, accountID, equipmentID int64, slot account.Slot) (account.Sheet, error) {
-	if c.local(accountID) {
-		return c.node.cfg.Characters.Equip(ctx, accountID, equipmentID, slot)
-	}
-	return account.Sheet{}, errors.New("還不能更換隊員的裝備")
 }

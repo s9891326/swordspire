@@ -248,6 +248,7 @@ type offline struct{}
 func (offline) Host(string)      {}
 func (offline) Join(string)      {}
 func (offline) Joined()          {}
+func (offline) Remember(string)  {}
 func (offline) Leave()           {}
 func (offline) Send(int, []byte) {}
 func (offline) Close(int)        {}

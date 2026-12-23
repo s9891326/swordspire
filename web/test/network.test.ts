@@ -21,11 +21,12 @@ function setup(t: TestContext) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const posted: ToPeer[] = [];
   const rooms: { code: string; handlers: RendezvousHandlers; left: boolean }[] = [];
-  const state = { searching: false };
+  const state = { searching: false, remembered: "" };
   const network = new Network({
     post: (m) => posted.push(m),
     openRelays: () => 1,
     searching: (active) => (state.searching = active),
+    remember: (code) => (state.remembered = code),
     rendezvous: (code, handlers) => {
       const room = { code, handlers, left: false };
       rooms.push(room);

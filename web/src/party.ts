@@ -37,6 +37,11 @@ export function summaryText(s: PartySummary): string {
   return `隊長 ${s.leader}・${destination(s.floor)}・${s.members}/${s.max} 人`;
 }
 
+/** 隊伍是否因為隊長離開或斷線而結束；只有靜態版會發生。 */
+export function hostGone(state: PartyState): boolean {
+  return state.party === null && (state.reason === "lost" || state.reason === "disbanded");
+}
+
 /** 隊伍狀態改變時要顯示的提示；出發與回城由戰鬥畫面呈現，不另外提示。 */
 export function reasonText(state: PartyState): string {
   switch (state.reason) {

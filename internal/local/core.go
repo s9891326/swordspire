@@ -32,7 +32,7 @@ func (c *Core) Export() []byte { return c.store.Export() }
 
 // Import 以玩家備份的 data 取代存檔；失敗時存檔不變。成功後頁面需重新載入。
 func (c *Core) Import(ctx context.Context, data []byte) error {
-	if c.gateway.InRun(AccountID) {
+	if c.busy(AccountID) {
 		return ErrInRun
 	}
 	return c.store.Import(ctx, data, c.characters.Validate)
@@ -62,19 +62,24 @@ func New(ctx context.Context, c *content.Content, store *Store, opts Options) (*
 		return nil, err
 	}
 	node := peer.New(ctx, peer.Config{
-		Network: opts.Network, Version: opts.Version, Key: key, Characters: characters,
+		Network: opts.Network, Version: opts.Version, Key: key, Characters: characters, Runs: leaderboard,
 		Self: account.Identity{Account: player, SessionID: player.Username},
 	})
-	g := gateway.New(c, accounts, node.Characters(), gateway.Options{Runs: leaderboard, FixedLeader: true})
+	g := gateway.New(c, accounts, node.Characters(), gateway.Options{Runs: node.Runs(), FixedLeader: true})
 	node.Attach(g)
 
+	core := &Core{node: node, gateway: g, store: store, characters: characters}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/battle/options", g.ServeCatalog)
 	mux.Handle("/api/", account.NewHandler(accounts, account.HandlerOptions{
-		Characters: characters, Leaderboard: leaderboard, Busy: g.InRun,
+		Characters: characters, Leaderboard: leaderboard, Busy: core.busy,
 	}))
-	return &Core{node: node, gateway: g, handler: mux, store: store, characters: characters}, nil
+	core.handler = mux
+	return core, nil
 }
+
+// busy 回報玩家是否正在爬塔，不論主機是自己還是隊長。
+func (c *Core) busy(accountID int64) bool { return c.gateway.InRun(accountID) || c.node.Busy() }
 
 // Do 執行一個 HTTP API 請求，回傳狀態碼與內文。body 為空代表沒有內文。
 func (c *Core) Do(ctx context.Context, method, path string, body []byte) (int, []byte, error) {

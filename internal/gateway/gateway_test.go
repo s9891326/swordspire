@@ -137,9 +137,16 @@ func (c *client) snapshot() battle.Snapshot {
 	return s
 }
 
+// wantError 確認下一則回應是指定的錯誤。戰鬥同時在進行，先到的戰鬥訊息保留給之後讀取。
 func (c *client) wantError(seq int64, code string) {
 	c.t.Helper()
-	m := c.receive()
+	var early []message
+	m := c.next()
+	for m.Type == battle.TypeEvents || m.Type == battle.TypeIntermission {
+		early = append(early, m)
+		m = c.next()
+	}
+	c.held = append(early, c.held...)
 	var e errorData
 	if err := json.Unmarshal(m.Data, &e); err != nil {
 		c.t.Fatal(err)
