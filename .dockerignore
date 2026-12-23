@@ -7,6 +7,8 @@
 bin
 web/node_modules
 web/dist
+web/dist-static
+web/static
 .env
 .env.*
 *.dump

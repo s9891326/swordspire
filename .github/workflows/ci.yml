@@ -32,6 +32,11 @@ jobs:
           fi
       - run: go build ./...
       - run: go vet ./...
+      - name: 靜態網頁版（WASM）
+        run: go vet ./cmd/wasm
+        env:
+          GOOS: js
+          GOARCH: wasm
 
   lint:
     runs-on: ubuntu-latest
@@ -84,6 +89,9 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -93,6 +101,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run build:static
 
   compose:
     runs-on: ubuntu-latest
