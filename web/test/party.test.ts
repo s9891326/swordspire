@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canDepart, isLeader, memberText, reasonText, summaryText, titleText } from "../src/party.ts";
+import { canDepart, isLeader, memberText, hostGone, reasonText, summaryText, titleText } from "../src/party.ts";
 import type { Party } from "../src/protocol.ts";
 
 function party(you: string, offline: boolean[]): Party {
@@ -54,4 +54,10 @@ test("提示非自願離開隊伍的原因", () => {
   assert.equal(reasonText({ party: party("p1", [false]), reason: "departed" }), "");
   assert.equal(reasonText({ party: null, reason: "left" }), "");
   assert.equal(reasonText({ party: null }), "");
+});
+
+test("隊長離開或斷線時，進行中的爬塔也結束", () => {
+  assert.equal(hostGone({ party: null, reason: "lost" }), true);
+  assert.equal(hostGone({ party: null, reason: "disbanded" }), true);
+  assert.equal(hostGone({ party: null, reason: "kicked" }), false);
 });

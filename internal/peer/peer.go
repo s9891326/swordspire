@@ -32,6 +32,8 @@ type Network interface {
 	Leave()
 	Send(link int, data []byte)
 	Close(link int)
+	// Remember 記住爬塔中的隊伍，重新整理網頁後以 Node.Resume 接回；空字串代表不必再接回。
+	Remember(code string)
 }
 
 // Gateway 是本機的遊戲閘道。
@@ -51,6 +53,8 @@ type Config struct {
 	// Self 是本機玩家在本機閘道的身分。
 	Self       account.Identity
 	Characters *account.Characters
+	// Runs 保存本機玩家的爬塔紀錄。
+	Runs gateway.RunRecorder
 }
 
 // 頁面與閘道之間由 Node 處理的訊息，定義見 internal/gateway/protocol.go。
@@ -64,7 +68,6 @@ const (
 	typePartyMode     = "party.mode"
 	typePartyFloor    = "party.floor"
 	typePartyTransfer = "party.transfer"
-	typePartyDepart   = "party.depart"
 	typeRunMode       = "run.mode"
 	typeRunRefill     = "run.refill"
 )
@@ -118,16 +121,25 @@ type Node struct {
 	accounts map[string]int64
 	guests   map[int64]*guest
 	handing  *handing
+	// members 是隊員的角色副本與尚未送達的內容，隊員離線後仍保留。
+	members map[int64]*member
 
 	// 當隊員時的狀態，見 guest.go。
 	remote   *remote
 	takeover *takeover
+	// resume 是重新整理網頁前正在爬塔的隊伍，頁面連上後接回。
+	resume string
+	// performing 讓隊長的請求一次只執行一個，同時保護 recorded。
+	performing sync.Mutex
+	// recorded 是已保存的爬塔紀錄編號，隊長重送時略過。
+	recorded map[string]bool
 }
 
 // New 建立 Node。使用前需以 Attach 設定閘道。
 func New(ctx context.Context, cfg Config) *Node {
 	return &Node{
 		cfg: cfg, ctx: ctx, links: map[int]*link{}, accounts: map[string]int64{}, guests: map[int64]*guest{},
+		members: map[int64]*member{}, recorded: map[string]bool{},
 	}
 }
 
@@ -148,6 +160,11 @@ func (n *Node) Connect(ctx context.Context, ui gateway.Conn) {
 		n.stopHosting() // 閘道會讓舊連線離開城鎮裡的隊伍
 	}
 	n.ui, n.local = ui, local
+	if n.resume != "" {
+		n.cfg.Network.Remember(n.resume)
+		n.follow(n.resume)
+		n.remote.run, n.remote.tries, n.resume = true, 1, ""
+	}
 	n.mu.Unlock()
 
 	go func() {
@@ -170,6 +187,22 @@ func (n *Node) Connect(ctx context.Context, ui gateway.Conn) {
 	n.ui, n.local = nil, nil
 	n.leaveRemote()
 	n.stopHosting()
+}
+
+// Busy 回報本機玩家是否正在別人的隊伍裡爬塔，包含斷線後等待接回的期間。
+func (n *Node) Busy() bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.remote != nil && n.remote.run
+}
+
+// Resume 在重新整理網頁後接回 code 的隊伍，需在頁面呼叫 Connect 之前呼叫。
+func (n *Node) Resume(code string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if code, ok := party.ParseCode(code); ok {
+		n.resume = code
+	}
 }
 
 // fromUI 決定頁面的訊息交給誰處理。
@@ -195,6 +228,9 @@ func (n *Node) fromUI(local *pipe.Pipe, data []byte) {
 	case typePartyMode, typeRunMode:
 		n.mode = req.Data
 	}
+	if n.remote != nil && n.remote.run && !n.remote.joined && req.Type != typePartyLeave {
+		return // 重新連線期間的操作沒有對象；離開隊伍代表放棄接回
+	}
 	if n.remote != nil && n.remote.joined {
 		n.sendGame(n.remote.link, data)
 		return
@@ -215,8 +251,6 @@ func (n *Node) fromUI(local *pipe.Pipe, data []byte) {
 		n.join(req, data)
 	case req.Type == typePartyTransfer && n.code != "":
 		n.transfer(req)
-	case req.Type == typePartyDepart && len(n.guests) > 0:
-		n.fail(req.Seq, "not_supported", "連線隊伍目前只能在城鎮集合，還不能出發")
 	default:
 		local.Receive(data)
 	}
@@ -284,7 +318,8 @@ func (n *Node) inject(kind string, data any) {
 // partyState 是 party.state 中 Node 需要的部分。
 type partyState struct {
 	Party *struct {
-		Code string `json:"code"`
+		Code     string `json:"code"`
+		InBattle bool   `json:"in_battle"`
 	} `json:"party"`
 }
 

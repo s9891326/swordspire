@@ -376,3 +376,41 @@ func TestSettleUnlocks(t *testing.T) {
 		}
 	}
 }
+
+func TestSettleOnce(t *testing.T) {
+	s, _, c := newCharacters(t)
+	ctx := t.Context()
+	if _, err := s.Create(ctx, 1, "測試者", "rapier"); err != nil {
+		t.Fatal(err)
+	}
+	before, err := s.Get(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tower := c.Rules.Tower
+	for name, tt := range map[string]struct {
+		id string
+		g  Gain
+	}{
+		"沒有編號":   {"", Gain{Coins: 5}},
+		"負數":     {"a", Gain{Coins: -5}},
+		"未知的武器":  {"a", Gain{WeaponID: "nope"}},
+		"未知的道具":  {"a", Gain{Items: map[string]int{"nope": 1}}},
+		"道具過多":   {"a", Gain{Items: map[string]int{"healing_potion": maxGainItems + 1}}},
+		"負的擊倒數":  {"a", Gain{Kills: map[string]int{"x": -1}}},
+		"起始關超出塔": {"a", Gain{Unlocks: []int{len(tower.Layers)*tower.StagesPerLayer + 1}}},
+	} {
+		if err := s.SettleOnce(ctx, 1, tt.id, tt.g); err == nil {
+			t.Errorf("%s：應該被拒絕", name)
+		}
+	}
+	if after, _ := s.Get(ctx, 1); after.Coins != before.Coins {
+		t.Errorf("被拒絕的結算改變了晶幣：%d → %d", before.Coins, after.Coins)
+	}
+	if err := s.SettleOnce(ctx, 1, "a", Gain{Coins: 5}); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := s.Get(ctx, 1); after.Coins != before.Coins+5 {
+		t.Errorf("晶幣 = %d，want %d", after.Coins, before.Coins+5)
+	}
+}

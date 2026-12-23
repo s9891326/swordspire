@@ -2,15 +2,11 @@ package peer
 
 import (
 	"bytes"
-	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"log/slog"
 
-	"github.com/s9891326/swordspire/internal/account"
 	"github.com/s9891326/swordspire/internal/party"
 )
 
@@ -53,6 +49,7 @@ type frame struct {
 	Code    string          `json:"code,omitempty"`   // 新隊伍的邀請碼
 	Reason  party.Reason    `json:"reason,omitempty"`
 	Error   string          `json:"error,omitempty"`
+	Input   bool            `json:"input,omitempty"` // Error 是可以直接顯示給玩家的拒絕原因
 	Data    json.RawMessage `json:"d,omitempty"`
 }
 
@@ -66,6 +63,8 @@ type link struct {
 	peerNonce []byte
 	proven    bool   // 已確認對方持有 key 的私鑰
 	guest     *guest // 自己是隊長時對應的隊員
+	// inbox 是隊長送來、等待依序處理的訊息；自己是隊員時才有。
+	inbox *inbox
 }
 
 func (l *link) peerRole() string {
@@ -108,11 +107,17 @@ func (n *Node) LinkClosed(id int) {
 		return
 	}
 	delete(n.links, id)
+	l.stop()
 	if l.guest != nil {
 		n.dropGuest(l.guest)
 	}
-	if n.remote != nil && n.remote.link == l {
-		n.hostGone(reasonLost)
+	// 自己是隊員時，由 serveHost 處理完已收到的訊息後再處理斷線。
+}
+
+// stop 不再接受新的訊息；已收到的仍會處理完。
+func (l *link) stop() {
+	if l.inbox != nil {
+		l.inbox.close()
 	}
 }
 
@@ -148,8 +153,8 @@ func (n *Node) LinkText(id int, data []byte) {
 		n.reject(l, "對方沒有先確認身分")
 	case l.role == roleHost:
 		n.fromGuest(l, f)
-	case n.remote != nil && n.remote.link == l:
-		n.fromHost(l, f)
+	case l.inbox != nil:
+		l.inbox.put(f)
 	}
 }
 
@@ -189,6 +194,7 @@ func (n *Node) reject(l *link, message string) {
 // drop 中斷一條連線，不通知對方原因。
 func (n *Node) drop(l *link) {
 	delete(n.links, l.id)
+	l.stop()
 	n.cfg.Network.Close(l.id)
 	if l.guest != nil {
 		n.dropGuest(l.guest)
@@ -206,34 +212,4 @@ func wrapGame(data []byte) []byte {
 	const head, tail = `{"t":"` + frameGame + `","d":`, `}`
 	out := make([]byte, 0, len(head)+len(data)+len(tail))
 	return append(append(append(out, head...), data...), tail...)
-}
-
-// 隊長可以請隊員執行的事。
-const callCharacter = "character" // 回傳 account.Character
-
-// answer 在隊員的瀏覽器執行隊長的請求並回覆。
-func (n *Node) answer(l *link, f frame) {
-	reply := frame{Type: frameReply, ID: f.ID}
-	result, err := n.perform(n.ctx, f)
-	if err == nil {
-		reply.Data, err = json.Marshal(result)
-	}
-	if err != nil {
-		slog.Error("執行隊長的請求失敗", "method", f.Method, "error", err)
-		reply.Error = err.Error()
-	}
-	n.sendFrame(l, reply)
-}
-
-func (n *Node) perform(ctx context.Context, f frame) (any, error) {
-	switch f.Method {
-	case callCharacter:
-		sheet, err := n.cfg.Characters.Get(ctx, n.cfg.Self.Account.ID)
-		if errors.Is(err, account.ErrNoCharacter) {
-			return nil, account.ErrNoCharacter
-		}
-		return sheet.Character, err
-	default:
-		return nil, fmt.Errorf("不支援 %q", f.Method)
-	}
 }

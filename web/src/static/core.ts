@@ -6,7 +6,8 @@ export type ToPeer =
   | { type: "peer.open"; link: number }
   | { type: "peer.text"; link: number; text: string }
   | { type: "peer.closed"; link: number }
-  | { type: "peer.failed"; message: string };
+  | { type: "peer.failed"; message: string }
+  | { type: "peer.resume"; code: string };
 
 /** 核心要求頁面操作與其他瀏覽器的連線，意義見 internal/peer 的 Network。 */
 export type FromPeer =
@@ -15,7 +16,8 @@ export type FromPeer =
   | { type: "peer.joined" }
   | { type: "peer.leave" }
   | { type: "peer.send"; link: number; text: string }
-  | { type: "peer.close"; link: number };
+  | { type: "peer.close"; link: number }
+  | { type: "peer.remember"; code: string };
 
 /** 頁面送給核心的訊息。 */
 export type ToCore =

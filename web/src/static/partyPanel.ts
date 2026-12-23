@@ -105,6 +105,9 @@ function hostPanel(network: Network): HTMLElement {
 /** 顯示或收起尋找隊長的說明；沒有連上時由核心回報原因。 */
 export function showSearching(active: boolean): void {
   byId("party-searching").textContent = active ? "正在連線到隊長，最多 30 秒…" : "";
+  // 爬塔中看不到組隊區塊，改用通知；戰鬥在隊長那邊照常進行。
+  if (app.battle === null || app.battle.ended) return;
+  if (active) notify("和隊長的連線中斷，正在重新連線，戰鬥照常進行…");
 }
 
 /** 需在綁定頁面操作之前呼叫。 */

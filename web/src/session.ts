@@ -10,7 +10,7 @@ import { rememberFocus } from "./focus.ts";
 import { invitedText } from "./friends.ts";
 import { loadStyle, loadRefill } from "./preference.ts";
 import { appendLines, clearLines, replaceLines, stayAtBottom } from "./log.ts";
-import { reasonText } from "./party.ts";
+import { hostGone, reasonText } from "./party.ts";
 import { renderPartyList, renderStartFilter } from "./partyView.ts";
 import type { Catalog, Option as Choice, ServerMessage } from "./protocol.ts";
 import { saveStyle } from "./preference.ts";
@@ -67,6 +67,12 @@ function receive(message: ServerMessage): void {
     if (app.party) friends.clearInvitations();
     // 離開隊伍後舊的公開列表可能已過期。
     if (app.party) byId("party-list").replaceChildren();
+    // 靜態版的戰鬥在隊長的瀏覽器執行，隊長離線後這趟無法繼續。
+    if (hostGone(message.data) && app.battle && !app.battle.ended) {
+      app.battle = null;
+      renderTelegraphs([]);
+      showResult("戰鬥連線中斷");
+    }
     notify(reasonText(message.data));
     updateControls();
     restore();

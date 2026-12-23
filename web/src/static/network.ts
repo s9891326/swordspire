@@ -15,6 +15,8 @@ export interface NetworkDeps {
   openRelays(): number;
   /** 開始或結束尋找隊長，供畫面顯示。 */
   searching(active: boolean): void;
+  /** 記住正在爬塔的隊伍，重新整理後接回；空字串代表不必再接回。 */
+  remember(code: string): void;
 }
 
 /** 找不到隊長時的原因與可以嘗試的做法。 */
@@ -56,6 +58,7 @@ export class Network {
       }
     } else if (message.type === "peer.joined") this.#stopSearching();
     else if (message.type === "peer.leave") this.#leave();
+    else if (message.type === "peer.remember") this.#deps.remember(message.code);
     else if (message.type === "peer.send") this.#links.get(message.link)?.send(message.text);
     else {
       const link = this.#links.get(message.link);

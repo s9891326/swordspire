@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -22,9 +23,11 @@ const waitLimit = 5 * time.Second
 
 // hub 是記憶體內的網路，把使用同一個邀請碼的瀏覽器連在一起。
 type hub struct {
-	mu    sync.Mutex
-	last  int
-	rooms map[string][]*browser
+	// resuming 是下一個 open 的瀏覽器要接回的隊伍，模擬重新整理網頁。
+	resuming string
+	mu       sync.Mutex
+	last     int
+	rooms    map[string][]*browser
 }
 
 // browser 是一位玩家的瀏覽器，實作 peer.Network。連線事件依序在自己的 goroutine 送達。
@@ -36,6 +39,12 @@ type browser struct {
 	links  map[int]*end // 由 hub.mu 保護
 	ui     *pipe.Pipe
 	out    chan message
+	// remembered 是最後一次 Remember 的邀請碼。
+	remembered atomic.Value
+	// paused 為 true 時 Join 找不到人，直到 unpause；由 hub.mu 保護。
+	paused bool
+	// waiting 收到 paused 期間的 Join。
+	waiting chan string
 }
 
 // end 是連線的對方。
@@ -65,9 +74,15 @@ func (b *browser) Join(code string) {
 
 func (b *browser) Joined() {}
 
+func (b *browser) Remember(code string) { b.remembered.Store(code) }
+
 func (b *browser) enter(code string) {
 	b.hub.mu.Lock()
 	defer b.hub.mu.Unlock()
+	if b.paused {
+		b.waiting <- code
+		return
+	}
 	for _, other := range b.hub.rooms[code] {
 		b.hub.connect(b, other)
 	}
@@ -148,7 +163,7 @@ func (h *hub) open(t *testing.T, name, version string, d *disk) *browser {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := &browser{t: t, hub: h, events: make(chan func(), 4096), links: map[int]*end{}, out: make(chan message, 4096)}
+	b := &browser{t: t, hub: h, events: make(chan func(), 4096), links: map[int]*end{}, out: make(chan message, 4096), waiting: make(chan string, 16)}
 	b.core, err = local.New(ctx, c, store, local.Options{Network: b, Version: version})
 	if err != nil {
 		t.Fatal(err)
@@ -176,6 +191,10 @@ func (h *hub) open(t *testing.T, name, version string, d *disk) *browser {
 		b.out <- m // 測試結束前都會有人讀取或有足夠的緩衝
 		return nil
 	}, func(int, string) {})
+	if h.resuming != "" {
+		b.core.Node().Resume(h.resuming)
+		h.resuming = ""
+	}
 	served := make(chan struct{})
 	go func() { defer close(served); b.core.Connect(ctx, b.ui) }()
 	t.Cleanup(func() {
@@ -325,9 +344,6 @@ func TestJoinRejected(t *testing.T) {
 	a.party("取消", reason(party.ReasonLeft))
 	a.send(5, "party.join", join)
 	a.party("加入", size(2))
-	// 有隊員時還不能出發。
-	host.send(9, "party.depart", `{}`)
-	host.wantError(9, "還不能出發")
 }
 
 func TestTransfer(t *testing.T) {

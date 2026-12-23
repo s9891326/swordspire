@@ -233,6 +233,27 @@ func (s *Characters) Settle(ctx context.Context, accountID int64, g Gain) (Progr
 	return p, nil
 }
 
+// SettleOnce 同 Settle，但同一個 id 只結算一次，重送時不重複入帳。g 來自其他玩家的瀏覽器，
+// 不合法時不改變角色並回傳錯誤。
+func (s *Characters) SettleOnce(ctx context.Context, accountID int64, id string, g Gain) error {
+	if id == "" {
+		return errors.New("結算缺少編號")
+	}
+	if err := s.validateGain(g); err != nil {
+		return fmt.Errorf("結算內容不正確: %w", err)
+	}
+	if _, err := s.store.UpdateCharacterOnce(ctx, accountID, id, func(c *Character) error {
+		s.apply(c, g)
+		return nil
+	}); err != nil {
+		return fmt.Errorf("結算角色: %w", err)
+	}
+	return nil
+}
+
+// Preview 把 g 加到 c 上並回報變化，不寫入任何存檔。
+func (s *Characters) Preview(c *Character, g Gain) Progress { return s.apply(c, g) }
+
 // apply 把 g 加到 c 上並回報變化。
 func (s *Characters) apply(c *Character, g Gain) Progress {
 	rules := s.content.Character

@@ -1,6 +1,7 @@
 // 兩個瀏覽器之間的直接連線（WebRTC），以邀請碼配對（WEB-06）。
 // 配對資訊經公共中繼站交換並以邀請碼加密，連上之後的資料不經過中繼站。
 import { defaultRelayUrls, getRelaySockets, joinRoom } from "trystero";
+import { numbered, ordered } from "./ordered.ts";
 
 const APP_ID = "swordspire";
 
@@ -27,25 +28,32 @@ export function rendezvous(code: string, handlers: RendezvousHandlers): Rendezvo
   const room = joinRoom({ appId: APP_ID, password: code, relayConfig: { warnOnRelayFailure: false } }, code);
   const data = room.makeAction<string>("data");
   const links = new Map<string, Link>();
+  const inboxes = new Map<string, (message: string) => void>();
   const drop = (id: string): void => {
     const link = links.get(id);
     if (!link) return;
     links.delete(id);
+    inboxes.delete(id);
     link.onclose?.();
   };
   room.onPeerJoin(({ peerId }) => {
+    const number = numbered();
     const link: Link = {
       send: (text) => {
-        if (links.get(peerId) === link) void data.send(text, { target: peerId }).catch(() => drop(peerId));
+        if (links.get(peerId) === link) void data.send(number(text), { target: peerId }).catch(() => drop(peerId));
       },
-      close: () => links.delete(peerId),
+      close: () => {
+        links.delete(peerId);
+        inboxes.delete(peerId);
+      },
       onmessage: null,
       onclose: null,
     };
     links.set(peerId, link);
+    inboxes.set(peerId, ordered((text) => link.onmessage?.(text)));
     handlers.link(link);
   });
-  data.onMessage((text, { peerId }) => links.get(peerId)?.onmessage?.(text));
+  data.onMessage((text, { peerId }) => inboxes.get(peerId)?.(text));
   room.onPeerLeave(({ peerId }) => drop(peerId));
   room.onError((error) => {
     if (error.code === "peer-connect-failed") handlers.failed();

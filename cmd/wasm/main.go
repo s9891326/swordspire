@@ -106,6 +106,8 @@ func (b *bridge) receive(m js.Value) {
 		b.core.Node().LinkClosed(m.Get("link").Int())
 	case "peer.failed":
 		b.core.Node().JoinFailed(m.Get("message").String())
+	case "peer.resume":
+		b.core.Node().Resume(m.Get("code").String())
 	case "socket.close":
 		id := m.Get("socket").Int()
 		if p := b.sockets[id]; p != nil {
@@ -141,6 +143,9 @@ func (network) Join(code string) { post(map[string]any{"type": "peer.join", "cod
 func (network) Joined()          { post(map[string]any{"type": "peer.joined"}) }
 func (network) Leave()           { post(map[string]any{"type": "peer.leave"}) }
 func (network) Close(link int)   { post(map[string]any{"type": "peer.close", "link": link}) }
+func (network) Remember(code string) {
+	post(map[string]any{"type": "peer.remember", "code": code})
+}
 func (network) Send(link int, data []byte) {
 	post(map[string]any{"type": "peer.send", "link": link, "text": string(data)})
 }

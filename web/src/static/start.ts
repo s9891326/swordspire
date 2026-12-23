@@ -8,15 +8,26 @@ import { relays, rendezvous } from "./link.ts";
 import { Network } from "./network.ts";
 import { adaptPage } from "./page.ts";
 import { bindPartyPanel, showSearching } from "./partyPanel.ts";
+import { markLeft, remember, takeResume } from "./resume.ts";
 import { bindSave } from "./save.ts";
 
 export function startStatic(): void {
   adaptPage();
   const core = new Core(startCore());
   useTransport(core);
-  const network = new Network({ post: (m) => core.peer(m), rendezvous, openRelays: () => relays().open, searching: showSearching });
+  const network = new Network({
+    post: (m) => core.peer(m),
+    rendezvous,
+    openRelays: () => relays().open,
+    searching: showSearching,
+    remember: (code) => remember(sessionStorage, code),
+  });
   core.onpeer = (message) => network.handle(message);
   bindPartyPanel(network);
+  const unfinished = takeResume(sessionStorage, Date.now());
+  // 核心可以使用後、頁面開啟即時連線之前送出。
+  if (unfinished) core.ready.then(() => core.peer({ type: "peer.resume", code: unfinished }), () => {});
+  window.addEventListener("pagehide", () => markLeft(sessionStorage, Date.now()));
   // 啟動失敗的原因由連線流程顯示。
   core.ready.then((version) => (byId("version").textContent = `版本 ${version}`), () => {});
   bindSave(core, notify, () => {
