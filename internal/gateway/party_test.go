@@ -7,6 +7,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -99,19 +100,25 @@ func TestPartyFlow(t *testing.T) {
 	}
 }
 
-// departure 讀取出發時收到的隊伍狀態與戰鬥快照。
+// departure 讀取出發時收到的隊伍狀態與戰鬥快照。兩者分開傳送，先後不一定；
+// 快照之後的戰鬥訊息可能比隊伍狀態早到，留給之後讀取。
 func (c *client) departure() (party.State, battle.Snapshot) {
 	c.t.Helper()
 	var state party.State
 	var snap battle.Snapshot
-	for range 2 {
-		m := c.receive()
+	var early []message
+	for gotState, gotSnap := false, false; !gotState || !gotSnap; {
+		m := c.next()
 		var err error
-		switch m.Type {
-		case typePartyState:
+		switch {
+		case m.Type == typePartyState && !gotState:
+			gotState = true
 			err = json.Unmarshal(m.Data, &state)
-		case battle.TypeSnapshot:
+		case m.Type == battle.TypeSnapshot && !gotSnap:
+			gotSnap = true
 			err = json.Unmarshal(m.Data, &snap)
+		case gotSnap && strings.HasPrefix(m.Type, "battle."), gotSnap && m.Type == battle.TypeIntermission:
+			early = append(early, m)
 		default:
 			c.t.Fatalf("收到 %s %s", m.Type, m.Data)
 		}
@@ -119,6 +126,7 @@ func (c *client) departure() (party.State, battle.Snapshot) {
 			c.t.Fatal(err)
 		}
 	}
+	c.held = append(early, c.held...)
 	return state, snap
 }
 

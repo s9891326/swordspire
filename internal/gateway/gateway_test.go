@@ -32,6 +32,8 @@ type client struct {
 	conn *websocket.Conn
 	// autoReturn 讓客戶端在整備點自動回城；隊員（不是隊長）不可使用。
 	autoReturn bool
+	// held 是已讀取但留給之後的訊息，依收到的順序。
+	held []message
 }
 
 type message struct {
@@ -88,17 +90,29 @@ func (c *client) send(text string) {
 	}
 }
 
+// next 回傳下一則訊息，不做任何處理。
+func (c *client) next() message {
+	c.t.Helper()
+	if len(c.held) > 0 {
+		m := c.held[0]
+		c.held = c.held[1:]
+		return m
+	}
+	_, data, err := c.conn.Read(c.ctx)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	var m message
+	if err := json.Unmarshal(data, &m); err != nil {
+		c.t.Fatal(err)
+	}
+	return m
+}
+
 func (c *client) receive() message {
 	c.t.Helper()
 	for {
-		_, data, err := c.conn.Read(c.ctx)
-		if err != nil {
-			c.t.Fatal(err)
-		}
-		var m message
-		if err := json.Unmarshal(data, &m); err != nil {
-			c.t.Fatal(err)
-		}
+		m := c.next()
 		// 整備點訊息由 receive 處理：隊長（或單人）立刻回城，讓只關心一關的測試能走到這趟結束。
 		if m.Type == battle.TypeIntermission {
 			if c.autoReturn {

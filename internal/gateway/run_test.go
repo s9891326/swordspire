@@ -18,14 +18,7 @@ import (
 func (c *client) untilRest() battle.Intermission {
 	c.t.Helper()
 	for {
-		_, data, err := c.conn.Read(c.ctx)
-		if err != nil {
-			c.t.Fatal(err)
-		}
-		var m message
-		if err := json.Unmarshal(data, &m); err != nil {
-			c.t.Fatal(err)
-		}
+		m := c.next()
 		if m.Type != battle.TypeIntermission {
 			continue
 		}
