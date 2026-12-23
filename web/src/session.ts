@@ -20,7 +20,8 @@ import { renderTelegraphs } from "./telegraph.ts";
 import { setTower } from "./tower.ts";
 import { renderWeaponCards } from "./weaponCards.ts";
 import { show, showCharacter, updateControls } from "./lobby.ts";
-import { connectSocket, request } from "./transport.ts";
+import { connectSocket, FatalError, request } from "./transport.ts";
+import { unreachable } from "./edition.ts";
 
 function fill(select: HTMLSelectElement, choices: Choice[]): void {
   select.replaceChildren(...choices.map((c) => new Option(c.name, c.id)));
@@ -234,8 +235,10 @@ export async function boot(): Promise<void> {
       showCharacter(current);
       connect();
     }
-  } catch {
-    notify("無法連到伺服器。", "error", true);
+  } catch (error) {
+    // 靜態版的核心無法啟動時，重新連線沒有用，直接說明原因。
+    const fatal = error instanceof FatalError;
+    notify(fatal ? error.message : `${unreachable}。`, "error", !fatal);
   }
   retryButton.disabled = false;
   updateControls();
@@ -255,7 +258,7 @@ export async function authenticate(action: "register" | "login"): Promise<void> 
     await boot();
   } catch (error) {
     // fetch 本身失敗時丟出 TypeError，訊息不適合給玩家看。
-    notify(error instanceof Error && !(error instanceof TypeError) ? error.message : "無法連到伺服器");
+    notify(error instanceof Error && !(error instanceof TypeError) ? error.message : unreachable);
   }
   for (const b of buttons) b.disabled = false;
 }

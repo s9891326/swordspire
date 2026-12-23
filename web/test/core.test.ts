@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Core, CoreError, type FromCore, type ToCore } from "../src/static/core.ts";
+import { FatalError } from "../src/transport.ts";
+import { Core, type FromCore, type ToCore } from "../src/static/core.ts";
 
 function setup() {
   const sent: ToCore[] = [];
@@ -34,7 +35,7 @@ test("核心無法啟動時請求失敗", async () => {
   const { core, deliver } = setup();
   const pending = core.request("/api/character");
   deliver({ type: "failed", message: "不能保存進度" });
-  await assert.rejects(pending, new CoreError("不能保存進度"));
+  await assert.rejects(pending, new FatalError("不能保存進度"));
 });
 
 test("即時連線：開啟、收發與中斷", () => {
@@ -67,4 +68,16 @@ test("主動關閉後不再收到事件", () => {
   assert.equal(socket.open, false);
   assert.deepEqual(events, ["open"]);
   assert.deepEqual(sent.at(-1), { type: "socket.close", socket: 1 });
+});
+
+test("匯出與匯入存檔", async () => {
+  const { core, sent, deliver } = setup();
+  deliver({ type: "ready", version: "v1" });
+  const exported = core.exportSave();
+  const imported = core.importSave("{}");
+  await tick();
+  assert.deepEqual(sent, [{ type: "export", id: 1 }, { type: "import", id: 2, save: "{}" }]);
+  deliver({ type: "imported", id: 2, error: "存檔的格式不正確" });
+  deliver({ type: "exported", id: 1, save: "存檔" });
+  assert.deepEqual([await exported, await imported], ["存檔", "存檔的格式不正確"]);
 });

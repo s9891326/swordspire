@@ -3,6 +3,7 @@ package local
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -13,8 +14,24 @@ import (
 
 // Core 是在單一程序內執行的遊戲：角色 API、閘道與戰鬥房間共用一份本機存檔。
 type Core struct {
-	gateway *gateway.Gateway
-	handler http.Handler
+	gateway    *gateway.Gateway
+	handler    http.Handler
+	store      *Store
+	characters *account.Characters
+}
+
+// ErrInRun 表示爬塔期間不能匯入存檔。
+var ErrInRun = errors.New("爬塔期間不能匯入存檔，回城後再試")
+
+// Export 回傳整份存檔，供玩家備份。
+func (c *Core) Export() []byte { return c.store.Export() }
+
+// Import 以玩家備份的 data 取代存檔；失敗時存檔不變。成功後頁面需重新載入。
+func (c *Core) Import(ctx context.Context, data []byte) error {
+	if c.gateway.InRun(AccountID) {
+		return ErrInRun
+	}
+	return c.store.Import(ctx, data, c.characters.Validate)
 }
 
 // New 以 store 的存檔組裝遊戲核心。
@@ -34,7 +51,7 @@ func New(ctx context.Context, c *content.Content, store *Store) (*Core, error) {
 	mux.Handle("/api/", account.NewHandler(accounts, account.HandlerOptions{
 		Characters: characters, Leaderboard: leaderboard, Busy: g.InRun,
 	}))
-	return &Core{gateway: g, handler: mux}, nil
+	return &Core{gateway: g, handler: mux, store: store, characters: characters}, nil
 }
 
 // Do 執行一個 HTTP API 請求，回傳狀態碼與內文。body 為空代表沒有內文。

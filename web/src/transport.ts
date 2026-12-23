@@ -20,6 +20,9 @@ export interface Transport {
   connect(handlers: SocketHandlers): Socket;
 }
 
+/** 傳輸方式無法使用，重試也不會成功；訊息可直接顯示給玩家。 */
+export class FatalError extends Error {}
+
 /** 伺服器版：與提供網頁的伺服器通訊。 */
 const server: Transport = {
   request: (path, init) => fetch(path, init),

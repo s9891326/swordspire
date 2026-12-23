@@ -10,7 +10,6 @@ import type { Anchor, Battle } from "./state.ts";
 import type { Socket } from "./transport.ts";
 
 export const storage = () => window.localStorage;
-export const unreachable = "無法連到伺服器";
 
 export const styleSelect = byId<HTMLSelectElement>("style");
 export const weaponPick = byId<HTMLFieldSetElement>("weapon-pick");

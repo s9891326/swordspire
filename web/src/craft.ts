@@ -2,12 +2,13 @@
 import { kindNames, post, rarityNames } from "./character.ts";
 import type { Character, Equipment, Naming, Recipe, Recipes } from "./protocol.ts";
 import { request } from "./transport.ts";
+import { unreachable } from "./edition.ts";
 
 /** 配方列表與角色的鍛造熟練度；品質範圍已含熟練度加成。 */
 export async function fetchRecipes(): Promise<Recipes> {
   const response = await request("/api/recipes");
   const body = (await response.json().catch(() => ({}))) as Partial<Recipes> & { message?: string };
-  if (!response.ok || !body.recipes) throw new Error(body.message ?? "無法連到伺服器");
+  if (!response.ok || !body.recipes) throw new Error(body.message ?? unreachable);
   return body as Recipes;
 }
 

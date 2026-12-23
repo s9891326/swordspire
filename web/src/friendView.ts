@@ -4,6 +4,7 @@ import { rememberFocus } from "./focus.ts";
 import { addInvitation, changeFriend, type FriendAction, fetchFriends, friendText, invitationText, inviteBlock } from "./friends.ts";
 import type { Notify } from "./notice.ts";
 import type { Friend, FriendList, Invitation, Party } from "./protocol.ts";
+import { unreachable } from "./edition.ts";
 
 /** 好友分頁開著時重新讀取的間隔（毫秒），用來更新線上狀態。 */
 const REFRESH_MS = 5000;
@@ -59,7 +60,7 @@ export function bindFriends(host: FriendHost): FriendPanel {
       return true;
     } catch (error) {
       if (!quiet && id === latest) {
-        host.notify(error instanceof Error && !(error instanceof TypeError) ? error.message : "無法連到伺服器");
+        host.notify(error instanceof Error && !(error instanceof TypeError) ? error.message : unreachable);
       }
       return false;
     }

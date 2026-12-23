@@ -204,6 +204,45 @@ func TestStoreRuns(t *testing.T) {
 	}
 }
 
+func TestStoreImport(t *testing.T) {
+	ctx := t.Context()
+	source := open(t, &memoryDisk{})
+	newCharacter(t, source)
+	accept := func(account.Character) error { return nil }
+	tests := []struct {
+		name  string
+		data  []byte
+		check func(account.Character) error
+		want  error
+	}{
+		{"正常", source.Export(), accept, nil},
+		{"角色不合法", source.Export(), func(account.Character) error { return errors.New("x") }, ErrBadSave},
+		{"沒有角色", open(t, &memoryDisk{}).Export(), accept, ErrBadSave},
+		{"版本較新", []byte(`{"version":99}`), accept, ErrNewerSave},
+		{"不是存檔", []byte(`[]`), accept, ErrBadSave},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			disk := &memoryDisk{}
+			target := open(t, disk)
+			before := target.Export()
+			if err := target.Import(ctx, tt.data, tt.check); !errors.Is(err, tt.want) {
+				t.Fatalf("Import = %v，want %v", err, tt.want)
+			}
+			want := before
+			if tt.want == nil {
+				want = tt.data
+			}
+			if got := target.Export(); string(got) != string(want) {
+				t.Errorf("匯入後 = %s，want %s", got, want)
+			}
+			if tt.want != nil && disk.data != nil {
+				t.Error("失敗時不應寫入")
+			}
+		})
+	}
+}
+
 func TestPipe(t *testing.T) {
 	codes := make(chan int, 2)
 	pipe := func() *Pipe {
@@ -298,6 +337,9 @@ func TestCore(t *testing.T) {
 		case "error":
 			t.Fatalf("收到錯誤 %s", m.Data)
 		case battle.TypeIntermission:
+			if err := core.Import(ctx, core.Export()); !errors.Is(err, ErrInRun) {
+				t.Errorf("爬塔中匯入 = %v", err)
+			}
 			p.Receive([]byte(`{"type":"run.return","seq":2,"data":{}}`))
 		case battle.TypeEvents, battle.TypeSnapshot:
 			var u battle.Update
@@ -309,6 +351,10 @@ func TestCore(t *testing.T) {
 	}
 	p.Hangup()
 	<-served
+	// 匯出的存檔通過自己的檢查。
+	if err := core.Import(ctx, core.Export()); err != nil {
+		t.Errorf("匯入自己匯出的存檔: %v", err)
+	}
 
 	again, err := New(ctx, c, open(t, disk))
 	if err != nil {

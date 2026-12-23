@@ -4,6 +4,7 @@ import { fetchLeaderboard, firstClearDetail, rankCells, rankDetail } from "./lea
 import type { Notify } from "./notice.ts";
 import type { RankEntry } from "./protocol.ts";
 import { placeTip } from "./tooltip.ts";
+import { STATIC } from "./edition.ts";
 
 export interface LeaderboardPanel {
   /** 重新讀取排行。 */
@@ -100,13 +101,13 @@ export function bindLeaderboard(notify: Notify): LeaderboardPanel {
       fetchLeaderboard().then(
         (board) => {
           if (id !== latest) return;
-          status.textContent = board.entries.length > 0 ? "" : "還沒有人通過任何一關，出發爬塔搶第一吧！";
+          status.textContent = board.entries.length > 0 ? "" : STATIC ? "還沒有通過任何一關，出發爬塔吧！" : "還沒有人通過任何一關，出發爬塔搶第一吧！";
           list.replaceChildren(...board.entries.map(row));
           const cards = (board.first_clears ?? []).map((f) => {
             const detail = firstClearDetail(f);
             return card(detail.title, detail.lines);
           });
-          fillCards("first-clear-list", cards, "還沒有人打倒任何樓層 BOSS。");
+          fillCards("first-clear-list", cards, STATIC ? "還沒有打倒任何樓層 BOSS。" : "還沒有人打倒任何樓層 BOSS。");
         },
         (error: unknown) => {
           if (id !== latest) return;

@@ -18,7 +18,7 @@ function select(nav: HTMLElement, chosen: HTMLButtonElement): void {
 /** 綁定所有城鎮選單；切換主分頁時呼叫 onChange。 */
 export function bindTownNav(onChange: (tab: TownTab) => void): void {
   for (const nav of document.querySelectorAll<HTMLElement>("[data-nav]")) {
-    const buttons = [...nav.querySelectorAll("button")];
+    const buttons = [...nav.querySelectorAll("button")].filter((b) => !b.hidden);
     for (const [index, button] of buttons.entries()) {
       button.addEventListener("click", () => {
         select(nav, button);

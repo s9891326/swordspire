@@ -3,6 +3,7 @@ import { num } from "./format.ts";
 import type { Character, Equipment, GearView, Intermission, Settlement, Slot, Stat, StageEvent } from "./protocol.ts";
 import { stageName } from "./tower.ts";
 import { request } from "./transport.ts";
+import { unreachable } from "./edition.ts";
 
 /** 目前帳號的角色；尚未建立時回傳 null。 */
 export async function fetchCharacter(): Promise<Character | null> {
@@ -44,7 +45,7 @@ export async function post(path: string, body: object): Promise<Character> {
 async function readCharacter(response: Response): Promise<Character> {
   // 代理或伺服器故障時內文可能不是 JSON。
   const body = (await response.json().catch(() => ({}))) as Partial<Character> & { message?: string };
-  if (!response.ok || !body.name) throw new Error(body.message ?? "無法連到伺服器");
+  if (!response.ok || !body.name) throw new Error(body.message ?? unreachable);
   return body as Character;
 }
 

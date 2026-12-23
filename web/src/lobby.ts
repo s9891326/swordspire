@@ -1,5 +1,5 @@
 // 大廳：控制項狀態、角色、商店與製作，以及會改變角色的請求。
-import { app, attributeButtons, connected, createButton, eventButton, friends, notify, refillSelects, requestIds, send, sound, startButton, styleSelect, unreachable, weaponPick } from "./app.ts";
+import { app, attributeButtons, connected, createButton, eventButton, friends, notify, refillSelects, requestIds, send, sound, startButton, styleSelect, weaponPick } from "./app.ts";
 import { renderRestPoint } from "./battleScreen.ts";
 import { showChat } from "./chat.ts";
 import { dismantle, equip, equipmentName, fetchCharacter, setLoadout, setLock } from "./character.ts";
@@ -22,6 +22,7 @@ import { buy, fetchShop, sellEquipment, sellItem } from "./shop.ts";
 import { renderShop } from "./shopView.ts";
 import { departLines, previewLines } from "./tower.ts";
 import { departNote } from "./town.ts";
+import { unreachable } from "./edition.ts";
 
 export function updateControls(): void {
   // 組隊中由隊長出發。

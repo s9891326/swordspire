@@ -78,6 +78,10 @@ func (b *bridge) receive(m js.Value) {
 	switch m.Get("type").String() {
 	case "request":
 		go b.request(m.Get("id").Int(), m.Get("method").String(), m.Get("path").String(), m.Get("body").String())
+	case "export":
+		post(map[string]any{"type": "exported", "id": m.Get("id").Int(), "save": string(b.core.Export())})
+	case "import":
+		go b.importSave(m.Get("id").Int(), m.Get("save").String())
 	case "socket.open":
 		id := m.Get("socket").Int()
 		p := local.NewPipe(func(data []byte) error {
@@ -109,6 +113,15 @@ func (b *bridge) request(id int, method, path, body string) {
 		status, data = 500, nil
 	}
 	post(map[string]any{"type": "response", "id": id, "status": status, "body": string(data)})
+}
+
+// importSave 取代存檔並回報結果；error 為空代表成功。
+func (b *bridge) importSave(id int, save string) {
+	message := ""
+	if err := b.core.Import(b.ctx, []byte(save)); err != nil {
+		message = err.Error()
+	}
+	post(map[string]any{"type": "imported", "id": id, "error": message})
 }
 
 // post 把 message 送給頁面。
