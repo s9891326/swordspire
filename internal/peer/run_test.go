@@ -107,15 +107,20 @@ func (b *browser) ended() battle.Update {
 	return u
 }
 
-// wantBusy 檢查爬塔期間能不能更動角色。
+// wantBusy 等到爬塔期間的限制符合 want。隊伍狀態與戰鬥訊息分開送達，先後不一定。
 func (b *browser) wantBusy(want bool) {
 	b.t.Helper()
-	status, data, err := b.core.Do(b.t.Context(), http.MethodPost, "/api/character/attributes", []byte(`{}`))
-	if err != nil {
-		b.t.Fatal(err)
-	}
-	if got := status == http.StatusConflict && strings.Contains(string(data), "in_run"); got != want {
-		b.t.Fatalf("爬塔中 = %t（%d %s），want %t", got, status, data, want)
+	for deadline := time.Now().Add(waitLimit); ; time.Sleep(5 * time.Millisecond) {
+		status, data, err := b.core.Do(b.t.Context(), http.MethodPost, "/api/character/attributes", []byte(`{}`))
+		if err != nil {
+			b.t.Fatal(err)
+		}
+		if got := status == http.StatusConflict && strings.Contains(string(data), "in_run"); got == want {
+			return
+		}
+		if time.Now().After(deadline) {
+			b.t.Fatalf("爬塔中一直不是 %t（%d %s）", want, status, data)
+		}
 	}
 }
 
@@ -150,8 +155,7 @@ func TestRunTogether(t *testing.T) {
 	host.send(3, "run.return", `{}`)
 	settlement := a.ended().Settlement
 	host.ended()
-	a.party("回到城鎮", func(s party.State) bool { return s.Party != nil && !s.Party.InBattle })
-	a.wantBusy(false)
+	a.wantBusy(false) // 回到城鎮
 	a.wantRemembered("")
 	if settlement == nil || !settlement.Saved {
 		t.Fatalf("隊員的結算 = %+v", settlement)
@@ -174,6 +178,7 @@ func TestSettleAfterReconnect(t *testing.T) {
 	host.send(2, "party.depart", `{}`)
 	a.rest(1)
 	host.rest(1)
+	a.wantBusy(true)
 	before := a.character()
 
 	a.pause()
@@ -228,11 +233,20 @@ func TestReloadDuringRun(t *testing.T) {
 	host.send(2, "party.depart", `{}`)
 	a.rest(1)
 
+	a.wantBusy(true)
 	a.pause()
 	h.resuming = code
 	again := h.open(t, "阿甲", "v1", &disk{data: a.core.Export()})
-	again.party("接回隊伍", size(2))
-	again.rest(1)
+	// 隊伍狀態與整備點的先後不一定。
+	inParty, resting := false, false
+	again.until("接回隊伍與整備點", func(m message) bool {
+		var s party.State
+		if m.Type == "party.state" && json.Unmarshal(m.Data, &s) == nil {
+			inParty = s.Party != nil && len(s.Party.Members) == 2
+		}
+		resting = resting || m.Type == battle.TypeIntermission
+		return inParty && resting
+	})
 	again.wantBusy(true)
 	again.wantRemembered(code)
 	host.send(3, "run.return", `{}`)
@@ -245,6 +259,7 @@ func TestHostGoneDuringRun(t *testing.T) {
 	gather(host, a)
 	host.send(2, "party.depart", `{}`)
 	a.rest(1)
+	a.wantBusy(true)
 	a.pause() // 隊長關閉網頁後，隊員怎麼找都找不到
 	for range 2 {
 		select {
@@ -268,7 +283,13 @@ func TestAbandonReconnect(t *testing.T) {
 	gather(host, a)
 	host.send(2, "party.depart", `{}`)
 	a.rest(1)
+	a.wantBusy(true)
 	a.pause()
+	select {
+	case <-a.waiting:
+	case <-time.After(waitLimit):
+		t.Fatal("沒有重新連線")
+	}
 	host.party("隊員離線", func(s party.State) bool { return s.Party != nil && s.Party.Members[1].Offline })
 	a.send(5, "party.leave", `{}`)
 	a.party("放棄接回", reason(party.ReasonLeft))

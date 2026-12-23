@@ -368,3 +368,22 @@ func TestPartyNeedsCharacter(t *testing.T) {
 	player.send(`{"type":"party.create","seq":1,"data":{}}`)
 	player.wantError(1, codeNoCharacter)
 }
+
+// 爬塔中的隊員再次加入時得到 in_party：斷線後接回的隊員依此確認位置還在。
+func TestJoinDuringOwnRun(t *testing.T) {
+	c := projectContent(t)
+	_, url := serveWith(t, c, newFakeCharacters(c), slowTicks)
+	leader, member := dial(t, url), dial(t, url)
+	formParty(t, leader, member)
+	leader.send(`{"type":"party.depart","seq":2,"data":{}}`)
+	state, _ := member.departure()
+	member.send(fmt.Sprintf(`{"type":"party.join","seq":3,"data":{"code":%q}}`, state.Party.Code))
+	member.wantError(3, codeInParty)
+
+	// 單人爬塔中仍然是戰鬥進行中。
+	solo := dial(t, url)
+	solo.send(`{"type":"battle.start","seq":1,"data":{}}`)
+	solo.snapshot()
+	solo.send(fmt.Sprintf(`{"type":"party.join","seq":2,"data":{"code":%q}}`, state.Party.Code))
+	solo.wantError(2, codeBattleInProgress)
+}
