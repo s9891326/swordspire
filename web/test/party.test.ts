@@ -47,7 +47,9 @@ test("隊伍文字", () => {
   );
 });
 
-test("只提示被移出", () => {
+test("提示非自願離開隊伍的原因", () => {
+  assert.match(reasonText({ party: null, reason: "disbanded" }), /解散/);
+  assert.match(reasonText({ party: null, reason: "lost" }), /中斷/);
   assert.equal(reasonText({ party: null, reason: "kicked" }), "你已被移出隊伍。");
   assert.equal(reasonText({ party: party("p1", [false]), reason: "departed" }), "");
   assert.equal(reasonText({ party: null, reason: "left" }), "");

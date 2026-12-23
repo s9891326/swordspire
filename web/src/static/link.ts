@@ -13,7 +13,7 @@ export interface Link {
 }
 
 export interface Rendezvous {
-  leave(): void;
+  leave(): Promise<void>;
 }
 
 export interface RendezvousHandlers {
@@ -51,9 +51,9 @@ export function rendezvous(code: string, handlers: RendezvousHandlers): Rendezvo
     if (error.code === "peer-connect-failed") handlers.failed();
   });
   return {
-    leave: () => {
+    leave: async () => {
       for (const id of [...links.keys()]) drop(id);
-      void room.leave();
+      await room.leave();
     },
   };
 }

@@ -59,12 +59,41 @@ func (s *Service) Transfer(c *Client, memberID string) error {
 	if err != nil {
 		return err
 	}
-	if target.offline {
+	if target.offline || s.fixed {
 		return ErrNoMember
 	}
 	t.leader = target
 	s.broadcast(t, "")
 	return nil
+}
+
+// Handover 是把隊伍交給另一台主機時需要的內容。
+type Handover struct {
+	AccountID int64 // 新隊長
+	Info      Info
+	Floor     int
+}
+
+// Handover 確認帳號可以在城鎮把隊長交給 memberID，並回傳重建隊伍需要的內容；不改變隊伍。
+func (s *Service) Handover(accountID int64, memberID string) (Handover, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c := s.clients[accountID]
+	if c == nil {
+		return Handover{}, ErrStale
+	}
+	t, target, err := s.leaderTarget(c, memberID)
+	switch {
+	case err != nil:
+		return Handover{}, err
+	case t.battle:
+		return Handover{}, ErrInBattle
+	case target.offline:
+		return Handover{}, ErrNoMember
+	}
+	return Handover{
+		AccountID: target.client.account, Info: Info{Name: t.name, Description: t.desc}, Floor: t.floor,
+	}, nil
 }
 
 // SetFloor 由隊長選擇起始關。起始關改變時所有人需重新準備。

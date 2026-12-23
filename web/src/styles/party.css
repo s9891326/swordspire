@@ -150,3 +150,24 @@
   color: var(--warning);
   text-decoration: line-through;
 }
+
+/* 靜態版：只有隊長看得到的提醒，以及手動連線碼。 */
+#party:not([data-leader="true"]) .host-only {
+  display: none;
+}
+
+.manual {
+  margin-top: var(--space-md);
+}
+
+.manual-code {
+  display: grid;
+  gap: var(--space-xs);
+  margin: var(--space-md) 0;
+}
+
+.manual-code textarea {
+  width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}

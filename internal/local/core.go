@@ -3,6 +3,8 @@ package local
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"net/http"
@@ -10,10 +12,12 @@ import (
 	"github.com/s9891326/swordspire/internal/account"
 	"github.com/s9891326/swordspire/internal/content"
 	"github.com/s9891326/swordspire/internal/gateway"
+	"github.com/s9891326/swordspire/internal/peer"
 )
 
 // Core 是在單一程序內執行的遊戲：角色 API、閘道與戰鬥房間共用一份本機存檔。
 type Core struct {
+	node       *peer.Node
 	gateway    *gateway.Gateway
 	handler    http.Handler
 	store      *Store
@@ -34,8 +38,17 @@ func (c *Core) Import(ctx context.Context, data []byte) error {
 	return c.store.Import(ctx, data, c.characters.Validate)
 }
 
+// peerKeyName 是存檔中代表玩家身分的金鑰，好友與隊長以它辨識同一個人。
+const peerKeyName = "peer_key"
+
+// Options 是與其他玩家連線需要的設定，所有欄位必填。
+type Options struct {
+	Network peer.Network
+	Version string // 不同版本不能組隊
+}
+
 // New 以 store 的存檔組裝遊戲核心。
-func New(ctx context.Context, c *content.Content, store *Store) (*Core, error) {
+func New(ctx context.Context, c *content.Content, store *Store, opts Options) (*Core, error) {
 	salt, err := account.LoadForgeSalt(ctx, store)
 	if err != nil {
 		return nil, fmt.Errorf("準備命名鑄劍: %w", err)
@@ -44,14 +57,23 @@ func New(ctx context.Context, c *content.Content, store *Store) (*Core, error) {
 	accounts := account.NewService(store, account.Options{Hash: account.HashParams{Memory: 8, Time: 1, Threads: 1}})
 	characters := account.NewCharacters(store, c).WithForgeSalt(salt)
 	leaderboard := account.NewLeaderboard(store)
-	g := gateway.New(c, accounts, characters, gateway.Options{Runs: leaderboard})
+	key, err := loadKey(ctx, store)
+	if err != nil {
+		return nil, err
+	}
+	node := peer.New(ctx, peer.Config{
+		Network: opts.Network, Version: opts.Version, Key: key, Characters: characters,
+		Self: account.Identity{Account: player, SessionID: player.Username},
+	})
+	g := gateway.New(c, accounts, node.Characters(), gateway.Options{Runs: leaderboard, FixedLeader: true})
+	node.Attach(g)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/battle/options", g.ServeCatalog)
 	mux.Handle("/api/", account.NewHandler(accounts, account.HandlerOptions{
 		Characters: characters, Leaderboard: leaderboard, Busy: g.InRun,
 	}))
-	return &Core{gateway: g, handler: mux, store: store, characters: characters}, nil
+	return &Core{node: node, gateway: g, handler: mux, store: store, characters: characters}, nil
 }
 
 // Do 執行一個 HTTP API 請求，回傳狀態碼與內文。body 為空代表沒有內文。
@@ -72,7 +94,26 @@ func (c *Core) Do(ctx context.Context, method, path string, body []byte) (int, [
 
 // Connect 服務本機玩家的即時連線到它中斷為止；新的連線會取代舊的。
 func (c *Core) Connect(ctx context.Context, conn gateway.Conn) {
-	c.gateway.Serve(ctx, conn, account.Identity{Account: player, SessionID: player.Username})
+	c.node.Connect(ctx, conn)
+}
+
+// Node 是與其他玩家連線的端點，頁面把連線事件交給它。
+func (c *Core) Node() *peer.Node { return c.node }
+
+// loadKey 讀取玩家的金鑰，第一次使用時產生。
+func loadKey(ctx context.Context, store *Store) (ed25519.PrivateKey, error) {
+	candidate := make([]byte, ed25519.SeedSize)
+	if _, err := rand.Read(candidate); err != nil {
+		return nil, fmt.Errorf("產生玩家金鑰: %w", err)
+	}
+	seed, err := store.Secret(ctx, peerKeyName, candidate)
+	if err != nil {
+		return nil, fmt.Errorf("讀取玩家金鑰: %w", err)
+	}
+	if len(seed) != ed25519.SeedSize {
+		return nil, fmt.Errorf("%w: 玩家金鑰長度不正確", ErrBadSave)
+	}
+	return ed25519.NewKeyFromSeed(seed), nil
 }
 
 // Close 中止進行中的爬塔並結算，中斷所有連線。

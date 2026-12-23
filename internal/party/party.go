@@ -93,6 +93,8 @@ const (
 	ReasonKicked   Reason = "kicked"   // 被隊長移出
 	ReasonDeparted Reason = "departed" // 隊長出發
 	ReasonReturned Reason = "returned" // 戰鬥結束，回到城鎮
+	// ReasonDisbanded 表示固定的隊長離開，隊伍解散（見 Service.FixLeader）。
+	ReasonDisbanded Reason = "disbanded"
 )
 
 // State 是送給一個連線的一則訊息：隊伍狀態；Chat 非 nil、Invitation 非 nil 或
@@ -165,6 +167,8 @@ func (c *Client) States() <-chan State { return c.ch }
 // Service 管理所有隊伍，可由多個 goroutine 同時使用。
 type Service struct {
 	eventOpen func() bool // nil 代表沒有限時活動
+	// fixed 為 true 時隊長不會換人，見 FixLeader。
+	fixed bool
 
 	newCode func() string
 
@@ -205,6 +209,10 @@ type member struct {
 // 需在開始使用 Service 前呼叫。
 func (s *Service) OfferEvent(open func() bool) { s.eventOpen = open }
 
+// FixLeader 讓建立者始終是隊長，用於隊長就是主機的靜態網頁版（WEB-06）：隊長斷線時不轉移，
+// 在城鎮離開時隊伍解散，戰鬥中不能離開。需在開始使用 Service 前呼叫。
+func (s *Service) FixLeader() { s.fixed = true }
+
 // floors 是隊伍可選的目的地：開放中的活動挑戰，以及全員都解鎖的起始關。
 func (s *Service) floors(t *team) []int {
 	if s.eventOpen != nil && s.eventOpen() {
@@ -226,6 +234,12 @@ func NewService(newCode func() string) *Service {
 	}
 }
 
+// ParseCode 整理玩家輸入的邀請碼（不分大小寫、去掉前後空白），並回報格式是否正確。
+func ParseCode(input string) (code string, ok bool) {
+	code = strings.ToUpper(strings.TrimSpace(input))
+	return code, len(code) == CodeLength && strings.Trim(code, codeAlphabet) == ""
+}
+
 func randomCode() string {
 	b := make([]byte, CodeLength)
 	_, _ = rand.Read(b) // 依文件不會回傳錯誤
@@ -245,7 +259,7 @@ func (s *Service) Connect(accountID int64) *Client {
 		if m := t.member(accountID); t.battle || m.offline {
 			s.clients[accountID] = c
 			m.client, m.offline = c, false
-			if t.leader.offline {
+			if t.leader.offline && !s.fixed {
 				t.leader = m
 			}
 			s.broadcast(t, "")
@@ -359,8 +373,12 @@ func (s *Service) Join(c *Client, p Profile, code string) error {
 func (s *Service) Leave(c *Client) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, _, err := s.find(c); err != nil {
+	t, m, err := s.find(c)
+	if err != nil {
 		return err
+	}
+	if s.fixed && t.battle && t.leader == m {
+		return ErrInBattle
 	}
 	s.remove(c.account, ReasonLeft)
 	return nil

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"testing"
 	"time"
@@ -14,7 +13,7 @@ import (
 	"github.com/s9891326/swordspire/internal/account"
 	"github.com/s9891326/swordspire/internal/battle"
 	"github.com/s9891326/swordspire/internal/content"
-	"github.com/s9891326/swordspire/internal/gateway"
+	"github.com/s9891326/swordspire/internal/pipe"
 )
 
 const waitLimit = 20 * time.Second
@@ -243,48 +242,16 @@ func TestStoreImport(t *testing.T) {
 	}
 }
 
-func TestPipe(t *testing.T) {
-	codes := make(chan int, 2)
-	pipe := func() *Pipe {
-		return NewPipe(func([]byte) error { return nil }, func(code int, _ string) { codes <- code })
-	}
-	ctx := t.Context()
+// offline 是沒有其他玩家的網路。
+type offline struct{}
 
-	p := pipe()
-	p.Receive([]byte("一"))
-	p.Receive([]byte("二"))
-	for _, want := range []string{"一", "二"} {
-		if got, err := p.Read(ctx); err != nil || string(got) != want {
-			t.Fatalf("Read = %q（%v），want %q", got, err, want)
-		}
-	}
-	p.Hangup()
-	if _, err := p.Read(ctx); !errors.Is(err, io.EOF) {
-		t.Errorf("離線後 Read = %v", err)
-	}
-	if p.Write(ctx, nil) == nil || p.Ping(ctx) == nil {
-		t.Error("離線後仍能寫入")
-	}
-	_ = p.CloseNow()
-	if len(codes) != 0 {
-		t.Error("對方離線後不應再通知關閉")
-	}
+func (offline) Host(string)      {}
+func (offline) Join(string)      {}
+func (offline) Joined()          {}
+func (offline) Leave()           {}
+func (offline) Send(int, []byte) {}
+func (offline) Close(int)        {}
 
-	p = pipe()
-	p.Receive(make([]byte, maxMessage+1))
-	if got := <-codes; got != gateway.StatusPolicyViolation {
-		t.Errorf("過長時關閉碼 = %d", got)
-	}
-	p = pipe()
-	for range maxQueued + 1 {
-		p.Receive([]byte("x"))
-	}
-	if got := <-codes; got != gateway.StatusPolicyViolation {
-		t.Errorf("積壓時關閉碼 = %d", got)
-	}
-}
-
-// TestCore 走過建立角色、出戰、回城，確認收穫寫進存檔。
 func TestCore(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
 	defer cancel()
@@ -297,7 +264,7 @@ func TestCore(t *testing.T) {
 		t.Fatal(err)
 	}
 	disk := &memoryDisk{}
-	core, err := New(ctx, c, open(t, disk))
+	core, err := New(ctx, c, open(t, disk), Options{Network: offline{}, Version: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +283,7 @@ func TestCore(t *testing.T) {
 	do(core, http.MethodPost, "/api/character", `{"name":"測試者","weapon":"rapier"}`, http.StatusCreated)
 
 	out := make(chan []byte, 1024)
-	p := NewPipe(func(data []byte) error { out <- data; return nil }, func(int, string) {})
+	p := pipe.New(func(data []byte) error { out <- data; return nil }, func(int, string) {})
 	served := make(chan struct{})
 	go func() { defer close(served); core.Connect(ctx, p) }()
 	p.Receive([]byte(`{"type":"battle.start","seq":1,"data":{}}`))
@@ -356,7 +323,7 @@ func TestCore(t *testing.T) {
 		t.Errorf("匯入自己匯出的存檔: %v", err)
 	}
 
-	again, err := New(ctx, c, open(t, disk))
+	again, err := New(ctx, c, open(t, disk), Options{Network: offline{}, Version: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}

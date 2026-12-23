@@ -102,7 +102,7 @@ func (s *Service) drop(accountID int64) {
 	}
 	m := t.member(accountID)
 	m.offline = true
-	if t.leader == m {
+	if t.leader == m && !s.fixed {
 		t.leader = t.successor()
 	}
 	s.broadcast(t, "")
@@ -121,6 +121,10 @@ func (s *Service) remove(accountID int64, reason Reason) {
 	if reason != "" && !gone.offline {
 		s.send(gone.client, State{Reason: reason})
 	}
+	if t.leader == gone && s.fixed {
+		s.disband(t)
+		return
+	}
 	if len(t.members) == 0 {
 		delete(s.teams, t.code)
 		return
@@ -129,6 +133,21 @@ func (s *Service) remove(accountID int64, reason Reason) {
 		t.leader = t.successor()
 	}
 	s.broadcast(t, "")
+}
+
+// disband 讓剩下的成員都離開並移除隊伍。
+func (s *Service) disband(t *team) {
+	delete(s.teams, t.code)
+	rest := t.members
+	t.members = nil
+	for _, m := range rest {
+		delete(s.joined, m.client.account)
+	}
+	for _, m := range rest {
+		if !m.offline {
+			s.send(m.client, State{Reason: ReasonDisbanded})
+		}
+	}
 }
 
 // broadcast 把隊伍狀態送給所有在線成員。

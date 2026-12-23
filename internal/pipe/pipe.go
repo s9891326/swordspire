@@ -1,4 +1,5 @@
-package local
+// Package pipe 把以事件收發訊息的通道（Worker 訊息、瀏覽器之間的連線）包裝成閘道的連線。
+package pipe
 
 import (
 	"context"
@@ -17,7 +18,7 @@ const (
 	maxQueued = 64
 )
 
-// Pipe 把以事件收發訊息的通道（Worker 訊息、瀏覽器之間的連線）包裝成 gateway.Conn。
+// Pipe 是以事件收發訊息的 gateway.Conn。
 type Pipe struct {
 	send   func(data []byte) error
 	closed func(code int, reason string)
@@ -29,9 +30,9 @@ type Pipe struct {
 	done  chan struct{} // 已關閉
 }
 
-// NewPipe 建立 Pipe。send 送出一則訊息，不可阻塞；closed 在閘道這一端中斷連線時呼叫一次，
+// New 建立 Pipe。send 送出一則訊息，不可阻塞；closed 在閘道這一端中斷連線時呼叫一次，
 // 由 Hangup 結束時不呼叫。
-func NewPipe(send func(data []byte) error, closed func(code int, reason string)) *Pipe {
+func New(send func(data []byte) error, closed func(code int, reason string)) *Pipe {
 	return &Pipe{send: send, closed: closed, ready: make(chan struct{}, 1), done: make(chan struct{})}
 }
 

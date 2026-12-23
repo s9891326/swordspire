@@ -16,6 +16,7 @@ import (
 	"github.com/s9891326/swordspire"
 	"github.com/s9891326/swordspire/internal/content"
 	"github.com/s9891326/swordspire/internal/local"
+	"github.com/s9891326/swordspire/internal/pipe"
 )
 
 // version 由建置腳本以 -ldflags 設定。
@@ -53,11 +54,11 @@ func start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	core, err := local.New(ctx, c, store)
+	core, err := local.New(ctx, c, store, local.Options{Network: network{}, Version: version})
 	if err != nil {
 		return err
 	}
-	b := &bridge{ctx: ctx, core: core, sockets: map[int]*local.Pipe{}}
+	b := &bridge{ctx: ctx, core: core, sockets: map[int]*pipe.Pipe{}}
 	js.Global().Set("onmessage", js.FuncOf(func(_ js.Value, args []js.Value) any {
 		b.receive(args[0].Get("data"))
 		return nil
@@ -71,7 +72,7 @@ type bridge struct {
 	ctx  context.Context
 	core *local.Core
 	// sockets 是頁面開啟的即時連線，只由 receive 存取。
-	sockets map[int]*local.Pipe
+	sockets map[int]*pipe.Pipe
 }
 
 func (b *bridge) receive(m js.Value) {
@@ -84,7 +85,7 @@ func (b *bridge) receive(m js.Value) {
 		go b.importSave(m.Get("id").Int(), m.Get("save").String())
 	case "socket.open":
 		id := m.Get("socket").Int()
-		p := local.NewPipe(func(data []byte) error {
+		p := pipe.New(func(data []byte) error {
 			post(map[string]any{"type": "socket.message", "socket": id, "text": string(data)})
 			return nil
 		}, func(code int, reason string) {
@@ -97,6 +98,14 @@ func (b *bridge) receive(m js.Value) {
 		if p := b.sockets[m.Get("socket").Int()]; p != nil {
 			p.Receive([]byte(m.Get("text").String()))
 		}
+	case "peer.open":
+		b.core.Node().LinkOpened(m.Get("link").Int())
+	case "peer.text":
+		b.core.Node().LinkText(m.Get("link").Int(), []byte(m.Get("text").String()))
+	case "peer.closed":
+		b.core.Node().LinkClosed(m.Get("link").Int())
+	case "peer.failed":
+		b.core.Node().JoinFailed(m.Get("message").String())
 	case "socket.close":
 		id := m.Get("socket").Int()
 		if p := b.sockets[id]; p != nil {
@@ -122,6 +131,18 @@ func (b *bridge) importSave(id int, save string) {
 		message = err.Error()
 	}
 	post(map[string]any{"type": "imported", "id": id, "error": message})
+}
+
+// network 請頁面操作與其他玩家的連線（WebRTC 只能在頁面使用）。
+type network struct{}
+
+func (network) Host(code string) { post(map[string]any{"type": "peer.host", "code": code}) }
+func (network) Join(code string) { post(map[string]any{"type": "peer.join", "code": code}) }
+func (network) Joined()          { post(map[string]any{"type": "peer.joined"}) }
+func (network) Leave()           { post(map[string]any{"type": "peer.leave"}) }
+func (network) Close(link int)   { post(map[string]any{"type": "peer.close", "link": link}) }
+func (network) Send(link int, data []byte) {
+	post(map[string]any{"type": "peer.send", "link": link, "text": string(data)})
 }
 
 // post 把 message 送給頁面。

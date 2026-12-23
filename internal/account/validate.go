@@ -81,6 +81,14 @@ func (s *Characters) Validate(c Character) error {
 	return s.validateGear(c.Equipment)
 }
 
+// Inspect 檢查來自外部的角色資料，並算出能力值等衍生資料。
+func (s *Characters) Inspect(c Character) (Sheet, error) {
+	if err := s.Validate(c); err != nil {
+		return Sheet{}, err
+	}
+	return s.sheet(c)
+}
+
 // checkCounts 檢查數量都在範圍內，known 非 nil 時鍵也要是已知的。
 func checkCounts(counts map[string]int, known func(id string) bool) error {
 	for id, n := range counts {

@@ -43,7 +43,7 @@ function accept(link: Link): void {
 }
 
 function connect(code: string): void {
-  current?.leave();
+  void current?.leave();
   linkStatus.replaceChildren();
   started = performance.now();
   codeInput.value = code;
