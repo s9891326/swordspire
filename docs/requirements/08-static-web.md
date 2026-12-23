@@ -60,24 +60,12 @@ WASM 或瀏覽器直連做不到時，先停下來討論，不開始 T82。
 
 ## 發布（WEB-05）
 
-- 本 repo 是免費方案的私有 repo，不能使用 Pages，所以建置結果發布到另一個公開 repo，原始碼不公開。公開 repo 與發布權限由專案負責人建立。
+- 本 repo 是公開的，直接發布到自己的 GitHub Pages：<https://s9891326.github.io/swordspire/>。
 - `main` 的檢查全部通過後自動建置並發布，頁面（設定選單）顯示版本：日期加 commit 前 7 碼。
-- 發布到公開 repo 的 `gh-pages` 分支，只保留最新一版。沒有設定發布目的地時略過，不影響其他流程。
+- 由 `.github/workflows/ci.yml` 的 `publish` job 以 GitHub 官方的 Pages 流程發布，不需要金鑰。PR 與 fork 不會發布。
+- repo 的 Settings → Pages 的來源需為 GitHub Actions。要重新發布時，在 Actions 頁面對 `main` 手動執行 CI。
 - 網站放在子路徑，資源一律用相對路徑。
 - WASM 內的配方、怪物等內容可能被玩家解析出來，視為可接受。
-
-### 設定步驟（專案負責人）
-
-1. 建立一個空的公開 repo，例如 `swordspire-web`。
-2. 在本機產生一組專用金鑰：`ssh-keygen -t ed25519 -N "" -C swordspire-pages -f swordspire-pages`。
-3. 公開 repo 的 Settings → Deploy keys 新增 `swordspire-pages.pub` 的內容，勾選 Allow write access。
-4. 本 repo 的 Settings → Secrets and variables → Actions：
-   - Secret `PAGES_DEPLOY_KEY`：`swordspire-pages` 私鑰檔的完整內容。
-   - Variable `PAGES_REPO`：公開 repo 的「擁有者/名稱」。
-5. 刪除本機的兩個金鑰檔，在 Actions 頁面對 `main` 手動執行一次 CI。
-6. 公開 repo 出現 `gh-pages` 分支後，在它的 Settings → Pages 選擇從這個分支的根目錄發布。
-
-部署金鑰只能寫入那一個公開 repo。設定後每次合併會在 `main` 再跑一次完整檢查，用量約為原本的兩倍。
 
 ## 好友連線組隊（WEB-06）
 

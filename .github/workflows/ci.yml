@@ -153,17 +153,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      # 用 GITHUB_TOKEN 合併不會觸發 push 事件，所以要自行啟動；沒有設定發布目的地時不必再跑一次。
-      - if: vars.PAGES_REPO != ''
-        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main
+      # 用 GITHUB_TOKEN 合併不會觸發 push 事件，所以要自行啟動 main 的檢查與發布。
+      - run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # 把靜態網頁版發布到公開 repo 的 gh-pages 分支（WEB-05）。設定方式見 docs/requirements/08-static-web.md。
+  # 把靜態網頁版發布到本 repo 的 GitHub Pages（WEB-05），見 docs/requirements/08-static-web.md。
   publish:
     needs: [build, lint, test, web, compose]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PAGES_REPO != ''
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main' &&
+      github.repository == 's9891326/swordspire'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write # 發布到 Pages
+      id-token: write # 向 Pages 證明是由這個 workflow 發布
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -179,28 +188,10 @@ jobs:
         run: |
           VITE_VERSION="$(git log -1 --format=%cd --date=format:%Y%m%d)-${GITHUB_SHA::7}"
           export VITE_VERSION
-          echo "VITE_VERSION=$VITE_VERSION" >> "$GITHUB_ENV"
           npm ci
           npm run build:static
-      - name: 發布
-        working-directory: web/dist-static
-        run: |
-          if [ -z "$DEPLOY_KEY" ]; then
-            echo "::error::已設定 PAGES_REPO，但缺少 secret PAGES_DEPLOY_KEY"
-            exit 1
-          fi
-          install -m 700 -d ~/.ssh
-          (umask 077 && printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/pages)
-          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/known_hosts
-          touch .nojekyll
-          git init --quiet --initial-branch gh-pages
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add --all
-          git commit --quiet --message "$VITE_VERSION"
-          # 只保留最新一版，避免每次發布都讓 repo 變大。
-          git push --force "git@github.com:$PAGES_REPO.git" gh-pages
-        env:
-          PAGES_REPO: ${{ vars.PAGES_REPO }}
-          DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
-          GIT_SSH_COMMAND: ssh -i ~/.ssh/pages -o IdentitiesOnly=yes
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist-static
+      - id: deploy
+        uses: actions/deploy-pages@v5
