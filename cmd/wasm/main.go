@@ -2,39 +2,41 @@
 
 // Command wasm 是靜態網頁版的進入點，在瀏覽器的 Web Worker 執行（docs/requirements/08-static-web.md）。
 //
-// 目前只提供技術驗證（WEB-01）：頁面送來 {type: "trial"} 時打完一場單人戰鬥並回報結果。
+// 與頁面以 postMessage 溝通，訊息是 JSON 物件，定義見 web/src/static/core.ts。
 package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
-	"math/rand/v2"
 	"os"
 	"syscall/js"
-	"time"
 
 	"github.com/s9891326/swordspire"
-	"github.com/s9891326/swordspire/internal/battle"
 	"github.com/s9891326/swordspire/internal/content"
+	"github.com/s9891326/swordspire/internal/local"
 )
 
-// trialWeapon 是試打使用的武器種類。
-const trialWeapon = "sword_shield"
-
-// trialAttack 是試打的武器攻擊力，等於初始武器。
-const trialAttack = 8
+// version 由建置腳本以 -ldflags 設定。
+var version = "dev"
 
 func main() {
-	if err := run(); err != nil {
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})))
+	if err := start(context.Background()); err != nil {
 		slog.Error("啟動失敗", "error", err)
-		post(map[string]any{"type": "failed", "message": err.Error()})
+		message := "遊戲啟動失敗：" + err.Error()
+		if errors.Is(err, local.ErrNewerSave) {
+			message = local.ErrNewerSave.Error()
+		}
+		post(map[string]any{"type": "failed", "message": message})
 		os.Exit(1)
 	}
+	select {} // 之後由事件回呼驅動
 }
 
-func run() error {
-	start := time.Now()
+// start 載入內容與存檔，開始接收頁面的訊息。
+func start(ctx context.Context) error {
 	fsys, err := swordspire.Content()
 	if err != nil {
 		return err
@@ -43,57 +45,70 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("載入遊戲內容: %w", err)
 	}
+	disk, err := openDisk(ctx)
+	if err != nil {
+		return err
+	}
+	store, err := local.Open(ctx, disk)
+	if err != nil {
+		return err
+	}
+	core, err := local.New(ctx, c, store)
+	if err != nil {
+		return err
+	}
+	b := &bridge{ctx: ctx, core: core, sockets: map[int]*local.Pipe{}}
 	js.Global().Set("onmessage", js.FuncOf(func(_ js.Value, args []js.Value) any {
-		if args[0].Get("data").Get("type").String() == "trial" {
-			// 事件回呼不可阻塞，戰鬥在另一個 goroutine 執行。
-			go trial(c)
-		}
+		b.receive(args[0].Get("data"))
 		return nil
 	}))
-	post(map[string]any{"type": "ready", "load_ms": milliseconds(start)})
-	select {}
+	post(map[string]any{"type": "ready", "version": version})
+	return nil
 }
 
-// trial 打第 1 關並回報戰報行數與耗時。
-func trial(c *content.Content) {
-	start := time.Now()
-	base := c.Character.Base
-	hero := battle.Hero{
-		Name: "試煉者", WeaponID: trialWeapon, SkillIDs: c.Weapons[trialWeapon].SkillIDs,
-		HP: base.HP, SP: base.SP, Strength: base.Strength, Agility: base.Agility, Attack: trialAttack,
+// bridge 把頁面的訊息交給遊戲核心。receive 只在事件回呼中執行，不可阻塞。
+type bridge struct {
+	ctx  context.Context
+	core *local.Core
+	// sockets 是頁面開啟的即時連線，只由 receive 存取。
+	sockets map[int]*local.Pipe
+}
+
+func (b *bridge) receive(m js.Value) {
+	switch m.Get("type").String() {
+	case "request":
+		go b.request(m.Get("id").Int(), m.Get("method").String(), m.Get("path").String(), m.Get("body").String())
+	case "socket.open":
+		id := m.Get("socket").Int()
+		p := local.NewPipe(func(data []byte) error {
+			post(map[string]any{"type": "socket.message", "socket": id, "text": string(data)})
+			return nil
+		}, func(code int, reason string) {
+			post(map[string]any{"type": "socket.close", "socket": id, "code": code, "reason": reason})
+		})
+		b.sockets[id] = p
+		go b.core.Connect(b.ctx, p)
+		post(map[string]any{"type": "socket.open", "socket": id})
+	case "socket.send":
+		if p := b.sockets[m.Get("socket").Int()]; p != nil {
+			p.Receive([]byte(m.Get("text").String()))
+		}
+	case "socket.close":
+		id := m.Get("socket").Int()
+		if p := b.sockets[id]; p != nil {
+			delete(b.sockets, id)
+			p.Hangup()
+		}
 	}
-	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
-	room, err := battle.New(c, []battle.Hero{hero}, rng, battle.WithInstant())
+}
+
+func (b *bridge) request(id int, method, path, body string) {
+	status, data, err := b.core.Do(b.ctx, method, path, []byte(body))
 	if err != nil {
-		post(map[string]any{"type": "failed", "message": err.Error()})
-		return
+		slog.Error("請求失敗", "path", path, "error", err)
+		status, data = 500, nil
 	}
-	sub := room.Subscribe(battle.PlayerID(0), content.StyleMixed)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	ticker := time.NewTicker(battle.TickInterval)
-	defer ticker.Stop()
-	go room.Run(ctx, ticker.C)
-
-	var lines []any
-	ended := false
-	for m := range sub.Messages() {
-		if u, ok := m.Data.(battle.Update); ok {
-			for _, l := range u.Lines {
-				lines = append(lines, l.Text)
-			}
-			ended = ended || u.Ended
-		}
-		// 過關進入整備點，或全滅時這場戰鬥就打完了。
-		if m.Type == battle.TypeIntermission || ended {
-			break
-		}
-	}
-	post(map[string]any{"type": "trial", "battle_ms": milliseconds(start), "lines": lines})
-}
-
-func milliseconds(start time.Time) float64 {
-	return float64(time.Since(start).Microseconds()) / 1000
+	post(map[string]any{"type": "response", "id": id, "status": status, "body": string(data)})
 }
 
 // post 把 message 送給頁面。

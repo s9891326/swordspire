@@ -29,7 +29,8 @@
 ## 目錄規劃
 
 ```
-cmd/server/          進入點
+cmd/server/          伺服器進入點
+cmd/wasm/            靜態網頁版進入點（瀏覽器的 Web Worker）
 internal/config/     環境變數設定
 internal/server/     HTTP 路由、健康檢查、啟動與安全關閉
 internal/combat/     戰鬥引擎、自動戰鬥與怪物 AI（不依賴網路與資料庫）
@@ -41,6 +42,7 @@ internal/item/       背包、商店、製作
 internal/content/    讀取與驗證 YAML
 internal/narrate/    戰鬥事件轉戰報文字
 internal/storage/    資料庫存取
+internal/local/      靜態網頁版的核心：本機存檔、組裝（見下方「靜態網頁版」）
 internal/metrics/    指標（房間數、連線數、tick 耗時），標準函式庫輸出 Prometheus 文字格式
 content/             招式、怪物、道具、配方、成就、戰報模板
 web/                 前端
@@ -143,7 +145,7 @@ migrations/          資料庫 migration
 
 單機 Docker Compose：一個 PostgreSQL 容器與一個伺服器容器（`Dockerfile`），細節與安全關閉見[非功能需求](requirements/07-non-functional.md)。
 
-## 靜態網頁版（規劃中，T81 起）
+## 靜態網頁版（T81 起）
 
 需求見[靜態網頁版](requirements/08-static-web.md)。Go 後端編譯成 WASM，在瀏覽器的 Web Worker 執行：
 
@@ -156,7 +158,9 @@ migrations/          資料庫 migration
 - 閘道依賴連線介面 `gateway.Conn`（依序、可靠的文字訊息），由 `Gateway.Serve` 服務；WebSocket 是其中一種實作，只編進伺服器版。Worker 訊息與 DataChannel 之後各自實作。
 - 前端的請求與連線集中在 `web/src/transport.ts`，其他模組不直接使用 `fetch` 與 `WebSocket`；靜態版以 `useTransport` 換成瀏覽器內的核心。
 - 閘道只透過 `Characters` 介面（`Get`、`Settle`、`Equip`）存取角色：隊長自己的讀本機存檔，隊員的轉成 DataChannel 請求。
-- 儲存層以 IndexedDB 實作 `internal/account` 的儲存介面，取代 PostgreSQL。
+- `internal/local` 組裝閘道、角色 API 與存檔。存檔是一份 JSON，實作 `internal/account` 的儲存介面；每次修改在副本上進行，整份寫入 IndexedDB 成功後才生效。
+- 頁面與 Worker 的訊息格式定義在 `web/src/static/core.ts`：HTTP API 請求、即時連線的開啟、收發與關閉。`local.Pipe` 把這種事件式的通道包裝成 `gateway.Conn`。
+- 前端以 Vite 的 `static` 模式建置，`web/src/edition.ts` 的 `STATIC` 區分兩版；另一版的程式不會打包。
 - 進入點是 `cmd/wasm/`，內容由根目錄的 `embed.go` 內嵌。`npm --prefix web run build:static` 編譯 WASM 並建置到 `web/dist-static/`；`dev:static` 是開發伺服器（先執行一次 `npm --prefix web run wasm`）。
 - WASM 自行以 gzip 壓縮成 `game.bin`，由 Worker 解壓縮，不依賴主機的壓縮設定。
-- 靜態版專用的前端在 `web/src/static/`：`core.ts` 啟動 Worker、`link.ts` 是瀏覽器之間的連線。
+- 靜態版專用的前端在 `web/src/static/`：`core.ts` 啟動 Worker 並實作傳輸層、`link.ts` 是瀏覽器之間的連線。

@@ -1,34 +1,21 @@
 // 連線測試頁：確認這台裝置能執行遊戲核心，並能與另一台裝置直接連線（WEB-01）。
 import { byId } from "../dom.ts";
-import { startCore } from "./core.ts";
+import { Core, startCore } from "./core.ts";
 import { type Link, relays, rendezvous, type Rendezvous } from "./link.ts";
 
 const ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
-type CoreMessage =
-  | { type: "ready"; load_ms: number }
-  | { type: "trial"; battle_ms: number; lines: string[] }
-  | { type: "failed"; message: string };
-
 const coreStatus = byId("core-status");
-const trialButton = byId<HTMLButtonElement>("trial");
 const opened = performance.now();
-const core = startCore();
 
-core.addEventListener("message", (event: MessageEvent<CoreMessage>) => {
-  const message = event.data;
-  if (message.type === "ready") {
-    const total = Math.round(performance.now() - opened);
-    coreStatus.textContent = `已載入：共 ${total} 毫秒（其中讀取遊戲內容 ${Math.round(message.load_ms)} 毫秒）`;
-    trialButton.disabled = false;
-  } else if (message.type === "trial") {
-    coreStatus.textContent = `戰鬥完成：${message.battle_ms.toFixed(1)} 毫秒，${message.lines.length} 行戰報`;
-    byId("trial-report").textContent = message.lines.join("\n");
-  } else {
-    coreStatus.textContent = `無法執行：${message.message}`;
-  }
-});
-trialButton.addEventListener("click", () => core.postMessage({ type: "trial" }));
+new Core(startCore()).ready.then(
+  (version) => {
+    coreStatus.textContent = `可以執行，載入花了 ${Math.round(performance.now() - opened)} 毫秒（版本 ${version}）`;
+  },
+  (error: Error) => {
+    coreStatus.textContent = `無法執行：${error.message}`;
+  },
+);
 
 const linkStatus = byId("link-status");
 const codeInput = byId<HTMLInputElement>("code");
