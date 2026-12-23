@@ -39,5 +39,14 @@ export function summaryText(s: PartySummary): string {
 
 /** 隊伍狀態改變時要顯示的提示；出發與回城由戰鬥畫面呈現，不另外提示。 */
 export function reasonText(state: PartyState): string {
-  return state.reason === "kicked" ? "你已被移出隊伍。" : "";
+  switch (state.reason) {
+    case "kicked":
+      return "你已被移出隊伍。";
+    case "disbanded":
+      return "隊長離開，隊伍已解散。";
+    case "lost":
+      return "和隊長的連線中斷，已回到自己的城鎮。";
+    default:
+      return "";
+  }
 }

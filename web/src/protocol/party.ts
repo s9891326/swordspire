@@ -29,7 +29,8 @@ export interface Party {
 
 export interface PartyState {
   party: Party | null;
-  reason?: "left" | "kicked" | "departed" | "returned";
+  /** disbanded 與 lost 只出現在靜態版：隊長離開，或和隊長的連線中斷。 */
+  reason?: "left" | "kicked" | "departed" | "returned" | "disbanded" | "lost";
 }
 
 export interface PartySummary {

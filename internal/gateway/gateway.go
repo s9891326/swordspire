@@ -53,6 +53,8 @@ type Options struct {
 	Metrics Recorder
 	// Runs 保存每一趟爬塔供排行榜（WLD-16），nil 時不保存。
 	Runs RunRecorder
+	// FixedLeader 為 true 時隊長不會換人，隊長離開時隊伍解散，見 party.Service.FixLeader。
+	FixedLeader bool
 	// Now 是判斷限時活動期間的時鐘，nil 時使用 time.Now。
 	Now func() time.Time
 }
@@ -93,6 +95,7 @@ func (o Options) withDefaults() Options {
 		ReadLimit: 4096, Rate: 5, Burst: 10, MaxDropped: 50,
 		WriteTimeout: 10 * time.Second, PingInterval: 30 * time.Second,
 		TickInterval: battle.TickInterval, Live: o.Live, Metrics: o.Metrics, Friends: o.Friends, Now: o.Now, Runs: o.Runs,
+		FixedLeader: o.FixedLeader,
 	}
 	if defaults.Now == nil {
 		defaults.Now = time.Now
@@ -175,7 +178,15 @@ func New(c *content.Content, auth Authenticator, characters Characters, opts Opt
 		refills: make(map[int64]int),
 	}
 	g.parties.OfferEvent(g.eventOpen)
+	if g.opts.FixedLeader {
+		g.parties.FixLeader()
+	}
 	return g
+}
+
+// Handover 查詢把隊長交給 memberID 時重建隊伍需要的內容，見 party.Service.Handover。
+func (g *Gateway) Handover(accountID int64, memberID string) (party.Handover, error) {
+	return g.parties.Handover(accountID, memberID)
 }
 
 // eventOpen 回報限時活動魔王現在是否開放挑戰（MON-07）。

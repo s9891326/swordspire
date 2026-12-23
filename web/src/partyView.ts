@@ -1,5 +1,6 @@
 // 組隊畫面。操作只送出意圖，畫面依伺服器回傳的狀態重畫。
 import { byId, make } from "./dom.ts";
+import { STATIC } from "./edition.ts";
 import { canDepart, isLeader, memberText, self, summaryText, titleText } from "./party.ts";
 import type { Party, PartySummary } from "./protocol.ts";
 import { allStartStages, stageName } from "./tower.ts";
@@ -70,13 +71,14 @@ let shownInParty: boolean | null = null;
 export function renderParty(party: Party | null, connected: boolean, send: Send): void {
   byId("party-none").hidden = party !== null;
   byId("party-own").hidden = party === null;
-  byId("party-summary").textContent = party ? party.name : "建立、加入或查看公開隊伍";
+  byId("party-summary").textContent = party ? party.name : STATIC ? "建立隊伍，或用邀請碼加入朋友" : "建立、加入或查看公開隊伍";
   if (shownInParty !== (party !== null)) {
     shownInParty = party !== null;
     byId<HTMLDetailsElement>("party").open = shownInParty;
   }
   if (party) {
     const leader = isLeader(party);
+    byId("party").dataset.leader = String(leader);
     byId("party-heading").textContent = party.name;
     byId("party-about").textContent = party.description;
     byId("party-about").hidden = party.description === "";

@@ -2,7 +2,7 @@
 import { byId } from "../dom.ts";
 
 /** 靜態版尚未支援或不需要的部分。 */
-const HIDDEN = ["username", "logout", "party", "depart-note", "tab-town-friends"];
+const HIDDEN = ["username", "logout", "party-public-row", "party-search", "party-list", "tab-town-friends"];
 
 const TEXT: Record<string, string> = {
   "tab-town-ranks": "紀錄",

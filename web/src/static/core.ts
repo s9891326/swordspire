@@ -1,8 +1,25 @@
 // 靜態版的遊戲核心：在 Web Worker 執行的 Go 程式（cmd/wasm），以訊息溝通。
 import { FatalError, type Socket, type SocketHandlers, type Transport } from "../transport.ts";
 
+/** 與其他瀏覽器的連線事件，交給核心（internal/peer）處理。 */
+export type ToPeer =
+  | { type: "peer.open"; link: number }
+  | { type: "peer.text"; link: number; text: string }
+  | { type: "peer.closed"; link: number }
+  | { type: "peer.failed"; message: string };
+
+/** 核心要求頁面操作與其他瀏覽器的連線，意義見 internal/peer 的 Network。 */
+export type FromPeer =
+  | { type: "peer.host"; code: string }
+  | { type: "peer.join"; code: string }
+  | { type: "peer.joined" }
+  | { type: "peer.leave" }
+  | { type: "peer.send"; link: number; text: string }
+  | { type: "peer.close"; link: number };
+
 /** 頁面送給核心的訊息。 */
 export type ToCore =
+  | ToPeer
   | { type: "request"; id: number; method: string; path: string; body: string }
   | { type: "export"; id: number }
   | { type: "import"; id: number; save: string }
@@ -12,6 +29,7 @@ export type ToCore =
 
 /** 核心送給頁面的訊息。 */
 export type FromCore =
+  | FromPeer
   | { type: "ready"; version: string }
   | { type: "failed"; message: string }
   | { type: "response"; id: number; status: number; body: string }
@@ -65,10 +83,16 @@ export function startCore(): Port {
   };
 }
 
+function isPeer(message: FromCore): message is FromPeer {
+  return message.type.startsWith("peer.");
+}
+
 /** 以核心回應請求與即時連線。 */
 export class Core implements Transport {
   /** 核心可以使用時完成，回傳遊戲版本；無法啟動時以 FatalError 失敗。 */
   readonly ready: Promise<string>;
+  /** 處理核心對其他瀏覽器的連線要求。 */
+  onpeer: ((message: FromPeer) => void) | null = null;
   readonly #port: Port;
   readonly #requests = new Map<number, (response: Response) => void>();
   readonly #saves = new Map<number, (result: string) => void>();
@@ -96,6 +120,11 @@ export class Core implements Transport {
       const body = typeof init.body === "string" ? init.body : "";
       this.#port.post({ type: "request", id, method: init.method ?? "GET", path, body });
     });
+  }
+
+  /** 把連線事件交給核心。 */
+  peer(message: ToPeer): void {
+    this.#port.post(message);
   }
 
   /** 匯出整份存檔。 */
@@ -142,6 +171,10 @@ export class Core implements Transport {
       // 204 等狀態的回應不可帶內文。
       const init = { status: message.status, headers: { "Content-Type": "application/json" } };
       resolve?.(new Response(message.body === "" ? null : message.body, init));
+      return;
+    }
+    if (isPeer(message)) {
+      this.onpeer?.(message);
       return;
     }
     if (message.type === "exported" || message.type === "imported") {
