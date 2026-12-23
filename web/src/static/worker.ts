@@ -16,9 +16,16 @@ const scope = globalThis as unknown as {
 const pending: MessageEvent[] = [];
 const hold = (event: MessageEvent): void => void pending.push(event);
 
+/** 公開檔案的檔名固定，網址帶版本才不會在更新後讀到快取的舊檔。 */
+function asset(name: string, base: string): URL {
+  const url = new URL(name, base);
+  url.searchParams.set("v", import.meta.env.VITE_VERSION ?? "dev");
+  return url;
+}
+
 async function start(base: string): Promise<void> {
-  await import(/* @vite-ignore */ new URL("wasm_exec.js", base).href);
-  const response = await fetch(new URL("game.bin", base));
+  await import(/* @vite-ignore */ asset("wasm_exec.js", base).href);
+  const response = await fetch(asset("game.bin", base));
   if (!response.ok || !response.body) throw new Error(`下載遊戲失敗（HTTP ${response.status}）`);
   const body = response.body.pipeThrough(new DecompressionStream("gzip"));
   const source = new Response(body, { headers: { "Content-Type": "application/wasm" } });
