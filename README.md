@@ -99,6 +99,7 @@ docker compose up -d --build --wait
 | [裝備與製作](docs/requirements/05-item-crafting.md) | 武器、防具、飾品、鍛造、強化 |
 | [世界與進程](docs/requirements/06-world.md) | 城鎮、樓層、探索、任務 |
 | [非功能需求](docs/requirements/07-non-functional.md) | 效能、安全、測試、維運 |
+| [靜態網頁版](docs/requirements/08-static-web.md) | 免伺服器遊玩、本機存檔、好友連線（規劃中） |
 | [系統架構](docs/architecture.md) | 技術選型、模組、通訊協定 |
 | [開發路線與 Issue 清單](docs/roadmap.md) | 里程碑、待開 issue、相依關係 |
 | [資料庫](docs/database.md) | 本機資料庫、migration、備份與還原 |

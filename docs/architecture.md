@@ -11,6 +11,7 @@
 | 密碼雜湊 | argon2id（`golang.org/x/crypto`） | ACC-01；標準庫沒有 argon2 與 bcrypt |
 | 文字正規化 | NFKC（`golang.org/x/text/unicode/norm`） | CRF-08 的武器名稱正規化；標準庫沒有 |
 | 前端 | TypeScript + Vite | 文字介面不需要遊戲引擎 |
+| 靜態版連線 | WebRTC＋Trystero（`trystero`，npm） | 不架伺服器就能用邀請碼配對；自行實作需處理多個公共中繼站、加密與重連 |
 | 遊戲內容 | YAML（`go.yaml.in/yaml/v3`） | 可讀、可版控、啟動時驗證 |
 
 ## 元件
@@ -141,3 +142,20 @@ migrations/          資料庫 migration
 ## 部署
 
 單機 Docker Compose：一個 PostgreSQL 容器與一個伺服器容器（`Dockerfile`），細節與安全關閉見[非功能需求](requirements/07-non-functional.md)。
+
+## 靜態網頁版（規劃中，T81 起）
+
+需求見[靜態網頁版](requirements/08-static-web.md)。Go 後端編譯成 WASM，在瀏覽器的 Web Worker 執行：
+
+```
+隊長：頁面 ─postMessage─ Worker（閘道、隊伍、戰鬥房間、角色）─ IndexedDB
+        │ WebRTC DataChannel
+隊員：頁面 ─postMessage─ Worker（角色與城鎮）─ IndexedDB
+```
+
+- 閘道改為依賴連線介面，WebSocket、Worker 訊息與 DataChannel 各自實作；`internal/combat`、`internal/battle` 不需更動。
+- 閘道只透過 `Characters` 介面（`Get`、`Settle`、`Equip`）存取角色：隊長自己的讀本機存檔，隊員的轉成 DataChannel 請求。
+- 儲存層以 IndexedDB 實作 `internal/account` 的儲存介面，取代 PostgreSQL。
+- 進入點是 `cmd/wasm/`，內容由根目錄的 `embed.go` 內嵌。`npm --prefix web run build:static` 編譯 WASM 並建置到 `web/dist-static/`；`dev:static` 是開發伺服器（先執行一次 `npm --prefix web run wasm`）。
+- WASM 自行以 gzip 壓縮成 `game.bin`，由 Worker 解壓縮，不依賴主機的壓縮設定。
+- 靜態版專用的前端在 `web/src/static/`：`core.ts` 啟動 Worker、`link.ts` 是瀏覽器之間的連線。

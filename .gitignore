@@ -7,6 +7,8 @@
 # 前端
 node_modules/
 web/dist/
+web/dist-static/
+web/static/
 
 # 本機設定與密鑰
 .env
