@@ -232,7 +232,7 @@ T81 是技術驗證，WASM 或瀏覽器直連做不到時不開始 T82。
 |---|---|---|---|---|
 | T86 | WebRTC 隊伍連線（城鎮）：邀請碼、手動連線碼、隊長主機與轉移 | WEB-06 | T84 | [#174](https://github.com/s9891326/swordspire/issues/174) ✅ |
 | T87 | 連線爬塔：隊員角色讀寫、結算補送與斷線重連 | WEB-07 | T86 | [#176](https://github.com/s9891326/swordspire/issues/176) ✅ |
-| T88 | 好友碼、好友狀態與組隊邀請 | WEB-08 | T87 | |
+| T88 | 好友碼、好友狀態與組隊邀請 | WEB-08 | T87 | [#178](https://github.com/s9891326/swordspire/issues/178) ✅ |
 
 ## P2（暫不排程）
 

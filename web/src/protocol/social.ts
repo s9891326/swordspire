@@ -21,8 +21,10 @@ export interface Friend {
   level: number;
   /** 武器名稱。 */
   weapon: string;
-  /** 只有好友才有線上狀態。 */
-  status?: "offline" | "town" | "party" | "run";
+  /** 只有好友才有線上狀態；unknown 只有靜態版會出現。 */
+  status?: "offline" | "town" | "party" | "run" | "unknown";
+  /** 靜態版的好友碼，用來指定對象；還沒連上過的對象 name 為空。 */
+  code?: string;
 }
 
 export interface FriendList {
@@ -30,6 +32,8 @@ export interface FriendList {
   incoming: Friend[];
   outgoing: Friend[];
   max_friends: number;
+  /** 靜態版：自己的好友碼。 */
+  code?: string;
 }
 
 /** friend.invitation，欄位定義以 internal/party/invite.go 為準。 */

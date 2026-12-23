@@ -22,14 +22,8 @@ const (
 // 只確認格式與範圍，不判斷資料是否經由正常遊玩取得。
 func (s *Characters) Validate(c Character) error {
 	rules := s.content.Character
-	if n := utf8.RuneCountInString(c.Name); n < minName || n > maxName || !namePattern.MatchString(c.Name) {
-		return errors.New("角色名稱不正確")
-	}
-	if _, ok := s.content.Weapons[c.WeaponID]; !ok {
-		return fmt.Errorf("沒有武器 %q", c.WeaponID)
-	}
-	if c.Level < 1 || c.Level > rules.Level.Max {
-		return errors.New("等級超出範圍")
+	if err := s.CheckProfile(c.Name, c.Level, c.WeaponID); err != nil {
+		return err
 	}
 	points := []int{c.UnspentPoints, c.StrengthPoints, c.AgilityPoints, c.VitalityPoints, c.SpiritPoints, c.LuckPoints}
 	left := rules.PerLevel.AttributePoints * (c.Level - 1)
@@ -88,6 +82,20 @@ func (s *Characters) Inspect(c Character) (Sheet, error) {
 		return Sheet{}, err
 	}
 	return s.sheet(c)
+}
+
+// CheckProfile 檢查來自外部、只供顯示的角色資料。
+func (s *Characters) CheckProfile(name string, level int, weaponID string) error {
+	if n := utf8.RuneCountInString(name); n < minName || n > maxName || !namePattern.MatchString(name) {
+		return errors.New("角色名稱不正確")
+	}
+	if _, ok := s.content.Weapons[weaponID]; !ok {
+		return fmt.Errorf("沒有武器 %q", weaponID)
+	}
+	if level < 1 || level > s.content.Character.Level.Max {
+		return errors.New("等級超出範圍")
+	}
+	return nil
 }
 
 // validateGain 檢查來自外部的結算內容，避免異常資料寫壞存檔。

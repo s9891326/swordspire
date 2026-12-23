@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/s9891326/swordspire/internal/account"
+	"github.com/s9891326/swordspire/internal/peer"
 )
 
 const (
@@ -54,6 +55,7 @@ type save struct {
 	Secrets   map[string][]byte    `json:"secrets,omitempty"`
 	Runs      []run                `json:"runs,omitempty"` // 依最高關由高到低
 	Clears    []account.FirstClear `json:"clears,omitempty"`
+	Friends   []peer.Friend        `json:"friends,omitempty"` // 依加入順序
 }
 
 // run 是一趟爬塔的紀錄。
@@ -303,6 +305,20 @@ func (s *Store) Secret(ctx context.Context, name string, candidate []byte) ([]by
 		return nil
 	})
 	return out, err
+}
+
+// Friends 列出好友名單（WEB-08）。
+func (s *Store) Friends(context.Context) ([]peer.Friend, error) {
+	current, err := s.view()
+	return current.Friends, err
+}
+
+// SaveFriends 以 friends 取代好友名單。
+func (s *Store) SaveFriends(ctx context.Context, friends []peer.Friend) error {
+	return s.update(ctx, func(next *save) error {
+		next.Friends = friends
+		return nil
+	})
 }
 
 // SaveRun 保存一趟爬塔，只保留最好的 account.LeaderboardSize 趟；沒有角色時不保存。

@@ -4,12 +4,17 @@ import { byId } from "../dom.ts";
 import { isLeader } from "../party.ts";
 import { useTransport } from "../transport.ts";
 import { Core, startCore } from "./core.ts";
+import { acceptSharedCode, showFriendCode } from "./friendPanel.ts";
+import { FriendRooms } from "./friendRooms.ts";
 import { relays, rendezvous } from "./link.ts";
 import { Network } from "./network.ts";
 import { adaptPage } from "./page.ts";
 import { bindPartyPanel, showSearching } from "./partyPanel.ts";
 import { markLeft, remember, takeResume } from "./resume.ts";
 import { bindSave } from "./save.ts";
+
+/** 檢查中繼站是否可用的間隔（毫秒）。 */
+const RELAY_CHECK_MS = 2000;
 
 export function startStatic(): void {
   adaptPage();
@@ -23,6 +28,8 @@ export function startStatic(): void {
     remember: (code) => remember(sessionStorage, code),
   });
   core.onpeer = (message) => network.handle(message);
+  const friendRooms = new FriendRooms({ post: (m) => core.peer(m), rendezvous });
+  core.onfriends = (message) => friendRooms.handle(message);
   bindPartyPanel(network);
   const unfinished = takeResume(sessionStorage, Date.now());
   // 核心可以使用後、頁面開啟即時連線之前送出。
@@ -30,6 +37,15 @@ export function startStatic(): void {
   window.addEventListener("pagehide", () => markLeft(sessionStorage, Date.now()));
   // 啟動失敗的原因由連線流程顯示。
   core.ready.then((version) => (byId("version").textContent = `版本 ${version}`), () => {});
+  core.ready.then(
+    () => {
+      setInterval(() => friendRooms.relays(relays().open), RELAY_CHECK_MS);
+      void showFriendCode();
+      acceptSharedCode();
+      window.addEventListener("hashchange", acceptSharedCode); // 頁面開著時貼上分享連結
+    },
+    () => {},
+  );
   bindSave(core, notify, () => {
     leaving = true;
     location.reload();

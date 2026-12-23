@@ -128,6 +128,7 @@ func (n *Node) fromHost(l *link, f frame) {
 // fromHostGateway 處理隊長閘道的訊息，多數原樣交給頁面。
 func (n *Node) fromHostGateway(l *link, data []byte) {
 	if state, ok := parseState(data); ok {
+		n.party = state.Party
 		if state.Party == nil {
 			n.leaveRemote()
 		} else {

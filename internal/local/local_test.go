@@ -265,7 +265,7 @@ func TestCore(t *testing.T) {
 		t.Fatal(err)
 	}
 	disk := &memoryDisk{}
-	core, err := New(ctx, c, open(t, disk), Options{Network: offline{}, Version: "test"})
+	core, err := New(ctx, c, open(t, disk), Options{Network: offline{}, Friends: noFriends{}, Version: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +324,7 @@ func TestCore(t *testing.T) {
 		t.Errorf("匯入自己匯出的存檔: %v", err)
 	}
 
-	again, err := New(ctx, c, open(t, disk), Options{Network: offline{}, Version: "test"})
+	again, err := New(ctx, c, open(t, disk), Options{Network: offline{}, Friends: noFriends{}, Version: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,3 +340,9 @@ func TestCore(t *testing.T) {
 		t.Errorf("重新開啟後沒有戰鬥紀錄：%s", data)
 	}
 }
+
+type noFriends struct{}
+
+func (noFriends) Rooms([]string)   {}
+func (noFriends) Send(int, []byte) {}
+func (noFriends) Close(int)        {}
