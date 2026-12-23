@@ -156,6 +156,27 @@
   display: none;
 }
 
+.friend-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-sm);
+}
+
+.friend-code label {
+  flex: 1 1 100%;
+}
+
+.friend-code input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.friend-code .hint {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
 .manual {
   margin-top: var(--space-md);
 }

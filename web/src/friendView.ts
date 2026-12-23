@@ -1,7 +1,7 @@
 // 城鎮的「好友」分頁與組隊邀請。畫面依伺服器回傳的清單重畫。
 import { actionButton, byId, make } from "./dom.ts";
 import { rememberFocus } from "./focus.ts";
-import { addInvitation, changeFriend, type FriendAction, fetchFriends, friendText, invitationText, inviteBlock } from "./friends.ts";
+import { addInvitation, changeFriend, type FriendAction, fetchFriends, friendKey, friendText, friendTexts, invitationText, inviteBlock } from "./friends.ts";
 import type { Notify } from "./notice.ts";
 import type { Friend, FriendList, Invitation, Party } from "./protocol.ts";
 import { unreachable } from "./edition.ts";
@@ -84,17 +84,17 @@ export function bindFriends(host: FriendHost): FriendPanel {
 
   function friendRow(f: Friend): HTMLElement {
     const blocked = inviteBlock(f, host.party(), host.connected());
-    const invite = actionButton("邀請組隊", () => host.send("friend.invite", { name: f.name }), blocked !== "");
-    const confirming = removing === f.name;
+    const invite = actionButton("邀請組隊", () => host.send("friend.invite", { name: friendKey(f) }), blocked !== "");
+    const confirming = removing === friendKey(f);
     const remove = actionButton(
       confirming ? "確定刪除" : "刪除",
       () => {
         if (confirming) {
-          void act("remove", f.name, "已刪除好友。");
+          void act("remove", friendKey(f), "已刪除好友。");
           return;
         }
         const restore = rememberFocus();
-        removing = f.name;
+        removing = friendKey(f);
         render();
         restore();
       },
@@ -145,11 +145,11 @@ export function bindFriends(host: FriendHost): FriendPanel {
         ]),
       ),
     );
-    fill("friend-list", (list?.friends ?? []).map(friendRow), list ? "還沒有好友，輸入角色名稱送出邀請。" : "讀取中……");
+    fill("friend-list", (list?.friends ?? []).map(friendRow), list ? friendTexts.empty : "讀取中……");
     const outgoing = list?.outgoing ?? [];
     byId("friend-outgoing-area").hidden = outgoing.length === 0;
     byId("friend-outgoing").replaceChildren(
-      ...outgoing.map((f) => row(friendText(f), [actionButton("收回", () => void act("cancel", f.name, "已收回邀請。"), busy)])),
+      ...outgoing.map((f) => row(friendText(f), [actionButton("收回", () => void act("cancel", friendKey(f), friendTexts.canceled), busy)])),
     );
     restore();
   }
@@ -159,7 +159,7 @@ export function bindFriends(host: FriendHost): FriendPanel {
     const input = byId<HTMLInputElement>("friend-name");
     const name = input.value.trim();
     if (name === "") return;
-    void act("request", name, "已送出。").then((ok) => {
+    void act("request", name, friendTexts.added).then((ok) => {
       if (ok) input.value = "";
     });
   });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addInvitation, friendText, invitedText, inviteBlock } from "../src/friends.ts";
+import { addInvitation, friendKey, friendText, invitedText, inviteBlock } from "../src/friends.ts";
 import type { Friend, Party } from "../src/protocol.ts";
 
 const friend: Friend = { name: "小雪", level: 3, weapon: "細劍", status: "town" };
@@ -36,4 +36,13 @@ test("同一位好友的新邀請取代舊的", () => {
   const first = addInvitation([], { name: "甲", code: "AAAAAA", floor: 1 });
   const both = addInvitation(first, { name: "乙", code: "BBBBBB", floor: 1 });
   assert.deepEqual(addInvitation(both, { name: "甲", code: "CCCCCC", floor: 1 }).map((i) => i.code), ["BBBBBB", "CCCCCC"]);
+});
+
+test("有好友碼時以末 4 碼區分同名的好友，並用好友碼指定對象", () => {
+  const coded: Friend = { ...friend, code: "AAAABBBBWXYZ", status: "unknown" };
+  assert.equal(friendText(coded), "小雪（WXYZ）・等級 3・細劍（狀態不明）");
+  assert.equal(friendKey(coded), "AAAABBBBWXYZ");
+  assert.equal(friendKey(friend), "小雪");
+  assert.match(friendText({ name: "", level: 0, weapon: "", code: "AAAABBBBWXYZ" }), /WXYZ.*等待對方/);
+  assert.equal(inviteBlock(coded, null, true), "目前無法得知好友的狀態");
 });

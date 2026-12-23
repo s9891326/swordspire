@@ -44,6 +44,7 @@ const peerKeyName = "peer_key"
 // Options 是與其他玩家連線需要的設定，所有欄位必填。
 type Options struct {
 	Network peer.Network
+	Friends peer.FriendNetwork
 	Version string // 不同版本不能組隊
 }
 
@@ -63,14 +64,19 @@ func New(ctx context.Context, c *content.Content, store *Store, opts Options) (*
 	}
 	node := peer.New(ctx, peer.Config{
 		Network: opts.Network, Version: opts.Version, Key: key, Characters: characters, Runs: leaderboard,
+		FriendNetwork: opts.Friends, FriendStore: store,
 		Self: account.Identity{Account: player, SessionID: player.Username},
 	})
 	g := gateway.New(c, accounts, node.Characters(), gateway.Options{Runs: node.Runs(), FixedLeader: true})
 	node.Attach(g)
+	if err := node.LoadFriends(ctx); err != nil {
+		return nil, err
+	}
 
 	core := &Core{node: node, gateway: g, store: store, characters: characters}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/battle/options", g.ServeCatalog)
+	friendsAPI{node: node, content: c}.register(mux)
 	mux.Handle("/api/", account.NewHandler(accounts, account.HandlerOptions{
 		Characters: characters, Leaderboard: leaderboard, Busy: core.busy,
 	}))

@@ -43,7 +43,7 @@ internal/content/    讀取與驗證 YAML
 internal/narrate/    戰鬥事件轉戰報文字
 internal/storage/    資料庫存取
 internal/local/      靜態網頁版的核心：本機存檔、組裝（見下方「靜態網頁版」）
-internal/peer/       靜態網頁版的隊伍連線：身分確認、隊長與隊員之間的轉送、隊長轉移、隊員角色讀寫與重連
+internal/peer/       靜態網頁版的隊伍連線：身分確認、隊長與隊員之間的轉送、隊長轉移、隊員角色讀寫與重連、好友狀態與邀請
 internal/pipe/       以事件收發的通道包裝成 `gateway.Conn`
 internal/metrics/    指標（房間數、連線數、tick 耗時），標準函式庫輸出 Prometheus 文字格式
 content/             招式、怪物、道具、配方、成就、戰報模板
@@ -166,6 +166,7 @@ migrations/          資料庫 migration
 - 瀏覽器之間的訊息是 JSON，`t` 為種類：`hello`、`proof`（確認版本與身分，完成前不接受其他訊息）、`game`（包一則閘道訊息）、`call`／`reply`（隊長請隊員的瀏覽器執行一件事，例如回傳角色）、`bye`、`transfer`／`moved`／`move`（轉移隊長）。定義見 `internal/peer/link.go`。
 - 隊員的角色在自己的存檔裡，隊長以 `Node.Characters` 與 `Node.Runs` 存取（`internal/peer/characters.go`）：讀取與換裝等對方回覆；結算以角色副本先算出結果，內容放進待送清單，收到回覆才移除，重連後依序補送。隊員以 `account.Characters.SettleOnce` 檢查內容並略過重複的編號。
 - 隊員把隊長送來的訊息放進佇列，由一個 goroutine 依序處理，存檔更新一定早於對應的畫面。
+- 好友（`internal/peer/friends.go`）與隊伍連線分開：每位好友一個配對房間，名稱由排序後的兩把公鑰雜湊而成，雙方各自算出相同結果。連上後以同一套 `hello`／`proof` 確認金鑰，再交換 `profile`（角色與狀態）與 `invite`（組隊邀請）。`internal/local/friends.go` 提供與伺服器版格式相同的 `/api/friends`，以好友碼指定對象。頁面端是 `web/src/static/friendRooms.ts`。
 - WebRTC 只能在頁面使用：`web/src/static/network.ts` 依核心的要求配對與收發文字，`link.ts` 用 Trystero 以邀請碼配對，並以流水號確保依序交付（`ordered.ts`；大訊息會分塊，小訊息可能先到），`manual.ts` 是手動連線碼。核心只看得到連線編號。
 - 靜態版的閘道設定 `FixedLeader`：隊長不會換人，隊長離開時隊伍解散，`party.state` 的 `reason` 為 `disbanded`；和隊長斷線時為 `lost`。
 - 前端以 Vite 的 `static` 模式建置，`web/src/edition.ts` 的 `STATIC` 區分兩版；另一版的程式不會打包。

@@ -55,6 +55,9 @@ type Config struct {
 	Characters *account.Characters
 	// Runs 保存本機玩家的爬塔紀錄。
 	Runs gateway.RunRecorder
+	// FriendNetwork 與 FriendStore 是好友功能使用的連線與存檔，見 friends.go。
+	FriendNetwork FriendNetwork
+	FriendStore   FriendStore
 }
 
 // 頁面與閘道之間由 Node 處理的訊息，定義見 internal/gateway/protocol.go。
@@ -70,6 +73,11 @@ const (
 	typePartyTransfer = "party.transfer"
 	typeRunMode       = "run.mode"
 	typeRunRefill     = "run.refill"
+	typeFriendInvite  = "friend.invite"
+	typeFriendInvited = "friend.invited"
+	typeFriendChanged = "friend.changed"
+
+	typeFriendInvitation = "friend.invitation"
 )
 
 // 只由 Node 送出的隊伍狀態原因；其餘見 party.Reason。
@@ -113,6 +121,8 @@ type Node struct {
 	ui    gateway.Conn
 	local *pipe.Pipe
 	links map[int]*link
+	// party 是頁面目前看到的隊伍，沒有隊伍時為 nil。
+	party *partyInfo
 	// refill 與 mode 是頁面最後設定的自動補給與戰鬥模式，換主機後要重送。
 	refill, mode json.RawMessage
 
@@ -129,6 +139,15 @@ type Node struct {
 	takeover *takeover
 	// resume 是重新整理網頁前正在爬塔的隊伍，頁面連上後接回。
 	resume string
+	// 好友的狀態，見 friends.go。
+	friends     []*Friend
+	friendLinks map[int]*friendLink
+	relays      bool          // 中繼站可以使用
+	profile     friendProfile // 最後告訴好友的內容
+	inviting    *inviting
+	// savingFriends 讓寫入依序進行，在 mu 之前取得。
+	savingFriends sync.Mutex
+
 	// performing 讓隊長的請求一次只執行一個，同時保護 recorded。
 	performing sync.Mutex
 	// recorded 是已保存的爬塔紀錄編號，隊長重送時略過。
@@ -140,6 +159,7 @@ func New(ctx context.Context, cfg Config) *Node {
 	return &Node{
 		cfg: cfg, ctx: ctx, links: map[int]*link{}, accounts: map[string]int64{}, guests: map[int64]*guest{},
 		members: map[int64]*member{}, recorded: map[string]bool{},
+		friendLinks: map[int]*friendLink{},
 	}
 }
 
@@ -159,7 +179,8 @@ func (n *Node) Connect(ctx context.Context, ui gateway.Conn) {
 	if !n.gateway.InRun(n.cfg.Self.Account.ID) {
 		n.stopHosting() // 閘道會讓舊連線離開城鎮裡的隊伍
 	}
-	n.ui, n.local = ui, local
+	n.ui, n.local, n.party, n.inviting = ui, local, nil, nil
+	n.watchFriends()
 	if n.resume != "" {
 		n.cfg.Network.Remember(n.resume)
 		n.follow(n.resume)
@@ -227,6 +248,9 @@ func (n *Node) fromUI(local *pipe.Pipe, data []byte) {
 		return
 	case typePartyMode, typeRunMode:
 		n.mode = req.Data
+	case typeFriendInvite:
+		n.inviteFriend(req)
+		return
 	}
 	if n.remote != nil && n.remote.run && !n.remote.joined && req.Type != typePartyLeave {
 		return // 重新連線期間的操作沒有對象；離開隊伍代表放棄接回
@@ -276,11 +300,21 @@ func (n *Node) fromLocal(local *pipe.Pipe, data []byte) {
 			n.code = state.Party.Code
 			n.cfg.Network.Host(n.code)
 		}
+		n.party = state.Party
+		n.toUI(data)
+		if n.party != nil {
+			n.invitePending()
+		}
+		return
 	} else if e, ok := parseError(data); ok && e.Seq == injected {
 		slog.Warn("換主機時的操作失敗", "error", e.Data.Message)
 		if n.takeover != nil {
 			n.sendFrame(n.takeover.link, frame{Type: frameMoved, Error: e.Data.Message})
 			n.takeover = nil
+		}
+		if n.inviting != nil {
+			n.fail(n.inviting.seq, e.Data.Code, e.Data.Message)
+			n.inviting = nil
 		}
 		return
 	}
@@ -300,6 +334,7 @@ func (n *Node) toUI(data []byte) {
 
 // tell 告訴頁面已經不在隊伍中與原因。
 func (n *Node) tell(reason party.Reason) {
+	n.party = nil
 	n.toUI(encode(response{Type: typePartyState, Data: party.State{Reason: reason}}))
 }
 
@@ -317,10 +352,15 @@ func (n *Node) inject(kind string, data any) {
 
 // partyState 是 party.state 中 Node 需要的部分。
 type partyState struct {
-	Party *struct {
-		Code     string `json:"code"`
-		InBattle bool   `json:"in_battle"`
-	} `json:"party"`
+	Party *partyInfo `json:"party"`
+}
+
+type partyInfo struct {
+	Code     string            `json:"code"`
+	Floor    int               `json:"floor"`
+	Floors   []int             `json:"floors"` // 隊長可選的起始關
+	InBattle bool              `json:"in_battle"`
+	Members  []json.RawMessage `json:"members"`
 }
 
 // 閘道的訊息以 type 開頭；先比對開頭，避免解析每一則戰鬥訊息。

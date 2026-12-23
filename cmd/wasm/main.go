@@ -54,7 +54,7 @@ func start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	core, err := local.New(ctx, c, store, local.Options{Network: network{}, Version: version})
+	core, err := local.New(ctx, c, store, local.Options{Network: network{}, Friends: friendNetwork{}, Version: version})
 	if err != nil {
 		return err
 	}
@@ -106,6 +106,14 @@ func (b *bridge) receive(m js.Value) {
 		b.core.Node().LinkClosed(m.Get("link").Int())
 	case "peer.failed":
 		b.core.Node().JoinFailed(m.Get("message").String())
+	case "friend.open":
+		b.core.Node().FriendOpened(m.Get("link").Int(), m.Get("room").String())
+	case "friend.text":
+		b.core.Node().FriendText(m.Get("link").Int(), []byte(m.Get("text").String()))
+	case "friend.closed":
+		b.core.Node().FriendClosed(m.Get("link").Int())
+	case "friend.relays":
+		b.core.Node().SetRelays(m.Get("online").Bool())
 	case "peer.resume":
 		b.core.Node().Resume(m.Get("code").String())
 	case "socket.close":
@@ -148,6 +156,21 @@ func (network) Remember(code string) {
 }
 func (network) Send(link int, data []byte) {
 	post(map[string]any{"type": "peer.send", "link": link, "text": string(data)})
+}
+
+// friendNetwork 請頁面操作與好友的連線。
+type friendNetwork struct{}
+
+func (friendNetwork) Rooms(rooms []string) {
+	list := make([]any, len(rooms))
+	for i, room := range rooms {
+		list[i] = room
+	}
+	post(map[string]any{"type": "friend.rooms", "rooms": list})
+}
+func (friendNetwork) Close(link int) { post(map[string]any{"type": "friend.close", "link": link}) }
+func (friendNetwork) Send(link int, data []byte) {
+	post(map[string]any{"type": "friend.send", "link": link, "text": string(data)})
 }
 
 // post 把 message 送給頁面。

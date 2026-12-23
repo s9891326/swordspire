@@ -19,9 +19,22 @@ export type FromPeer =
   | { type: "peer.close"; link: number }
   | { type: "peer.remember"; code: string };
 
+/** 與好友的連線事件，意義見 internal/peer 的 FriendNetwork。 */
+export type ToFriends =
+  | { type: "friend.open"; link: number; room: string }
+  | { type: "friend.text"; link: number; text: string }
+  | { type: "friend.closed"; link: number }
+  | { type: "friend.relays"; online: boolean };
+
+export type FromFriends =
+  | { type: "friend.rooms"; rooms: string[] }
+  | { type: "friend.send"; link: number; text: string }
+  | { type: "friend.close"; link: number };
+
 /** 頁面送給核心的訊息。 */
 export type ToCore =
   | ToPeer
+  | ToFriends
   | { type: "request"; id: number; method: string; path: string; body: string }
   | { type: "export"; id: number }
   | { type: "import"; id: number; save: string }
@@ -32,6 +45,7 @@ export type ToCore =
 /** 核心送給頁面的訊息。 */
 export type FromCore =
   | FromPeer
+  | FromFriends
   | { type: "ready"; version: string }
   | { type: "failed"; message: string }
   | { type: "response"; id: number; status: number; body: string }
@@ -89,12 +103,18 @@ function isPeer(message: FromCore): message is FromPeer {
   return message.type.startsWith("peer.");
 }
 
+function isFriends(message: FromCore): message is FromFriends {
+  return message.type.startsWith("friend.");
+}
+
 /** 以核心回應請求與即時連線。 */
 export class Core implements Transport {
   /** 核心可以使用時完成，回傳遊戲版本；無法啟動時以 FatalError 失敗。 */
   readonly ready: Promise<string>;
   /** 處理核心對其他瀏覽器的連線要求。 */
   onpeer: ((message: FromPeer) => void) | null = null;
+  /** 處理核心對好友連線的要求。 */
+  onfriends: ((message: FromFriends) => void) | null = null;
   readonly #port: Port;
   readonly #requests = new Map<number, (response: Response) => void>();
   readonly #saves = new Map<number, (result: string) => void>();
@@ -125,7 +145,7 @@ export class Core implements Transport {
   }
 
   /** 把連線事件交給核心。 */
-  peer(message: ToPeer): void {
+  peer(message: ToPeer | ToFriends): void {
     this.#port.post(message);
   }
 
@@ -177,6 +197,10 @@ export class Core implements Transport {
     }
     if (isPeer(message)) {
       this.onpeer?.(message);
+      return;
+    }
+    if (isFriends(message)) {
+      this.onfriends?.(message);
       return;
     }
     if (message.type === "exported" || message.type === "imported") {

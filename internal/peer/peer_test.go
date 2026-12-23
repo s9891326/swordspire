@@ -28,6 +28,8 @@ type hub struct {
 	mu       sync.Mutex
 	last     int
 	rooms    map[string][]*browser
+	// friendRooms 是好友的配對房間。
+	friendRooms map[string][]*browser
 }
 
 // browser 是一位玩家的瀏覽器，實作 peer.Network。連線事件依序在自己的 goroutine 送達。
@@ -37,8 +39,10 @@ type browser struct {
 	core   *local.Core
 	events chan func()
 	links  map[int]*end // 由 hub.mu 保護
-	ui     *pipe.Pipe
-	out    chan message
+	// friendLinks 是與好友的連線，由 hub.mu 保護。
+	friendLinks map[int]*end
+	ui          *pipe.Pipe
+	out         chan message
 	// remembered 是最後一次 Remember 的邀請碼。
 	remembered atomic.Value
 	// paused 為 true 時 Join 找不到人，直到 unpause；由 hub.mu 保護。
@@ -49,8 +53,9 @@ type browser struct {
 
 // end 是連線的對方。
 type end struct {
-	to *browser
-	id int
+	to   *browser
+	id   int
+	room string // 好友的配對房間
 }
 
 type message struct {
@@ -149,7 +154,7 @@ func (d *disk) Save(_ context.Context, data []byte) error {
 	return nil
 }
 
-func newHub() *hub { return &hub{rooms: map[string][]*browser{}} }
+func newHub() *hub { return &hub{rooms: map[string][]*browser{}, friendRooms: map[string][]*browser{}} }
 
 // open 開啟一位有角色的玩家的瀏覽器。
 func (h *hub) open(t *testing.T, name, version string, d *disk) *browser {
@@ -163,8 +168,8 @@ func (h *hub) open(t *testing.T, name, version string, d *disk) *browser {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := &browser{t: t, hub: h, events: make(chan func(), 4096), links: map[int]*end{}, out: make(chan message, 4096), waiting: make(chan string, 16)}
-	b.core, err = local.New(ctx, c, store, local.Options{Network: b, Version: version})
+	b := &browser{t: t, hub: h, events: make(chan func(), 4096), links: map[int]*end{}, friendLinks: map[int]*end{}, out: make(chan message, 4096), waiting: make(chan string, 16)}
+	b.core, err = local.New(ctx, c, store, local.Options{Network: b, Friends: friendNet{b}, Version: version})
 	if err != nil {
 		t.Fatal(err)
 	}
