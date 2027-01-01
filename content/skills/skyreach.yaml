@@ -1,0 +1,28 @@
+# 第 3 層怪物招式。數值暫定，時間單位是 tick（100ms）。
+
+- {id: gale_talon, name: 裂風爪擊, motion: 自高處俯衝，利爪一抹而過, attack_type: slash, windup: 9, hits: 1, hit_interval: 1, multiplier: 1.4, sp_cost: 0, recovery: 9, cooldown: 50, interruptible: true, parryable: true, blockable: true, target: single, inflict: {status: bleed, chance: 0.3}}
+- {id: feather_storm, name: 翎羽風暴, motion: 雙翼猛搧，翎羽如箭散射, attack_type: pierce, windup: 13, hits: 1, hit_interval: 1, multiplier: 0.9, sp_cost: 0, recovery: 11, cooldown: 50, interruptible: true, parryable: false, blockable: true, target: area}
+- {id: lynx_pounce, name: 雷步撲殺, motion: 電光一閃，已撲到面前, attack_type: pierce, windup: 8, hits: 1, hit_interval: 1, multiplier: 1.35, sp_cost: 0, recovery: 9, cooldown: 50, interruptible: true, parryable: true, blockable: false, target: single, inflict: {status: paralysis, chance: 0.2}}
+- {id: static_burst, name: 靜電迸發, motion: 渾身電光炸開, attack_type: blunt, windup: 12, hits: 1, hit_interval: 1, multiplier: 0.85, sp_cost: 0, recovery: 10, cooldown: 55, interruptible: true, parryable: false, blockable: true, target: area, inflict: {status: paralysis, chance: 0.15}}
+- {id: prism_smash, name: 稜光重砸, motion: 晶拳挾著折光轟然砸下, attack_type: blunt, windup: 15, hits: 1, hit_interval: 1, multiplier: 1.75, sp_cost: 0, recovery: 14, cooldown: 60, interruptible: true, parryable: true, blockable: true, target: single, inflict: {status: stun, chance: 0.25}}
+- {id: resonance, name: 共鳴震波, motion: 晶體高鳴，震波一圈圈盪開, attack_type: blunt, windup: 16, hits: 1, hit_interval: 1, multiplier: 1.0, sp_cost: 0, recovery: 14, cooldown: 80, interruptible: false, parryable: false, blockable: true, target: area}
+- {id: bell_staff, name: 長杖連擊, motion: 長杖一挑一落，兩下緊接, attack_type: blunt, windup: 11, hits: 2, hit_interval: 4, multiplier: 0.8, sp_cost: 0, recovery: 10, cooldown: 45, interruptible: true, parryable: true, blockable: true, target: single}
+- {id: mute_toll, name: 無聲鐘鳴, motion: 銅鐘一晃，寂靜壓得人喘不過氣, attack_type: blunt, windup: 14, hits: 1, hit_interval: 1, multiplier: 0.95, sp_cost: 0, recovery: 12, cooldown: 70, interruptible: true, parryable: false, blockable: true, target: area, inflict: {status: poison, chance: 0.25}}
+
+# 嵐翼古龍（第 3 層 BOSS）。
+
+- {id: drake_tail, name: 長尾掃雲, motion: 長尾橫掃整座浮島, attack_type: blunt, windup: 12, hits: 1, hit_interval: 1, multiplier: 1.0, sp_cost: 0, recovery: 11, cooldown: 30, interruptible: true, parryable: true, blockable: true, target: area}
+- {id: drake_fang, name: 雷牙噬咬, motion: 裹著電光的巨口猛然咬合, attack_type: pierce, windup: 14, hits: 1, hit_interval: 1, multiplier: 1.7, sp_cost: 0, recovery: 13, cooldown: 60, interruptible: true, parryable: true, blockable: false, target: single, inflict: {status: bleed, chance: 0.3}}
+- {id: thunder_breath, name: 雷霆吐息, motion: 張口噴出一道撕裂雲層的雷柱, attack_type: blunt, windup: 32, hits: 1, hit_interval: 1, multiplier: 1.7, sp_cost: 0, recovery: 20, cooldown: 160, interruptible: true, parryable: false, blockable: true, target: area}
+- {id: skyfall_dive, name: 墜天俯衝, motion: 自高空反覆俯衝而下, attack_type: slash, windup: 26, hits: 4, hit_interval: 7, multiplier: 0.9, sp_cost: 0, recovery: 20, cooldown: 120, interruptible: false, parryable: true, blockable: true, target: single}
+- {id: call_gale, name: 喚嵐, motion: 長鳴聲中，雲裡竄出幼隼, attack_type: blunt, windup: 25, hits: 1, hit_interval: 1, multiplier: 1.0, sp_cost: 0, recovery: 15, cooldown: 400, interruptible: false, parryable: false, blockable: false, target: area, summon: {monster: gale_chick, count: 2, max: 4}}
+
+# 無面劍皇（第 3 層 BOSS）。
+
+- {id: twin_crescent, name: 雙弦月, motion: 雙劍一前一後畫出兩道弧光, attack_type: slash, windup: 11, hits: 2, hit_interval: 4, multiplier: 0.55, sp_cost: 0, recovery: 11, cooldown: 30, interruptible: true, parryable: true, blockable: true, target: area}
+- {id: silent_thrust, name: 無聲突, motion: 沒有風聲，劍尖已到胸前, attack_type: pierce, windup: 13, hits: 1, hit_interval: 1, multiplier: 1.7, sp_cost: 0, recovery: 13, cooldown: 60, interruptible: true, parryable: true, blockable: false, target: single, inflict: {status: bleed, chance: 0.3}}
+- {id: thousand_moons, name: 千月斬, motion: 雙劍落下，月光化作漫天劍影, attack_type: slash, windup: 32, hits: 1, hit_interval: 1, multiplier: 1.7, sp_cost: 0, recovery: 20, cooldown: 160, interruptible: true, parryable: false, blockable: true, target: area}
+- {id: sixteen_cuts, name: 無面連斬, motion: 雙劍交替，一劍快過一劍, attack_type: slash, windup: 26, hits: 6, hit_interval: 5, multiplier: 0.6, sp_cost: 0, recovery: 20, cooldown: 120, interruptible: false, parryable: true, blockable: true, target: single}
+- {id: mirror_blades, name: 鏡中劍, motion: 影子提劍離地而起, attack_type: slash, windup: 25, hits: 1, hit_interval: 1, multiplier: 1.0, sp_cost: 0, recovery: 15, cooldown: 400, interruptible: false, parryable: false, blockable: false, target: area, summon: {monster: duelist_shade, count: 2, max: 4}}
+- {id: shade_slash, name: 影斬, motion: 影劍無聲劃落, attack_type: slash, windup: 10, hits: 1, hit_interval: 1, multiplier: 1.3, sp_cost: 0, recovery: 9, cooldown: 45, interruptible: true, parryable: true, blockable: true, target: single}
+- {id: shade_whirl, name: 影旋, motion: 影子貼地旋開一圈劍光, attack_type: slash, windup: 12, hits: 1, hit_interval: 1, multiplier: 0.8, sp_cost: 0, recovery: 10, cooldown: 60, interruptible: true, parryable: true, blockable: true, target: area}

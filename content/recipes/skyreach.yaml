@@ -1,0 +1,8 @@
+# 第 3 層素材的配方。
+- {id: craft_sky_sword, item: sky_sword, coins: 800, materials: [{item: sky_crystal, quantity: 5}, {item: bell_bronze, quantity: 3}, {item: colossus_core, quantity: 1}]}
+- {id: craft_sky_rapier, item: sky_rapier, coins: 800, materials: [{item: sky_crystal, quantity: 4}, {item: gale_feather, quantity: 4}, {item: colossus_core, quantity: 1}]}
+- {id: craft_sky_great_axe, item: sky_great_axe, coins: 880, materials: [{item: sky_crystal, quantity: 6}, {item: thunder_pelt, quantity: 2}, {item: colossus_core, quantity: 1}]}
+- {id: craft_sky_dagger, item: sky_dagger, coins: 800, materials: [{item: gale_feather, quantity: 5}, {item: thunder_pelt, quantity: 3}, {item: colossus_core, quantity: 1}]}
+- {id: craft_sky_spear, item: sky_spear, coins: 840, materials: [{item: sky_crystal, quantity: 4}, {item: thunder_pelt, quantity: 4}, {item: colossus_core, quantity: 1}]}
+- {id: craft_sky_shield, item: sky_shield, coins: 600, materials: [{item: bell_bronze, quantity: 5}, {item: sky_crystal, quantity: 2}], quality: {min: 85, max: 115}}
+- {id: craft_sky_armor, item: sky_armor, coins: 960, materials: [{item: thunder_pelt, quantity: 5}, {item: sky_crystal, quantity: 4}], quality: {min: 85, max: 115}}

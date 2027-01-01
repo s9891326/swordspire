@@ -30,3 +30,32 @@
   weight: 2
   line: 腳下的石板一沉，尖刺從兩側彈出
   hp_ratio: 0.1
+
+- id: lost_pack
+  name: 遺落的行囊
+  kind: chest
+  weight: 2
+  line: 牆邊靠著一只行囊，主人不知去了哪裡
+  coins: {min: 10, max: 30}
+  drops:
+    - item: healing_potion
+      chance: 0.6
+    - item: loosening_salve
+      chance: 0.3
+    - item: revive_crystal
+      chance: 0.08
+
+- id: warm_campfire
+  name: 未熄的營火
+  kind: spring
+  weight: 2
+  line: 前人留下的營火還沒熄，眾人圍著坐了一會兒
+  hp_ratio: 0.4
+  sp_ratio: 0.2
+
+- id: falling_bricks
+  name: 崩落的磚石
+  kind: trap
+  weight: 1
+  line: 頭頂傳來悶響，碎磚劈頭砸下
+  hp_ratio: 0.15

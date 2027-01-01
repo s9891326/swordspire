@@ -127,6 +127,7 @@
         multiplier: 3 # 經驗與晶幣
         stat_multiplier: 1.7 # 怪物 HP 與攻擊
         stats_per_stage: 0.009 # 本層每往上一關怪物 HP 與攻擊增加的比例
+        open_next_at: 50
         monsters:
           - monsters: [ember_newt]
           - monsters: [obsidian_golem]
@@ -134,6 +135,21 @@
           - monsters: [obsidian_golem, ember_newt]
         bosses:
           - monsters: [cinder_colossus]
+      - name: 風鳴浮空島
+        description: 懸在雲海上的破碎島群。裂風隼妖與雷紋山貓來去如風，天晶守像堅硬無比，無聲鐘侍敲著沒有聲音的鐘。樓層 BOSS 是嵐翼古龍與無面劍皇，適合備齊曜石裝備的老手。
+        multiplier: 6 # 經驗與晶幣
+        stat_multiplier: 2.4 # 怪物 HP 與攻擊
+        stats_per_stage: 0.006 # 本層每往上一關怪物 HP 與攻擊增加的比例
+        monsters:
+          - monsters: [gale_raptor]
+          - monsters: [thunder_lynx, thunder_lynx]
+          - monsters: [crystal_sentinel]
+          - monsters: [bell_acolyte]
+          - monsters: [bell_acolyte, crystal_sentinel]
+          - monsters: [gale_raptor, thunder_lynx]
+        bosses:
+          - monsters: [storm_drake]
+          - monsters: [faceless_duelist]
   # 限時活動魔王（MON-07）：每年 start 到 end（含）依 timezone 判斷，從城鎮挑戰。
   # first_kill 是每個角色每天第一次擊倒另外取得的道具；經驗與晶幣寫在怪物的 rewards。
   event_boss:
@@ -164,7 +180,7 @@
     attribute_points: 3
   # 等級 L 升到 L+1 需要 exp_base + exp_step × (L − 1) 經驗。
   level:
-    max: 50
+    max: 70
     exp_base: 60
     exp_step: 40
   # 鍛造熟練度：每製作一件裝備增加 gain；每 points_per_step 點讓品質下限提高 1 個百分點（最高到配方上限）。
