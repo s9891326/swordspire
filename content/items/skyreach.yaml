@@ -1,0 +1,28 @@
+# 第 3 層「風鳴浮空島」的素材與裝備。
+
+# 素材
+- {id: gale_feather, name: 裂風翎, description: 隼妖的長翎，邊緣薄得能割開紙。, sell_price: 50, kind: material}
+- {id: thunder_pelt, name: 雷紋皮, description: 山貓的毛皮，撫過時指尖微微發麻。, sell_price: 52, kind: material}
+- {id: sky_crystal, name: 天晶碎片, description: 守像身上剝落的晶片，裡頭像封著一小塊天空。, sell_price: 56, kind: material}
+- {id: bell_bronze, name: 無聲銅, description: 鐘侍手中銅鐘的碎片，怎麼敲都沒有聲音。, sell_price: 54, kind: material}
+- {id: drake_heartscale, name: 古龍逆鱗, description: 古龍胸口唯一一片倒生的鱗。, sell_price: 320, kind: material}
+- {id: drake_membrane, name: 嵐翼薄膜, description: 古龍的翼膜，迎風時會自己鼓起來。, sell_price: 210, kind: material}
+- {id: drake_horn, name: 雷角, description: 古龍斷角，靠近耳邊能聽見遠雷。, sell_price: 210, kind: material}
+- {id: drake_eye, name: 古龍豎瞳, description: 凝成寶石的龍眼，總像在看著誰。, sell_price: 520, kind: material}
+- {id: duelist_steel, name: 無面劍鋼, description: 劍皇佩劍的殘鋼，刃口至今沒有一道缺口。, sell_price: 340, kind: material}
+- {id: duelist_mask, name: 碎裂面具, description: 劍皇的面具，內側沒有任何戴過的痕跡。, sell_price: 220, kind: material}
+- {id: duelist_blade, name: 左手斷劍, description: 劍皇的左手劍，斷面平整如鏡。, sell_price: 220, kind: material}
+- {id: duelist_oath, name: 劍皇誓紙, description: 一張寫滿又塗掉的誓詞，只剩最後一行看得清。, sell_price: 560, kind: material}
+
+# 天晶裝備（第 3 層素材製作）
+- {id: sky_sword, name: 天晶單手劍, description: 劍身半透明，揮動時折出一道淡藍的光。, sell_price: 480, rarity: epic, kind: equipment, equipment: {slot: main_hand, weapon: sword_shield, durability: 2500, attack: 30, defense: 0, strength: 0, agility: 0}}
+- {id: sky_rapier, name: 天晶細劍, description: 以整根天晶磨成的細劍，輕得像沒有重量。, sell_price: 480, rarity: epic, kind: equipment, equipment: {slot: main_hand, weapon: rapier, durability: 3750, attack: 30, defense: 0, strength: 0, agility: 0}}
+- {id: sky_great_axe, name: 天晶雙手斧, description: 斧刃由三塊天晶嵌合，落下時嗡嗡作響。, sell_price: 480, rarity: epic, kind: equipment, equipment: {slot: main_hand, weapon: great_axe, durability: 1750, attack: 30, defense: 0, strength: 0, agility: 0}}
+- {id: sky_dagger, name: 天晶短刀, description: 薄如蟬翼的天晶短刀，出鞘時幾乎看不見。, sell_price: 480, rarity: epic, kind: equipment, equipment: {slot: main_hand, weapon: dagger, durability: 3875, attack: 30, defense: 0, strength: 0, agility: 3}}
+- {id: sky_spear, name: 天晶長槍, description: 槍尖是一枚完整的天晶，槍桿纏著雷紋皮。, sell_price: 480, rarity: epic, kind: equipment, equipment: {slot: main_hand, weapon: spear, durability: 2500, attack: 30, defense: 0, strength: 3, agility: 0}}
+- {id: sky_shield, name: 天晶圓盾, description: 盾面映得出敵人的臉。, sell_price: 380, rarity: epic, kind: equipment, equipment: {slot: off_hand, weapon: sword_shield, attack: 0, defense: 8, strength: 0, agility: 0}}
+- {id: sky_armor, name: 天晶胸甲, description: 天晶甲片縫在雷紋皮上，走動時像有風鈴在響。, sell_price: 560, rarity: epic, kind: equipment, equipment: {slot: body, attack: 0, defense: 16, strength: 0, agility: 0}}
+
+# 樓層 BOSS 飾品（只靠掉落）
+- {id: storm_earring, name: 嵐鳴耳墜, description: 起風之前，它會先響一聲。, sell_price: 720, rarity: epic, kind: equipment, equipment: {slot: accessory, attack: 0, defense: 0, strength: 0, agility: 4, effects: {dodge_chance: 0.08, sp_regen: 3}}}
+- {id: duelist_cord, name: 無面劍穗, description: 繫在劍柄上的灰色劍穗，架開攻擊時會繃得筆直。, sell_price: 760, rarity: epic, kind: equipment, equipment: {slot: accessory, attack: 0, defense: 0, strength: 5, agility: 0, effects: {parry_attack: {ratio: 0.4, duration: 30}}}}

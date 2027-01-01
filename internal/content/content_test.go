@@ -724,14 +724,14 @@ func TestTower(t *testing.T) {
 	}
 }
 
-// 專案內容是兩層百關，擊敗第 1 層第 50 關開放第 2 層。
+// 專案內容是三層百關，擊敗第 1、2 層第 50 關開放下一層。
 func TestProjectTower(t *testing.T) {
 	c, err := Load(os.DirFS("../../content"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	tower := c.Rules.Tower
-	if len(tower.Layers) != 2 || tower.StagesPerLayer != 100 || tower.BossEvery != 10 || tower.Layers[0].OpenNextAt != 50 {
+	if len(tower.Layers) != 3 || tower.StagesPerLayer != 100 || tower.BossEvery != 10 || tower.Layers[0].OpenNextAt != 50 || tower.Layers[1].OpenNextAt != 50 {
 		t.Fatalf("塔 = %+v", tower)
 	}
 	used := map[string]bool{}
@@ -742,7 +742,7 @@ func TestProjectTower(t *testing.T) {
 		}
 		used[strings.Join(s.MonsterIDs, "+")] = true
 	}
-	if len(used) != 15 {
+	if len(used) != 23 {
 		t.Errorf("出現的敵人配置 = %d 種，want 15", len(used))
 	}
 }

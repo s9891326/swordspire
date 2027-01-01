@@ -1,0 +1,166 @@
+# 第 3 層「風鳴浮空島」的怪物。
+
+- id: gale_raptor
+  name: 裂風隼妖
+  stats: {hp: 760, attack: 56, defense: 18}
+  weaknesses: [pierce]
+  moves:
+    - {skill: gale_talon, weight: 3, telegraph: 裂風隼妖拔高身形，雙爪收攏}
+    - {skill: feather_storm, weight: 2, telegraph: 裂風隼妖雙翼一張，翎羽根根立起}
+  rewards: {exp: 120, coins: 52}
+  drops:
+    - {item: gale_feather, chance: 0.6}
+    - {item: healing_potion, chance: 0.25}
+    - {item: revive_crystal, chance: 0.05}
+
+- id: thunder_lynx
+  name: 雷紋山貓
+  stats: {hp: 560, attack: 50, defense: 16}
+  weaknesses: [slash]
+  moves:
+    - {skill: lynx_pounce, weight: 3, telegraph: 雷紋山貓弓起背脊，毛尖劈啪作響}
+    - {skill: static_burst, weight: 2, telegraph: 雷紋山貓頸間的紋路逐一亮起}
+  rewards: {exp: 95, coins: 44}
+  drops:
+    - {item: thunder_pelt, chance: 0.55}
+    - {item: loosening_salve, chance: 0.15}
+    - {item: healing_potion, chance: 0.2}
+    - {item: revive_crystal, chance: 0.04}
+
+- id: crystal_sentinel
+  name: 天晶守像
+  stats: {hp: 980, attack: 58, defense: 30}
+  weaknesses: [blunt]
+  immune: [poison, bleed, stun]
+  moves:
+    - {skill: prism_smash, weight: 3, telegraph: 天晶守像的右拳折射出刺眼的光}
+    - {skill: resonance, weight: 2, telegraph: 天晶守像全身發出越來越高的嗡鳴}
+  rewards: {exp: 155, coins: 68}
+  drops:
+    - {item: sky_crystal, chance: 0.6}
+    - {item: healing_potion, chance: 0.25}
+    - {item: revive_crystal, chance: 0.05}
+
+- id: bell_acolyte
+  name: 無聲鐘侍
+  stats: {hp: 640, attack: 54, defense: 14}
+  weaknesses: [slash]
+  moves:
+    - {skill: bell_staff, weight: 3, telegraph: 無聲鐘侍將長杖橫在胸前}
+    - {skill: mute_toll, weight: 2, telegraph: 無聲鐘侍舉起一口沒有鐘舌的銅鐘}
+  rewards: {exp: 125, coins: 56}
+  drops:
+    - {item: bell_bronze, chance: 0.55}
+    - {item: antidote, chance: 0.15}
+    - {item: healing_potion, chance: 0.25}
+    - {item: revive_crystal, chance: 0.05}
+
+- id: storm_drake
+  name: 嵐翼古龍
+  solo: {hp: 0.30, attack: 0.33} # 單人倍率（WLD-14）
+  stats: {hp: 78000, attack: 108, defense: 26}
+  weaknesses: [pierce]
+  immune: [stun, paralysis, bleed]
+  moves:
+    - {skill: drake_tail, weight: 3, telegraph: 古龍擰轉腰身，長尾掃過雲層}
+    - {skill: drake_fang, weight: 2, telegraph: 古龍低下頭顱，豎瞳鎖住某人}
+  phases:
+    - hp_below: 0.6
+      line: 古龍振翅升空，四周的雲海捲成漩渦
+      moves:
+        - {skill: drake_tail, weight: 3, telegraph: 古龍擰轉腰身，長尾掃過雲層}
+        - {skill: thunder_breath, weight: 2, telegraph: 古龍喉間滾過低沉的雷聲, heavy: true}
+        - {skill: call_gale, weight: 2, telegraph: 古龍朝雲海長鳴, heavy: true}
+    - hp_below: 0.25
+      line: 古龍的鱗片片片倒豎，電光在鱗縫間流竄
+      moves:
+        - {skill: drake_tail, weight: 2, telegraph: 古龍擰轉腰身，長尾掃過雲層, trick: {chance: 0.3, lead: 3}}
+        - {skill: thunder_breath, weight: 1, telegraph: 古龍喉間滾過低沉的雷聲, heavy: true}
+        - {skill: skyfall_dive, weight: 3, telegraph: 古龍收起雙翼，自高空直墜, heavy: true, trick: {chance: 0.3, lead: 8, into: drake_fang}}
+  enrage: {after: 6000, attack_multiplier: 1.8, line: 雷雲壓頂，古龍不再留手}
+  parts:
+    - id: wing
+      name: 嵐翼
+      hp: 6000
+      types: [pierce, slash]
+      seals: [skyfall_dive]
+      drops: [{item: drake_membrane, chance: 1}]
+    - id: horn
+      name: 雷角
+      hp: 5600
+      types: [blunt]
+      weaken: [{skill: thunder_breath, multiplier: 0.6}]
+      drops: [{item: drake_horn, chance: 1}]
+  last_hit_drop: {item: drake_eye, chance: 1}
+  rewards: {exp: 1900, coins: 850}
+  drops:
+    - {item: drake_heartscale, chance: 1}
+    - {item: healing_potion, chance: 0.8}
+    - {item: revive_crystal, chance: 0.5}
+    - {item: storm_earring, chance: 0.2}
+
+# 嵐翼古龍召喚的幼隼：不在任何樓層的敵人清單中。
+- id: gale_chick
+  name: 嵐雲幼隼
+  stats: {hp: 420, attack: 38, defense: 8}
+  weaknesses: [pierce]
+  moves:
+    - {skill: gale_talon, weight: 2, telegraph: 幼隼歪歪斜斜地俯衝}
+    - {skill: feather_storm, weight: 1, telegraph: 幼隼用力拍打翅膀}
+  rewards: {exp: 0, coins: 0}
+  drops: []
+
+- id: faceless_duelist
+  name: 無面劍皇
+  solo: {hp: 0.33, attack: 0.38} # 單人倍率（WLD-14）
+  stats: {hp: 80000, attack: 112, defense: 24}
+  weaknesses: [blunt]
+  immune: [stun, paralysis, poison, bleed]
+  moves:
+    - {skill: twin_crescent, weight: 3, telegraph: 劍皇雙劍交錯，劍尖緩緩畫圓}
+    - {skill: silent_thrust, weight: 2, telegraph: 劍皇左手劍垂下，右手劍指向某人}
+  phases:
+    - hp_below: 0.6
+      line: 劍皇的面具裂開一道縫，底下空無一物
+      moves:
+        - {skill: twin_crescent, weight: 3, telegraph: 劍皇雙劍交錯，劍尖緩緩畫圓, trick: {chance: 0.2, lead: 3}}
+        - {skill: thousand_moons, weight: 2, telegraph: 劍皇雙劍高舉，月光聚成一線, heavy: true}
+        - {skill: mirror_blades, weight: 2, telegraph: 劍皇的影子自腳下站了起來, heavy: true}
+    - hp_below: 0.25
+      line: 面具碎落，劍皇第一次擺出了起手式
+      moves:
+        - {skill: twin_crescent, weight: 2, telegraph: 劍皇雙劍交錯，劍尖緩緩畫圓, trick: {chance: 0.3, lead: 3}}
+        - {skill: thousand_moons, weight: 1, telegraph: 劍皇雙劍高舉，月光聚成一線, heavy: true}
+        - {skill: sixteen_cuts, weight: 3, telegraph: 劍皇沉下重心，雙劍化作殘影, heavy: true, trick: {chance: 0.35, lead: 8, into: silent_thrust}}
+  enrage: {after: 6000, attack_multiplier: 1.8, line: 劍皇的劍再也看不見了}
+  parts:
+    - id: mask
+      name: 無面面具
+      hp: 5400
+      types: [blunt, pierce]
+      weaken: [{skill: thousand_moons, multiplier: 0.6}]
+      drops: [{item: duelist_mask, chance: 1}]
+    - id: left_blade
+      name: 左手劍
+      hp: 6200
+      types: [slash]
+      seals: [sixteen_cuts]
+      drops: [{item: duelist_blade, chance: 1}]
+  last_hit_drop: {item: duelist_oath, chance: 1}
+  rewards: {exp: 2100, coins: 950}
+  drops:
+    - {item: duelist_steel, chance: 1}
+    - {item: healing_potion, chance: 0.8}
+    - {item: revive_crystal, chance: 0.5}
+    - {item: duelist_cord, chance: 0.2}
+
+# 無面劍皇召喚的劍影：不在任何樓層的敵人清單中。
+- id: duelist_shade
+  name: 劍皇之影
+  stats: {hp: 440, attack: 40, defense: 8}
+  weaknesses: [slash]
+  moves:
+    - {skill: shade_slash, weight: 3, telegraph: 影子學著劍皇抬起劍}
+    - {skill: shade_whirl, weight: 1, telegraph: 影子貼著地面旋開}
+  rewards: {exp: 0, coins: 0}
+  drops: []

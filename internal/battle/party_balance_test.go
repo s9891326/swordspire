@@ -44,7 +44,7 @@ func partyRun(t *testing.T, c *content.Content, l soloLoadout, weapon string, me
 func TestPartyScalingBalance(t *testing.T) {
 	c := towerContent(t)
 	const runs = 20
-	for _, l := range []soloLoadout{soloBosses[0], soloBosses[1], soloBosses[4]} {
+	for _, l := range []soloLoadout{soloBosses[0], soloBosses[1], soloBosses[4], soloBosses[20], soloBosses[21]} {
 		for _, w := range []string{"sword_shield", "great_axe", "rapier"} {
 			t.Run(fmt.Sprintf("第%d關_%s", l.stage, w), func(t *testing.T) {
 				t.Parallel()

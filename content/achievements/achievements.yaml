@@ -32,6 +32,18 @@
   title: 破層者
   goal: {type: floor, count: 101}
 
+- id: climber_layer_three
+  name: 踏雲而行
+  description: 通過第 3 層第 1 關。
+  title: 踏雲者
+  goal: {type: floor, count: 201}
+
+- id: climber_summit
+  name: 塔頂的風
+  description: 通過第 3 層第 100 關。
+  title: 登頂者
+  goal: {type: floor, count: 300}
+
 - id: king_slayer
   name: 弒王
   description: 擊倒赤斧犬人王。
@@ -50,11 +62,29 @@
   title: 熄焰者
   goal: {type: kill, target: cinder_colossus, count: 1}
 
+- id: drake_slayer
+  name: 折翼
+  description: 擊倒嵐翼古龍。
+  title: 屠龍者
+  goal: {type: kill, target: storm_drake, count: 1}
+
+- id: duelist_slayer
+  name: 劍皇之上
+  description: 擊倒無面劍皇 10 次。
+  title: 新劍皇
+  goal: {type: kill, target: faceless_duelist, count: 10}
+
 - id: veteran
   name: 老練
   description: 角色達到 20 級。
   title: 老練冒險者
   goal: {type: level, count: 20}
+
+- id: grandmaster
+  name: 爐火純青
+  description: 角色達到 60 級。
+  title: 劍塔宗師
+  goal: {type: level, count: 60}
 
 - id: tireless
   name: 不倦

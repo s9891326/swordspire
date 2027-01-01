@@ -127,8 +127,8 @@ func enemies(r *Room) []string {
 // 超出塔的關會被拒絕。
 func TestNewStageWithoutContent(t *testing.T) {
 	c := towerContent(t)
-	_, err := New(c, []Hero{testHero(c, "rapier")}, rand.New(rand.NewPCG(1, 1)), WithFloor(201))
+	_, err := New(c, []Hero{testHero(c, "rapier")}, rand.New(rand.NewPCG(1, 1)), WithFloor(301))
 	if !errors.Is(err, ErrNoFloor) {
-		t.Errorf("第 201 關 = %v，want ErrNoFloor", err)
+		t.Errorf("第 301 關 = %v，want ErrNoFloor", err)
 	}
 }

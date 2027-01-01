@@ -14,11 +14,13 @@ type loadout struct {
 	weapons                                          []string
 }
 
-// 三隻樓層 BOSS 第一次出現的關（全塔序號）：第 1 層第 10、20 關與第 2 層第 10 關。
+// 樓層 BOSS 第一次出現的關（全塔序號）：第 1 層第 10、20 關、第 2 層第 10 關與第 3 層第 10、20 關。
 const (
 	kingStage     = 10
 	queenStage    = 20
 	colossusStage = 110
+	drakeStage    = 210
+	duelistStage  = 220
 )
 
 var recommended = []loadout{
@@ -28,6 +30,9 @@ var recommended = []loadout{
 	{queenStage, 18, 27, 24, 14, 12, []string{"sword_shield", "spear", "great_axe", "dagger"}},
 	// 曜石裝備。
 	{colossusStage, 26, 39, 36, 22, 16, []string{"sword_shield", "spear", "great_axe", "dagger"}},
+	// 天晶裝備。
+	{drakeStage, 32, 48, 45, 30, 22, []string{"sword_shield", "spear", "great_axe", "dagger"}},
+	{duelistStage, 32, 48, 45, 30, 22, []string{"sword_shield", "spear", "great_axe", "dagger"}},
 }
 
 // party 依推薦配置組成全員自動戰鬥的隊伍，各帶 3 瓶回復藥水與 1 顆復活水晶。

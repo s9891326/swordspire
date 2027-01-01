@@ -158,3 +158,43 @@
   description: 繳交黑曜碎塊。
   goal: {type: deliver, target: obsidian_shard, count: 5}
   reward: {exp: 280, coins: 320}
+
+- id: hunt_sentinels
+  name: 敲碎天晶
+  category: hunt
+  requires: [hunt_colossus]
+  description: 擊倒第 3 層的天晶守像。
+  goal: {type: kill, target: crystal_sentinel, count: 10}
+  reward: {exp: 1500, coins: 1200}
+
+- id: hunt_drake
+  name: 嵐翼古龍
+  category: hunt
+  requires: [hunt_colossus]
+  description: 擊倒第 3 層第 10 關的嵐翼古龍。
+  goal: {type: kill, target: storm_drake, count: 1}
+  reward:
+    exp: 3000
+    coins: 2000
+    items:
+      - {item: revive_crystal, quantity: 3}
+
+- id: hunt_duelist
+  name: 無面劍皇
+  category: hunt
+  requires: [hunt_drake]
+  description: 擊倒第 3 層第 20 關的無面劍皇。
+  goal: {type: kill, target: faceless_duelist, count: 1}
+  reward:
+    exp: 5000
+    coins: 3000
+    items:
+      - {item: revive_crystal, quantity: 4}
+
+- id: gather_sky_crystals
+  name: 天晶收購
+  category: gather
+  requires: [hunt_colossus]
+  description: 繳交天晶碎片。
+  goal: {type: deliver, target: sky_crystal, count: 5}
+  reward: {exp: 800, coins: 600}

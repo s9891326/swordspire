@@ -235,6 +235,12 @@ T81 是技術驗證，WASM 或瀏覽器直連做不到時不開始 T82。
 | T88 | 好友碼、好友狀態與組隊邀請 | WEB-08 | T87 | [#178](https://github.com/s9891326/swordspire/issues/178) ✅ |
 | T89 | 發布改用本 repo 的 GitHub Pages | WEB-05 | T85 | [#180](https://github.com/s9891326/swordspire/issues/180) ✅ |
 
+### M23 第 3 層
+
+| 代號 | 標題 | 需求 | 相依 | Issue |
+|---|---|---|---|---|
+| T90 | 第 3 層「風鳴浮空島」 | WLD-04、05、08、11、14 | T89 | [#182](https://github.com/s9891326/swordspire/issues/182) ✅ |
+
 ## P2（暫不排程）
 
 PTY-13、PTY-14、ITM-07
